@@ -1,0 +1,408 @@
+// Export der eigenen Daten (Anforderung A10, Konzept Abschnitt 1): CSV als ZIP mit einer Datei je Tabelle (Semikolon,
+// deutsches Zahlenformat, UTF-8 mit BOM, öffnet direkt in Excel) und PDF-Bericht im Kellersthenic-Design (Übersicht,
+// Rückblick, Verlaufskurven, Tabellen; Körperdaten nur auf Wunsch). Jede Person für sich, Admins für alle (Protokoll).
+// Bibliotheken: pdfkit (PDF, MIT) und fflate (ZIP, MIT; steckt ohnehin in pdfkit). Wahl und Quellen: Konzept Abschnitt 2.
+import PDFDocument from 'pdfkit'
+import * as fontkit from 'fontkit'
+import { zip, strToU8 } from 'fflate'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { Fehler } from '../hilfen.js'
+import { t } from '../sprache.js'
+import { ausgabe, TABELLEN } from './abgleich.js'
+import { protokoll } from './sitzung.js'
+import { lokal, zoneGueltig } from '../../gemeinsam/coach/zeit.js'
+import { achse, KURVENFARBEN, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
+
+const BEREICHE = ['profil', 'training', 'fortschritt', 'tests', 'ziele', 'eigene']
+const DATUM = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', format: 'date' }
+const ABFRAGE = {
+  type: 'object', additionalProperties: false, properties: {
+    von: DATUM, bis: DATUM, zone: { type: 'string', maxLength: 64 }, benutzer: { type: 'string', pattern: '^(alle|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$' },
+    bereiche: { type: 'string', maxLength: 200, pattern: `^(${BEREICHE.join('|')})(,(${BEREICHE.join('|')}))*$` }, koerperdaten: { enum: ['ja', 'nein'] }
+  }
+}
+
+/** Alle Zeilen eines Benutzers ohne Grabsteine in der Form der App ({tabelle: [{id, daten}]}). */
+async function zeilenLesen(db, id) {
+  const z = {}
+  for (const tab of Object.keys(TABELLEN)) {
+    const { rows } = await db.query(`SELECT * FROM ${tab} WHERE benutzer_id = $1 AND geloescht_am IS NULL ORDER BY aenderung_nr`, [id])
+    z[tab] = rows.map(r => { const a = ausgabe(tab, r); return { id: a.id, daten: a.daten } })
+  }
+  return z
+}
+
+// ---------- CSV ----------
+
+/** Zelle: Zahlen deutsch, Zeiten in Ortszeit, Listen mit Komma. Texte, die mit = + - @ oder Steuerzeichen beginnen, bekommen
+ * ein ' vorangestellt (OWASP „CSV Injection“), damit Tabellenprogramme sie nicht als Formel ausführen. */
+function zelle(v) {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'number') return zahlDe(v)
+  if (typeof v === 'boolean') return t(v ? 'export.ja' : 'export.nein')
+  let s = Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${k}=${Array.isArray(x) ? x.join('+') : x}`).join(', ') : String(v)
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+function csv(kopf, zeilen) {
+  const text = [kopf.map(k => zelle(t('export.spalte.' + k))).join(';'), ...zeilen.map(z => z.map(zelle).join(';'))].join('\r\n') + '\r\n'
+  return strToU8('\uFEFF' + text)
+}
+
+function zeitText(iso, zone) {
+  if (!iso) return null
+  const l = lokal(iso, zone)
+  const [j, m, d] = l.datum.split('-')
+  return `${d}.${m}.${j} ${String(l.stunde).padStart(2, '0')}:${String(l.minute).padStart(2, '0')}`
+}
+const tagText = (tag) => { if (!tag) return null; const [j, m, d] = tag.split('-'); return `${d}.${m}.${j}` }
+
+/** Dateien der gewählten Bereiche für einen Zeitraum. */
+export function csvDateien(z, { bereiche, von, bis, zone }) {
+  const tag = (iso) => lokal(iso, zone).datum
+  const im = (iso) => (!von || tag(iso) >= von) && (!bis || tag(iso) <= bis)
+  const imTag = (d) => (!von || d >= von) && (!bis || d <= bis)
+  const f = {}
+  const einheiten = z.einheit.filter(e => im(e.daten.begonnen_am))
+  const eMap = new Map(einheiten.map(e => [e.id, e.daten]))
+  const uebungen = z.einheit_uebung.filter(u => eMap.has(u.daten.einheit_id))
+  const uMap = new Map(uebungen.map(u => [u.id, u.daten]))
+  const rm = new Map(z.rueckmeldung.map(r => [r.id, r.daten.wert]))
+  if (bereiche.includes('profil')) {
+    const p = z.profil[0]?.daten || {}
+    f['profil.csv'] = csv(['geburtsjahr', 'groesse_cm', 'erfahrung', 'bouldern', 'einschraenkungen', 'beschwerden', 'auflagen', 'notiz'],
+      z.profil.length ? [[p.geburtsjahr, p.groesse_cm, p.erfahrung ? t('export.erfahrung.' + p.erfahrung) : null, p.bouldern, p.einschraenkungen, p.beschwerden, p.auflagen, p.notiz]] : [])
+    f['messwerte.csv'] = csv(['gemessen_am', 'art', 'wert', 'einheit', 'notiz'],
+      z.messwert.filter(m => im(m.daten.gemessen_am)).sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? -1 : 1))
+        .map(({ daten: m }) => [zeitText(m.gemessen_am, zone), t('export.messart.' + m.art), m.wert, m.einheit, m.notiz]))
+  }
+  if (bereiche.includes('training')) {
+    f['einheiten.csv'] = csv(['einheit_id', 'begonnen_am', 'beendet_am', 'name', 'quelle', 'ort', 'katalogstand', 'notiz'],
+      einheiten.sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? -1 : 1)).map(({ id, daten: e }) =>
+        [id, zeitText(e.begonnen_am, zone), zeitText(e.beendet_am, zone), e.name, t('export.quelle.' + e.quelle), e.ort_id, e.katalogstand, e.notiz]))
+    f['uebungen.csv'] = csv(['uebung_eintrag_id', 'einheit_id', 'begonnen_am', 'reihenfolge', 'name', 'uebung_quelle', 'uebung_id', 'soll', 'rueckmeldung', 'notiz'],
+      uebungen.map(({ id, daten: u }) => [id, u.einheit_id, zeitText(eMap.get(u.einheit_id).begonnen_am, zone), u.reihenfolge, u.name, t('export.uebung_quelle.' + u.uebung_quelle),
+        u.uebung_id, u.soll, rm.has(id) ? t('export.rm.' + rm.get(id)) : null, u.notiz]))
+    f['saetze.csv'] = csv(['uebung_eintrag_id', 'uebung', 'nr', 'seite', 'wiederholungen', 'last_kg', 'dauer_s', 'strecke_m', 'erledigt_am'],
+      z.satz.filter(s => uMap.has(s.daten.einheit_uebung_id)).map(({ daten: s }) =>
+        [s.einheit_uebung_id, uMap.get(s.einheit_uebung_id).name, s.nr, s.seite ? t('export.seite.' + s.seite) : null, s.wiederholungen, s.last_kg, s.dauer_s, s.strecke_m, zeitText(s.erledigt_am, zone)]))
+    f['vorlagen.csv'] = csv(['name', 'art', 'entwurf', 'uebungen', 'notiz'],
+      z.vorlage.map(({ daten: v }) => [v.name, v.art, v.entwurf, v.bloecke.filter(b => b.art === 'uebung').map(b => b.name), v.notiz]))
+  }
+  if (bereiche.includes('fortschritt')) {
+    f['fortschritt.csv'] = csv(['uebung', 'uebung_quelle', 'uebung_id', 'termine', 'erster_tag', 'erste_wdh', 'erste_last', 'letzter_tag', 'letzte_wdh', 'letzte_last', 'zu_einfach', 'zu_schwer'],
+      uebungsReihen(z, { zone, von, bis }).map(r => {
+        const a = r.punkte[0], b = r.punkte.at(-1)
+        return [r.name, t('export.uebung_quelle.' + r.quelle), r.uebung_id, r.punkte.length, tagText(a.tag), a.wdh, a.last_max, tagText(b.tag), b.wdh, b.last_max,
+          r.punkte.filter(p => p.antwort === 'zu_einfach').length, r.punkte.filter(p => p.antwort === 'zu_schwer').length]
+      }))
+  }
+  if (bereiche.includes('tests')) {
+    f['tests.csv'] = csv(['gemessen_am', 'test', 'seite', 'wert', 'einheit', 'status', 'bedingungen', 'notiz'],
+      z.test_ergebnis.filter(x => im(x.daten.gemessen_am)).sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? -1 : 1)).map(({ daten: x }) =>
+        [zeitText(x.gemessen_am, zone), t('export.test.' + x.test.replace(/^zusatz_.*/, 'zusatz'), { karte: x.test.slice(7) }), x.seite ? t('export.seite.' + x.seite) : null, x.wert, x.einheit,
+          t('export.teststatus.' + x.status), x.bedingungen, x.notiz]))
+  }
+  if (bereiche.includes('ziele')) {
+    f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss'],
+      z.ziel.map(({ daten: x }) => [t('export.zielart.' + x.art), x.text, x.beobachtung, x.fokus, x.rang, x.aktiv, zeitText(x.abschluss, zone)]))
+    f['sporttage.csv'] = csv(['datum', 'art', 'name', 'beginn', 'ende', 'status', 'intensitaet', 'notiz'],
+      z.sporttag.filter(s => imTag(s.daten.datum)).sort((a, b) => (a.daten.datum < b.daten.datum ? -1 : 1)).map(({ daten: s }) =>
+        [tagText(s.datum), s.art, s.name, zeitText(s.beginn, zone), zeitText(s.ende, zone), s.status, s.intensitaet, s.notiz]))
+  }
+  if (bereiche.includes('eigene')) {
+    f['eigene_uebungen.csv'] = csv(['uebung_id', 'name', 'status', 'muskeln_primaer', 'muskeln_sekundaer', 'funktionen', 'orte', 'art', 'stufe', 'start', 'phasen', 'begruendung'],
+      z.eigene_uebung.map(({ id, daten: e }) => [id, e.name, t('export.status.' + e.status), e.muskeln_primaer, e.muskeln_sekundaer, e.funktionen, e.orte, e.daten.art, e.daten.level,
+        e.daten.start, (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.bewegung ? ': ' + p.bewegung : ''}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join(' | '), e.begruendung]))
+  }
+  return f
+}
+
+// ---------- PDF ----------
+
+const SCHRIFT = fileURLToPath(new URL('../../web/schrift/Manrope.woff2', import.meta.url))
+let schriftDaten = null
+const INDIGO = '#190C41', LILA = '#B694FF', GRUND = '#F2F1F7', TEXT = '#1F1B2E', LEISE = '#5B5670', LINIE = '#D9D6E5'
+
+/**
+ * Manrope ist eine variable Schrift; pdfkit bettet sonst nur die Grundform (ExtraLight) ein. fontkit liefert die benannten
+ * Varianten; damit pdfkit sie nicht für dieselbe Schrift hält (Vergleich über die Prüfsumme im Kopf), bekommt jede Variante
+ * eine eigene Kennung. Ein Test prüft, dass Regular und Bold eingebettet sind.
+ */
+function schriften(doc) {
+  schriftDaten ??= readFileSync(SCHRIFT)
+  let n = 0
+  for (const [name, variante] of [['normal', 'Regular'], ['fett', 'Bold']]) {
+    const f = /** @type {any} */ (fontkit.create(schriftDaten)).getVariation(variante)
+    f.head // Kopf einlesen, dann die Kennung setzen
+    f._tables.head = { ...f._tables.head, checkSumAdjustment: ++n }
+    doc.registerFont(name, f)
+  }
+}
+
+/** Liniendiagramm einer Reihe (oder zweier mit Legende) auf weißem Grund: Achsen, Haarlinien, 2-pt-Linie, Punkte mit Ring. */
+function kurve(doc, { x, y, b, h, titel, einheit, reihen, zone }) {
+  const lokalTag = (ms) => lokal(ms, zone).datum
+  doc.font('fett').fontSize(9.5).fillColor(TEXT).text(titel + (einheit ? ' (' + einheit + ')' : ''), x, y, { width: reihen.length > 1 ? b - 90 : b, lineBreak: false, ellipsis: true })
+  const top = y + 16, links = x + 30, breit = b - 36, hoch = h - 34
+  const alle = reihen.flatMap(r => r.punkte)
+  if (!alle.length) return
+  const zeiten = alle.map(p => new Date(p.zeit).getTime())
+  const t0 = Math.min(...zeiten), t1 = Math.max(...zeiten)
+  const ax = achse(Math.min(...alle.map(p => p.wert)), Math.max(...alle.map(p => p.wert)), 3)
+  const px = (z) => links + (t1 === t0 ? breit / 2 : ((new Date(z).getTime() - t0) / (t1 - t0)) * breit)
+  const py = (v) => top + hoch - ((v - ax.min) / (ax.max - ax.min)) * hoch
+  doc.lineWidth(0.5).strokeColor(LINIE)
+  doc.font('normal').fontSize(7).fillColor(LEISE)
+  for (const w of ax.werte) {
+    doc.moveTo(links, py(w)).lineTo(links + breit, py(w)).stroke()
+    doc.text(zahlDe(w), x, py(w) - 3.5, { width: 26, align: 'right', lineBreak: false })
+  }
+  doc.text(tagText(lokalTag(t0)), links, top + hoch + 4, { lineBreak: false })
+  if (t1 !== t0) doc.text(tagText(lokalTag(t1)), links + breit - 60, top + hoch + 4, { width: 60, align: 'right', lineBreak: false })
+  reihen.forEach((r, i) => {
+    const farbe = KURVENFARBEN[i] || KURVENFARBEN[0]
+    doc.lineWidth(1.5).strokeColor(farbe).lineJoin('round').lineCap('round')
+    r.punkte.forEach((p, j) => (j ? doc.lineTo(px(p.zeit), py(p.wert)) : doc.moveTo(px(p.zeit), py(p.wert))))
+    if (r.punkte.length > 1) doc.stroke()
+    for (const p of r.punkte) doc.circle(px(p.zeit), py(p.wert), 2.6).lineWidth(1).fillAndStroke(farbe, '#FFFFFF')
+    const l = r.punkte.at(-1)
+    doc.font('normal').fontSize(7).fillColor(TEXT).text(zahlDe(l.wert), Math.min(px(l.zeit) + 4, links + breit - 20), py(l.wert) - 10, { lineBreak: false })
+  })
+  if (reihen.length > 1) {
+    let lx = x + b - 4
+    for (let i = reihen.length - 1; i >= 0; i--) {
+      const text = reihen[i].name
+      const w = doc.font('normal').fontSize(7).widthOfString(text)
+      lx -= w + 14
+      doc.circle(lx + 3, y + 4, 2.6).fill(KURVENFARBEN[i])
+      doc.fillColor(TEXT).text(text, lx + 8, y + 0.5, { lineBreak: false })
+    }
+  }
+}
+
+/** Einfache Tabelle mit Kopf, Seitenumbruch und wiederholtem Kopf. spalten: [[Kopf, Breite, rechts?]] */
+function tabelle(doc, spalten, zeilen) {
+  const x0 = doc.page.margins.left
+  const kopf = () => {
+    let x = x0
+    const y = doc.y
+    doc.font('fett').fontSize(8).fillColor(LEISE)
+    for (const [k, w, r] of spalten) { doc.text(k, x, y, { width: w - 4, align: r ? 'right' : 'left', lineBreak: false }); x += w }
+    doc.y = y + 10
+    doc.moveDown(0.3)
+    doc.lineWidth(0.5).strokeColor(LINIE).moveTo(x0, doc.y).lineTo(x0 + spalten.reduce((a, s) => a + s[1], 0), doc.y).stroke()
+    doc.moveDown(0.25)
+  }
+  kopf()
+  doc.font('normal').fontSize(8.5).fillColor(TEXT)
+  for (const z of zeilen) {
+    const hoehe = Math.max(...z.map((v, i) => doc.heightOfString(String(v ?? ''), { width: spalten[i][1] - 4 })))
+    if (doc.y + hoehe > doc.page.height - doc.page.margins.bottom - 10) { doc.addPage(); kopf(); doc.font('normal').fontSize(8.5).fillColor(TEXT) }
+    const y = doc.y
+    let x = x0
+    z.forEach((v, i) => { doc.text(String(v ?? ''), x, y, { width: spalten[i][1] - 4, align: spalten[i][2] ? 'right' : 'left' }); x += spalten[i][1] })
+    doc.y = y + hoehe + 3
+  }
+  doc.x = x0
+}
+
+function abschnitt(doc, titel) {
+  if (doc.y > doc.page.height - 160) doc.addPage()
+  doc.moveDown(0.8)
+  doc.font('fett').fontSize(13).fillColor(INDIGO).text(titel, doc.page.margins.left)
+  doc.moveDown(0.3)
+}
+
+/** PDF-Bericht als Buffer. */
+export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche = BEREICHE }) {
+  const hat = (b) => bereiche.includes(b)
+  const koerper = koerperdaten && hat('profil')
+  const doc = new PDFDocument({ size: 'A4', margins: { top: 50, bottom: 50, left: 50, right: 50 }, bufferPages: true,
+    info: { Title: t('export.pdf.titel'), Author: name, Creator: 'Kellersthenic' }, lang: 'de-DE' })
+  const teile = []
+  doc.on('data', (b) => teile.push(b))
+  const fertig = new Promise((ok, f) => { doc.on('end', () => ok(Buffer.concat(teile))); doc.on('error', f) })
+  schriften(doc)
+  const breite = doc.page.width - 100
+  const heute = lokal(new Date().toISOString(), zone).datum
+  // Kopf: Band in Indigo mit Lila-Akzent
+  doc.rect(0, 0, doc.page.width, 92).fill(INDIGO)
+  doc.rect(0, 92, doc.page.width, 4).fill(LILA)
+  doc.font('fett').fontSize(20).fillColor('#FFFFFF').text(t('export.pdf.titel'), 50, 30)
+  doc.font('normal').fontSize(10).fillColor('#E4DDFB').text(t('export.pdf.unterzeile', {
+    name, von: von ? tagText(von) : t('export.pdf.anfang'), bis: tagText(bis || heute), heute: tagText(heute) }), 50, 58)
+  doc.y = 116
+  const r = rueckblickDaten(z, { zone, von, bis })
+  // Übersicht als Kacheln
+  const kacheln = [['einheiten', r.einheiten], ['trainingstage', r.trainingstage], ['uebungen', r.uebungen_bestaetigt], ['saetze', r.saetze], ['bouldertage', r.bouldertage]]
+  const kb = (breite - 4 * 8) / 5
+  const ky = doc.y
+  if (hat('training')) kacheln.forEach(([k, v], i) => {
+    const x = 50 + i * (kb + 8)
+    doc.roundedRect(x, ky, kb, 52, 6).fill(GRUND)
+    doc.font('fett').fontSize(18).fillColor(INDIGO).text(String(v), x + 8, ky + 8, { width: kb - 16, lineBreak: false })
+    doc.font('normal').fontSize(7.5).fillColor(LEISE).text(t('export.pdf.kachel.' + k), x + 8, ky + 34, { width: kb - 16, lineBreak: false })
+  })
+  doc.y = hat('training') ? ky + 64 : ky
+  doc.x = 50
+  // Rückblick (07_Jahresrueckblick); jeder Teil nur, wenn sein Bereich gewählt ist
+  if (hat('training') || hat('ziele') || hat('tests')) abschnitt(doc, t('export.pdf.rueckblick'))
+  if (hat('ziele')) {
+    doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.gelungen'))
+    doc.font('normal').fontSize(9.5).fillColor(TEXT)
+    if (r.erreichte_ziele.length) for (const g of r.erreichte_ziele) doc.text('• ' + t('export.pdf.ziel_erreicht', { ziel: g.text || t('export.zielart.' + g.art), am: tagText(lokal(g.am, zone).datum) }))
+    else doc.fillColor(LEISE).text(t('export.pdf.kein_ziel'))
+    doc.moveDown(0.5)
+  }
+  if (hat('tests')) doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.veraendert'))
+  if (hat('tests') && r.tests.length) {
+    doc.moveDown(0.2)
+    tabelle(doc, [[t('export.spalte.test'), 150], [t('export.pdf.erster'), 90, true], [t('export.pdf.letzter'), 90, true], [t('export.pdf.veraenderung'), 80, true], [t('export.pdf.seit_start'), 85, true]],
+      r.tests.map(x => {
+        const e = x.einheit ? ' ' + x.einheit : ''
+        const w = (p) => (p ? `${zahlDe(p.wert)}${e} (${tagText(p.tag)})` : '–')
+        const d = (v) => (v === null ? '–' : (v > 0 ? '+' : '') + zahlDe(v) + e)
+        return [testName(x.test) + (x.seite ? ' ' + t('export.seite.' + x.seite) : ''), w(x.erster), w(x.letzter), d(x.veraenderung), d(x.seit_start)]
+      }))
+  } else if (hat('tests')) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.keine_tests'))
+  doc.moveDown(0.5)
+  if (hat('training')) {
+    doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.drangeblieben'), 50)
+    doc.font('normal').fontSize(9.5).text(t('export.pdf.drangeblieben_text', { tage: r.trainingstage, einheiten: r.einheiten, uebungen: r.uebungen_bestaetigt,
+      erledigt: r.rueckmeldungen.erledigt, zu_einfach: r.rueckmeldungen.zu_einfach, zu_schwer: r.rueckmeldungen.zu_schwer }))
+    doc.moveDown(0.5)
+  }
+  if (hat('ziele')) {
+    doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.weiter'), 50)
+    doc.font('normal').fontSize(9.5)
+    if (r.aktive_ziele.length) for (const g of r.aktive_ziele) doc.text(`${g.rang}. ${g.text || t('export.zielart.' + g.art)}`)
+    else doc.fillColor(LEISE).text(t('export.pdf.keine_ziele'))
+  }
+  // Verlaufskurven: Tests (beide Seiten in einer Kurve), Wiederholungen der häufigsten Übungen, Körperdaten nur auf Wunsch
+  const kurven = []
+  const tests = testReihen(z, { zone, von, bis })
+  const jeTest = new Map()
+  for (const x of tests) { if (!jeTest.has(x.test)) jeTest.set(x.test, []); jeTest.get(x.test).push(x) }
+  if (hat('tests')) for (const [test, liste] of jeTest) if (liste.some(x => x.punkte.length > 1)) kurven.push({ titel: testName(test), einheit: liste[0].einheit, reihen: liste.slice(0, 2).map(x => ({ name: x.seite ? t('export.seite.' + x.seite) : testName(test), punkte: x.punkte })) })
+  for (const u of (hat('training') || hat('fortschritt') ? uebungsReihen(z, { zone, von, bis }) : []).filter(u => u.punkte.length > 1).slice(0, 6)) {
+    const wdh = u.punkte.filter(p => p.wdh !== null)
+    const reihe = wdh.length > 1 ? { einheit: t('export.pdf.wdh'), punkte: wdh.map(p => ({ zeit: p.zeit, wert: p.wdh })) }
+      : { einheit: 's', punkte: u.punkte.filter(p => p.dauer_s !== null).map(p => ({ zeit: p.zeit, wert: p.dauer_s })) }
+    if (reihe.punkte.length > 1) kurven.push({ titel: t('export.pdf.kurve_uebung', { name: u.name }), einheit: reihe.einheit, reihen: [{ name: u.name, punkte: reihe.punkte }] })
+  }
+  if (koerper) for (const m of messReihen(z, { zone, von, bis }).filter(m => m.punkte.length > 1)) kurven.push({ titel: t('export.messart.' + m.art), einheit: m.einheit, reihen: [{ name: m.art, punkte: m.punkte }] })
+  if (hat('training') || hat('fortschritt') || hat('tests') || koerper) abschnitt(doc, t('export.pdf.kurven'))
+  if (!kurven.length && (hat('training') || hat('fortschritt') || hat('tests') || koerper)) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.keine_kurven'))
+  const kb2 = (breite - 16) / 2, kh = 130
+  for (let i = 0; i < kurven.length; i += 2) {
+    if (doc.y + kh > doc.page.height - 50) doc.addPage()
+    const y = doc.y
+    kurve(doc, { x: 50, y, b: kb2, h: kh, zone, ...kurven[i] })
+    if (kurven[i + 1]) kurve(doc, { x: 50 + kb2 + 16, y, b: kb2, h: kh, zone, ...kurven[i + 1] })
+    doc.y = y + kh + 10
+  }
+  // Tabellen
+  if (hat('training')) abschnitt(doc, t('export.pdf.verlauf'))
+  const einheiten = z.einheit.filter(e => { const d = lokal(e.daten.begonnen_am, zone).datum; return (!von || d >= von) && (!bis || d <= bis) })
+    .sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? 1 : -1))
+  if (hat('training') && !einheiten.length) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.kein_verlauf'))
+  else if (hat('training')) {
+    const uIds = new Map()
+    for (const u of z.einheit_uebung) uIds.set(u.daten.einheit_id, (uIds.get(u.daten.einheit_id) || []).concat(u.id))
+    const satzZahl = new Map()
+    for (const s of z.satz) satzZahl.set(s.daten.einheit_uebung_id, (satzZahl.get(s.daten.einheit_uebung_id) || 0) + 1)
+    tabelle(doc, [[t('export.spalte.begonnen_am'), 95], [t('export.spalte.name'), 200], [t('export.spalte.quelle'), 80], [t('export.pdf.uebungen'), 60, true], [t('export.pdf.saetze'), 60, true]],
+      einheiten.map(e => [zeitText(e.daten.begonnen_am, zone), e.daten.name || t('export.pdf.frei'), t('export.quelle.' + e.daten.quelle),
+        (uIds.get(e.id) || []).length, (uIds.get(e.id) || []).reduce((a, id) => a + (satzZahl.get(id) || 0), 0)]))
+  }
+  const reihen = uebungsReihen(z, { zone, von, bis })
+  if (reihen.length && hat('fortschritt')) {
+    abschnitt(doc, t('export.pdf.fortschritt'))
+    const menge = (p) => [p.wdh !== null ? zahlDe(p.wdh) + ' ' + t('export.pdf.wdh') : null, p.dauer_s !== null ? zahlDe(p.dauer_s) + ' s' : null, p.last_max !== null ? zahlDe(p.last_max) + ' kg' : null].filter(Boolean).join(' · ') || '–'
+    tabelle(doc, [[t('export.spalte.uebung'), 175], [t('export.spalte.termine'), 50, true], [t('export.pdf.erster'), 135], [t('export.pdf.letzter'), 135]],
+      reihen.map(u => [u.name, u.punkte.length, tagText(u.punkte[0].tag) + ': ' + menge(u.punkte[0]), u.punkte.length > 1 ? tagText(u.punkte.at(-1).tag) + ': ' + menge(u.punkte.at(-1)) : '–']))
+  }
+  if (hat('eigene') && z.eigene_uebung.length) {
+    abschnitt(doc, t('export.pdf.eigene'))
+    tabelle(doc, [[t('export.spalte.name'), 150], [t('export.spalte.status'), 70], [t('export.spalte.muskeln_primaer'), 115], [t('export.spalte.phasen'), 160]],
+      z.eigene_uebung.map(({ daten: e }) => [e.name, t('export.status.' + e.status), e.muskeln_primaer.join(', '),
+        (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join('\n') || '–']))
+  }
+  if (koerper) {
+    const m = z.messwert.filter(x => { const d = lokal(x.daten.gemessen_am, zone).datum; return (!von || d >= von) && (!bis || d <= bis) })
+    if (m.length) {
+      abschnitt(doc, t('export.pdf.messwerte'))
+      tabelle(doc, [[t('export.spalte.gemessen_am'), 110], [t('export.spalte.art'), 200], [t('export.spalte.wert'), 90, true]],
+        m.sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? 1 : -1)).map(x => [zeitText(x.daten.gemessen_am, zone), t('export.messart.' + x.daten.art), zahlDe(x.daten.wert) + ' ' + x.daten.einheit]))
+    }
+  } else if (hat('profil')) { doc.moveDown(1); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.pdf.ohne_koerperdaten'), 50) }
+  // Fußzeile auf jeder Seite
+  const seiten = doc.bufferedPageRange()
+  for (let i = 0; i < seiten.count; i++) {
+    doc.switchToPage(seiten.start + i)
+    doc.page.margins.bottom = 0 // sonst beginnt der Text unter dem Rand eine neue Seite
+    doc.font('normal').fontSize(7.5).fillColor(LEISE).text(t('export.pdf.fuss', { seite: i + 1, von: seiten.count }), 50, doc.page.height - 32, { width: breite, align: 'right', lineBreak: false })
+  }
+  doc.end()
+  return fertig
+}
+const testName = (test) => t('export.test.' + test.replace(/^zusatz_.*/, 'zusatz'), { karte: test.slice(7) })
+
+// ---------- Routen ----------
+
+async function zielBenutzer(app, req) {
+  const { pool } = app
+  const ziel = req.query.benutzer && req.query.benutzer !== req.benutzer.id ? req.query.benutzer : null
+  if (ziel && req.benutzer.rolle !== 'admin') throw new Fehler(403, 'fehler.keine_rechte')
+  if (ziel === 'alle') return (await pool.query('SELECT id, name FROM benutzer ORDER BY name')).rows
+  if (ziel) {
+    const { rows: [b] } = await pool.query('SELECT id, name FROM benutzer WHERE id = $1', [ziel])
+    if (!b) throw new Fehler(404, 'benutzer.unbekannt')
+    return [b]
+  }
+  return [{ id: req.benutzer.id, name: req.benutzer.name }]
+}
+function optionen(req) {
+  const q = req.query
+  const zone = q.zone || 'Europe/Berlin'
+  if (!zoneGueltig(zone)) throw new Fehler(400, 'fehler.eingabe')
+  if (q.von && q.bis && q.von > q.bis) throw new Fehler(400, 'export.zeitraum')
+  return { von: q.von || null, bis: q.bis || null, zone, bereiche: q.bereiche ? q.bereiche.split(',') : BEREICHE, koerperdaten: q.koerperdaten === 'ja' }
+}
+/** Name im Dateinamen nur aus unkritischen Zeichen (Content-Disposition, Ordner im ZIP). */
+const dateiName = (n) => String(n).toLowerCase().replace(/[^a-z0-9._-]+/g, '_').replace(/^[._]+/, '').slice(0, 60) || 'person'
+const heuteName = (zone) => lokal(new Date().toISOString(), zone).datum
+
+export default async function (app) {
+  const { pool } = app
+  const grenze = { rateLimit: { max: 10, timeWindow: '1 minute' } }
+
+  app.get('/export/csv', { config: grenze, schema: { querystring: ABFRAGE } }, async (req, reply) => {
+    const o = optionen(req)
+    const personen = await zielBenutzer(app, req)
+    const dateien = {}
+    for (const b of personen) {
+      const f = csvDateien(await zeilenLesen(pool, b.id), o)
+      for (const [n, inhalt] of Object.entries(f)) dateien[personen.length > 1 ? dateiName(b.name) + '/' + n : n] = inhalt
+      if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'csv', bereiche: o.bereiche })
+    }
+    const name = `kellersthenic-${personen.length > 1 ? 'alle' : dateiName(personen[0].name)}-${heuteName(o.zone)}.zip`
+    reply.header('Content-Disposition', `attachment; filename="${name}"`).header('Cache-Control', 'no-store').type('application/zip')
+    // ZIP im Hintergrund packen (fflate nutzt dafür Worker), damit der Event-Loop für alle anderen frei bleibt (Audit M14)
+    const gepackt = await new Promise((ok, f) => zip(dateien, { level: 6, mtime: new Date() }, (err, d) => (err ? f(err) : ok(d))))
+    return reply.send(Buffer.from(gepackt))
+  })
+
+  app.get('/export/pdf', { config: grenze, schema: { querystring: ABFRAGE } }, async (req, reply) => {
+    if (req.query.benutzer === 'alle') throw new Fehler(400, 'fehler.eingabe')
+    const o = optionen(req)
+    const [b] = await zielBenutzer(app, req)
+    const { rows: [k] } = await pool.query('SELECT anzeigename FROM benutzer WHERE id = $1', [b.id])
+    const pdf = await pdfBauen(await zeilenLesen(pool, b.id), { ...o, name: k.anzeigename })
+    if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'pdf', koerperdaten: o.koerperdaten })
+    reply.header('Content-Disposition', `attachment; filename="kellersthenic-${dateiName(b.name)}-${heuteName(o.zone)}.pdf"`).header('Cache-Control', 'no-store').type('application/pdf')
+    return reply.send(pdf)
+  })
+}

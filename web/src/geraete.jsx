@@ -1,0 +1,140 @@
+// Meine Geräte (persönliche Auswahl) und Gerätebestand der Installation (Admins).
+import { useEffect, useState } from 'preact/hooks'
+import { api } from './api.js'
+import { t } from './sprache.js'
+import { Auswahl, Feld, Meldung } from './teile.jsx'
+import { vorbereiten } from './offline.js'
+
+function GeraetKopf({ g }) {
+  return <div>
+    <strong>{g.name}</strong>
+    {(g.hersteller || g.modell) && <span class="leise"> · {[g.hersteller, g.modell].filter(Boolean).join(' ')}</span>}
+    {g.link && <> · <a href={g.link} target="_blank" rel="noopener noreferrer">{t('geraete.produkt')}</a></>}
+    {g.gesperrt && <span class="marke-klein warn"> {t('geraete.gesperrt')}{g.sperrgrund ? ': ' + g.sperrgrund : ''}</span>}
+  </div>
+}
+
+export function MeineGeraete() {
+  const [d, setD] = useState(null)
+  const [fehler, setFehler] = useState(null)
+  useEffect(() => { api('/geraete').then(setD).catch(setFehler) }, [])
+  const senden = async (auswahl) => {
+    setFehler(null)
+    const zeit = new Date().toISOString()
+    try {
+      setD(await api('/ich/geraeteauswahl', { methode: 'PUT', daten: { auswahl: auswahl.map(a => ({ ...a, geaendert_geraet: zeit })) } }))
+      // Bewertung für das Training ohne Netz auffrischen
+      vorbereiten().catch(() => {})
+    } catch (e) { setFehler(e) }
+  }
+  if (!d) return <Meldung fehler={fehler} />
+  return <>
+    <p class="leise">{t('geraete.hinweis')}</p>
+    <Meldung fehler={fehler} />
+    {!d.orte.length && <p class="karte">{t('geraete.kein_bestand')}</p>}
+    {d.orte.map(o => {
+      const alle = o.geraete.filter(g => !g.gesperrt).flatMap(g => g.funktionen)
+      return <section key={o.id} class="karte">
+        <h2>{o.name} <span class="leise">· {t('ort.art.' + o.art)}</span></h2>
+        {alle.length > 0 && <div class="aktionen">
+          <button class="zweit" onClick={() => senden(alle.map(f => ({ ausfuehrung_id: f.id, gewaehlt: true })))}>{t('geraete.alle')}</button>
+          <button class="zweit" onClick={() => senden(alle.map(f => ({ ausfuehrung_id: f.id, gewaehlt: false })))}>{t('geraete.keine')}</button>
+        </div>}
+        <ul class="liste">{o.geraete.map(g => <li key={g.id} class="geraet">
+          <GeraetKopf g={g} />
+          {g.funktionen.map(f => <label key={f.id} class="schalter">
+            <input type="checkbox" checked={f.gewaehlt} disabled={g.gesperrt} onChange={e => senden([{ ausfuehrung_id: f.id, gewaehlt: e.currentTarget.checked }])} />
+            <span>{f.name}</span></label>)}
+        </li>)}</ul>
+      </section>
+    })}
+  </>
+}
+
+const LEER = { typ: 'kurzhanteln', name: '', hersteller: '', modell: '', link: '', beschreibung: '' }
+
+function GeraetFormular({ d, ort, g, fertig, abbrechen }) {
+  const [w, setW] = useState(g ? { ...LEER, ...Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v ?? ''])) } : { ...LEER, name: d.typen.kurzhanteln.name })
+  const [funktionen, setFunktionen] = useState(g ? g.funktionen.map(f => f.funktion) : d.typen.kurzhanteln.funktionen)
+  const [fehler, setFehler] = useState(null)
+  const typ = (v) => { setW({ ...w, typ: v, name: !w.name || w.name === d.typen[w.typ]?.name ? d.typen[v].name : w.name }); if (!g) setFunktionen(d.typen[v].funktionen) }
+  async function speichern(ev) {
+    ev.preventDefault(); setFehler(null)
+    const daten = { name: w.name.trim(), hersteller: w.hersteller.trim() || null, modell: w.modell.trim() || null, link: w.link.trim() || null, beschreibung: w.beschreibung.trim() || null, funktionen }
+    try {
+      if (g) await api('/geraete/' + g.id, { methode: 'PATCH', daten })
+      else await api('/geraete', { methode: 'POST', daten: { ...daten, ort_id: ort.id, typ: w.typ } })
+      fertig()
+    } catch (e) { setFehler(e) }
+  }
+  const bereiche = [...new Set(Object.values(d.funktionen).map(f => f.bereich))]
+  return <form onSubmit={speichern} class="unterkarte">
+    {!g && <Auswahl label={t('bestand.typ')} wert={w.typ} setzen={typ} optionen={Object.entries(d.typen).map(([k, v]) => [k, v.name])} />}
+    <Feld label={t('bestand.name')} value={w.name} maxLength={80} required onInput={e => setW({ ...w, name: e.currentTarget.value })} />
+    <div class="raster">
+      <Feld label={t('bestand.hersteller')} value={w.hersteller} maxLength={80} onInput={e => setW({ ...w, hersteller: e.currentTarget.value })} />
+      <Feld label={t('bestand.modell')} value={w.modell} maxLength={80} onInput={e => setW({ ...w, modell: e.currentTarget.value })} />
+    </div>
+    <Feld label={t('bestand.link')} type="url" pattern="https://.+" value={w.link} maxLength={500} onInput={e => setW({ ...w, link: e.currentTarget.value })} />
+    <label class="feld"><span>{t('bestand.beschreibung')}</span><textarea rows={2} maxLength={2000} value={w.beschreibung} onInput={e => setW({ ...w, beschreibung: e.currentTarget.value })} /></label>
+    <fieldset><legend>{t('bestand.funktionen')}</legend>
+      {bereiche.map(b => <details key={b} open={Object.entries(d.funktionen).some(([k, f]) => f.bereich === b && funktionen.includes(k))}>
+        <summary>{t('bereich.' + b)}</summary>
+        {Object.entries(d.funktionen).filter(([, f]) => f.bereich === b).map(([k, f]) => <label key={k} class="schalter">
+          <input type="checkbox" checked={funktionen.includes(k)} onChange={e => setFunktionen(e.currentTarget.checked ? [...funktionen, k] : funktionen.filter(x => x !== k))} />
+          <span>{f.name}</span></label>)}
+      </details>)}
+    </fieldset>
+    <Meldung fehler={fehler} />
+    <div class="aktionen"><button class="los">{t('bestand.speichern')}</button><button type="button" class="zweit" onClick={abbrechen}>{t('allgemein.abbrechen')}</button></div>
+  </form>
+}
+
+export function Bestand() {
+  const [d, setD] = useState(null)
+  const [fehler, setFehler] = useState(null)
+  const [offen, setOffen] = useState(null)
+  const [ort, setOrt] = useState({ name: '', art: 'drinnen', katalog_ort: '' })
+  const laden = () => api('/geraete').then(setD).catch(setFehler)
+  useEffect(() => { laden() }, [])
+  async function tun(fn) { setFehler(null); try { await fn(); await laden() } catch (e) { setFehler(e) } }
+  const ortAnlegen = (ev) => { ev.preventDefault(); tun(async () => { await api('/orte', { methode: 'POST', daten: { ...ort, katalog_ort: ort.katalog_ort || null } }); setOrt({ name: '', art: 'drinnen', katalog_ort: '' }) }) }
+  if (!d) return <Meldung fehler={fehler} />
+  return <>
+    <p class="leise">{t('bestand.hinweis')}</p>
+    <Meldung fehler={fehler} />
+    {d.orte.map(o => <section key={o.id} class="karte">
+      <h2>{o.name} <span class="leise">· {t('ort.art.' + o.art)}{o.katalog_ort ? ' · ' + t('ort.katalog.' + o.katalog_ort) : ''}</span></h2>
+      <ul class="liste">{o.geraete.map(g => <li key={g.id} class="geraet">
+        <GeraetKopf g={g} />
+        <p class="leise">{g.funktionen.map(f => f.name).join(' · ') || t('bestand.keine_funktion')}</p>
+        {offen === g.id ? <GeraetFormular d={d} ort={o} g={g} fertig={() => { setOffen(null); laden() }} abbrechen={() => setOffen(null)} />
+          : <div class="aktionen">
+            <button class="zweit" onClick={() => setOffen(g.id)}>{t('bestand.bearbeiten')}</button>
+            <button class="zweit" onClick={() => {
+              const grund = g.gesperrt ? '' : prompt(t('bestand.sperrgrund'))
+              if (grund !== null) tun(() => api('/geraete/' + g.id, { methode: 'PATCH', daten: g.gesperrt ? { gesperrt: false } : { gesperrt: true, sperrgrund: grund.trim().slice(0, 200) || null } }))
+            }}>
+              {t(g.gesperrt ? 'bestand.freigeben' : 'bestand.sperren')}</button>
+            <button class="entfernen" onClick={() => confirm(t('bestand.loeschen_frage', { name: g.name })) && tun(() => api('/geraete/' + g.id, { methode: 'DELETE' }))}>{t('bestand.loeschen')}</button>
+          </div>}
+      </li>)}</ul>
+      {offen === 'neu:' + o.id ? <GeraetFormular d={d} ort={o} fertig={() => { setOffen(null); laden() }} abbrechen={() => setOffen(null)} />
+        : <div class="aktionen">
+          <button class="zweit" onClick={() => setOffen('neu:' + o.id)}>{t('bestand.geraet_neu')}</button>
+          <button class="entfernen" onClick={() => confirm(t('bestand.ort_loeschen_frage', { name: o.name })) && tun(() => api('/orte/' + o.id, { methode: 'DELETE' }))}>{t('bestand.ort_loeschen')}</button>
+        </div>}
+    </section>)}
+    <form onSubmit={ortAnlegen} class="karte">
+      <h2>{t('bestand.ort_neu')}</h2>
+      <Feld label={t('bestand.ort_name')} value={ort.name} maxLength={60} required onInput={e => setOrt({ ...ort, name: e.currentTarget.value })} />
+      <div class="raster">
+        <Auswahl label={t('bestand.ort_art')} wert={ort.art} setzen={v => setOrt({ ...ort, art: v })} optionen={[['drinnen', t('ort.art.drinnen')], ['draussen', t('ort.art.draussen')]]} />
+        <Auswahl label={t('bestand.ort_katalog')} wert={ort.katalog_ort} setzen={v => setOrt({ ...ort, katalog_ort: v })}
+          optionen={[['', t('ort.katalog.keiner')], ['keller', t('ort.katalog.keller')], ['garten', t('ort.katalog.garten')]]} />
+      </div>
+      <p class="leise">{t('bestand.ort_katalog_hinweis')}</p>
+      <button class="los">{t('bestand.ort_anlegen')}</button>
+    </form>
+  </>
+}

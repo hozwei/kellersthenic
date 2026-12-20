@@ -1,0 +1,6 @@
+node_modules/
+web/dist/
+db_passwort.txt
+totp_schluessel.txt
+*.dump
+web/3d/

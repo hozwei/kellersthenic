@@ -1,0 +1,103 @@
+# Kellersthenic: eine Compose-Datei mit Webapp/Server und PostgreSQL.
+# Vor dem ersten Start: Dateien db_passwort.txt und totp_schluessel.txt mit je einem langen Zufallswert anlegen
+# (openssl rand -base64 32 > db_passwort.txt; openssl rand -base64 32 > totp_schluessel.txt; chmod 600 *.txt),
+# KS_URL, KS_ADMIN_NAME und KS_PROXY anpassen. Das einmalige Admin-Passwort (gilt 72 Stunden) steht danach im Log:
+# docker compose logs kellersthenic
+name: kellersthenic
+
+services:
+  kellersthenic:
+    image: ghcr.io/hozwei/kellersthenic:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Nur für den Reverse Proxy auf diesem Rechner. Läuft der Proxy auf einem anderen Rechner: "8080:8080" und eine
+      # Firewall, die nur den Proxy durchlässt; KS_PROXY nimmt dann ohnehin nur Anfragen vom Proxy an.
+      - "127.0.0.1:8080:8080"
+    environment:
+      KS_URL: https://sport.example.org          # öffentliche Adresse (HTTPS über einen Reverse Proxy)
+      KS_ADMIN_NAME: vorname                     # erster Admin (eigener Name, nicht „admin“), wird beim ersten Start angelegt
+      KS_PROXY: 172.16.0.0/12                    # Adresse oder Netz des Reverse Proxys (Proxy auf diesem Rechner: Netz der Docker-Bridges)
+      KS_DB_PASSWORT_DATEI: /run/secrets/db_passwort
+      # verschlüsselt die Schlüssel des zweiten Faktors in der Datenbank; getrennt von den Sicherungen aufbewahren
+      KS_TOTP_SCHLUESSEL_DATEI: /run/secrets/totp_schluessel
+      TZ: Europe/Berlin
+      # KS_SICHERUNG_UHRZEIT: "03:15"
+      # KS_SICHERUNG_ANZAHL: "14"
+      # Anmeldung über Nextcloud oder einen anderen OpenID-Connect-Anbieter:
+      # KS_OIDC_AUSSTELLER: https://cloud.example.org
+      # KS_OIDC_CLIENT_ID: kellersthenic
+      # KS_OIDC_CLIENT_SECRET_DATEI: /run/secrets/oidc_secret
+      # KS_OIDC_GRUPPE: sport
+      # KS_OIDC_NAME: Nextcloud
+    secrets:
+      - db_passwort
+      - totp_schluessel
+    volumes:
+      - sicherung:/sicherung
+    networks:
+      - intern
+      - aussen
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kellersthenic
+      # Superuser „postgres“ nur für die Einrichtung; danach ohne Passwort, also nur im Container erreichbar.
+      # Die App arbeitet mit der Rolle „kellersthenic“ ohne Superuser-Rechte (Skript db_rolle unten).
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_passwort
+    secrets:
+      - db_passwort
+    configs:
+      - source: db_rolle
+        target: /docker-entrypoint-initdb.d/10-rolle.sh
+        mode: 0555
+    volumes:
+      - db-daten:/var/lib/postgresql
+    networks:
+      - intern
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kellersthenic -d kellersthenic"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  intern:
+    internal: true        # Datenbank ohne Weg nach außen
+  aussen: {}
+
+configs:
+  db_rolle:
+    content: |
+      #!/bin/sh
+      # Läuft nur beim ersten Start der Datenbank (leeres Volume).
+      set -e
+      psql -v ON_ERROR_STOP=1 --username postgres --dbname kellersthenic -v pw="$$(cat /run/secrets/db_passwort)" <<'SQL'
+      CREATE ROLE kellersthenic LOGIN PASSWORD :'pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+      ALTER DATABASE kellersthenic OWNER TO kellersthenic;
+      ALTER SCHEMA public OWNER TO kellersthenic;
+      ALTER ROLE postgres PASSWORD NULL;
+      SQL
+
+secrets:
+  db_passwort:
+    file: ./db_passwort.txt
+  totp_schluessel:
+    file: ./totp_schluessel.txt
+
+volumes:
+  db-daten:
+  sicherung:

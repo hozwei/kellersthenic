@@ -1,0 +1,95 @@
+# Operations: backup, restore, update
+
+[Overview](../../README.en.md) · [Installation](installation.md) · Operations · [Administration](administration.md) · [User guide](user-guide.md) · [API](api.md) · [Development](development.md)
+
+## Backup
+
+The container backs up the database itself with `pg_dump` (format "custom") into the `sicherung` volume:
+
+| Type | When | How many are kept |
+|---|---|---|
+| `sicherung-…` | every night at `KS_SICHERUNG_UHRZEIT` (default 03:15) | `KS_SICHERUNG_ANZAHL` (default 14) |
+| `vor-update-…` | before every database migration by a new image | 3 |
+| `hand-…` | "Jetzt sichern" ("Back up now") in the app (admins) or `kellersthenic sichern` | 3 |
+| `vor-wiederherstellen-…` | before every restore (the current state) | 3 |
+
+The types do not displace each other: many manual backups do not delete a nightly one. Admins see all backups in the app under **Sicherungen** ("Backups") and download them there (every download is logged).
+
+**Off-site backup:** The volume sits on the same machine as the database. Copy it regularly to a second place, for example with your NAS backup, with `restic` or `rsync`. Without a copy, the backup protects against operating mistakes and failed updates, not against the failure of the machine.
+
+Where is the volume? `docker volume inspect kellersthenic_sicherung` shows the path (`Mountpoint`).
+
+## Restore
+
+A backup replaces the entire contents of the database with its state. Everything entered afterwards is gone; the current state is backed up once more beforehand (`vor-wiederherstellen-…`).
+
+1. List the existing backups:
+
+   ```sh
+   docker compose exec kellersthenic kellersthenic sicherungen
+   ```
+
+2. Stop the service (the database keeps running):
+
+   ```sh
+   docker compose stop kellersthenic
+   ```
+
+3. Restore, using the name from the list:
+
+   ```sh
+   docker compose run --rm kellersthenic kellersthenic wiederherstellen <name from the list>
+   ```
+
+   The command aborts as long as a server is still connected to the database. It restores everything in a single transaction: if anything fails, the database stays unchanged.
+
+4. Start again:
+
+   ```sh
+   docker compose up -d kellersthenic
+   ```
+
+   If the backup comes from an older version, the start migrates the database again.
+
+**Restoring a downloaded backup** (e.g. on a new machine): copy the file into the `sicherung` volume, then proceed as above using its name. Example:
+
+```sh
+docker compose cp sicherung-….dump kellersthenic:/sicherung/   # the service must be running for this
+```
+
+**Going back to an older version** (way back after an update): restore the database from the `vor-update-…` backup and enter the old image tag in the Compose file. An older image does not start with a newer database; it aborts with a notice instead of damaging data.
+
+## Update
+
+1. Look at the new version in the changelog or the releases on GitHub.
+2. Change the tag in the Compose file (or stay on `latest`) and pull the image:
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+3. On start, the container backs up the database (`vor-update-…`), migrates it and imports the new exercise catalog. The log shows the steps.
+
+What an update does with the catalog: new and changed exercises are added. Exercises that an admin hid or adjusted keep that admin's changes. If an adjusted exercise has also changed in the update, the app shows the admin both versions to choose from ([Administration](administration.md#catalog)). An update never touches custom exercises.
+
+The database (`postgres:18-alpine`) updates itself with `docker compose pull` within major version 18. A change of major version (e.g. to 19) is announced by the project in the release notes together with instructions; until then the Compose file stays on 18.
+
+## Commands in the container
+
+| Command | Effect |
+|---|---|
+| `kellersthenic sicherungen` | List backups |
+| `kellersthenic sichern` | Back up now |
+| `kellersthenic wiederherstellen <name>` | Restore a backup (stop the service first, see above) |
+| `kellersthenic migrieren` | Migrate the database (the start does this too) |
+| `kellersthenic admin-passwort <name>` | New one-time password for a local account; ends its sessions and lifts a lockout; the second factor stays |
+| `kellersthenic totp-zuruecksetzen <name>` | Reset the second factor (phone and recovery codes lost, also for the first admin); ends all sessions; set it up again at the next sign-in |
+
+Call: `docker compose exec kellersthenic kellersthenic <command>` while the service is running, otherwise `docker compose run --rm kellersthenic kellersthenic <command>`.
+
+## Monitoring
+
+- `GET /api/v1/gesundheit` answers `200` and `{"ok":true}` when server and database are running, otherwise `503`. Docker uses this as its health check.
+- The log (`docker compose logs kellersthenic`) contains start, database migrations, backups and errors; cookies and tokens are redacted in it.
+- The latest nightly backup is shown in the app under **Sicherungen** ("Backups").

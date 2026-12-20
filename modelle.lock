@@ -1,0 +1,9 @@
+{
+  "datei": "kellersthenic-modelle-20261220.tar",
+  "sha256": "43dbec637b7a5cfb091a73c28ca95bc0633d7836bd9e5312e08c509a02db48d9",
+  "groesse": 114135040,
+  "url": null,
+  "animationen": 7,
+  "erstellt": "2026-12-20",
+  "hinweis": "Modell-Paket der 3D-Ansicht. Der Bau des Image lädt es von url und bricht bei abweichender Prüfsumme ab; ohne url entsteht das Image ohne 3D-Ansicht."
+}

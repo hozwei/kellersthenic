@@ -1,0 +1,32 @@
+{
+  "name": "boulder-modellbau",
+  "private": true,
+  "scripts": {
+    "grunddaten": "node grunddaten.mjs",
+    "atlas": "node atlas.mjs",
+    "muskeln": "node muskelatlas.mjs",
+    "figuren": "node figur.mjs",
+    "geraete": "node geraete.mjs",
+    "latzug": "node latzug.mjs",
+    "clip": "node clip.mjs",
+    "beispiel": "node beispiel.mjs",
+    "spuren": "node muskelspur.mjs",
+    "technik": "esbuild bundle.mjs --bundle --minify --format=iife --global-name=BD --outfile=../Ansichten/technik.js",
+    "uebungen": "node uebungsexport.mjs",
+    "vorschau": "node verpacken.mjs",
+    "web": "node webfassung.mjs",
+    "pakettest": "node pakettest.mjs",
+    "sehnen": "node sehnentest.mjs",
+    "frei": "node gewebetest.mjs --frei",
+    "mitten": "node gewebetest.mjs --mitten",
+    "gewebe": "node spurtest.mjs && node gewebetest.mjs",
+    "test": "node pruefung.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "meshoptimizer": "1.3.0"
+  }
+}

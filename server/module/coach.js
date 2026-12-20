@@ -1,0 +1,93 @@
+// Coach im Server (Konzept Abschnitt 6, Fachkonzept 1.7): plant mit Netz aus den Daten in der Datenbank mit demselben Code
+// wie die App (gemeinsam/coach/), speichert die Entscheidung als Zeile `entscheidung` (abgeglichen wie alle Daten) und gibt
+// sie zurück. Die App startet daraus eine Einheit mit Quelle „coach“, die ohne Netz zu Ende läuft.
+import { transaktion } from '../db.js'
+import { Fehler } from '../hilfen.js'
+import { ausgabe, benutzerSperre } from './abgleich.js'
+import { bewertungLesen, statusJeOrt } from './katalog.js'
+import { entscheide, eingabeAusZeilen, lokal, zoneGueltig } from '../../gemeinsam/coach/index.js'
+import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
+
+const UUID = { type: 'string', format: 'uuid' }
+const TAGE = 400
+
+/**
+ * Zeilen des Benutzers (ohne Grabsteine) in der Form der App: {tabelle: [{id, geaendert_geraet, daten}]}. Training und Tests
+ * nur der letzten 400 Tage (der Coach blickt höchstens 365 Tage zurück), Entscheidungen nur mit gestarteter Einheit.
+ */
+export async function zeilenLesen(db, ich) {
+  const abfragen = {
+    profil: 'SELECT * FROM profil WHERE benutzer_id = $1 AND geloescht_am IS NULL',
+    ziel: 'SELECT * FROM ziel WHERE benutzer_id = $1 AND geloescht_am IS NULL',
+    sporttag: `SELECT * FROM sporttag WHERE benutzer_id = $1 AND geloescht_am IS NULL AND datum >= current_date - ${TAGE}`,
+    einheit: `SELECT * FROM einheit WHERE benutzer_id = $1 AND geloescht_am IS NULL AND begonnen_am >= now() - interval '${TAGE} days'`,
+    einheit_uebung: `SELECT u.* FROM einheit_uebung u JOIN einheit e ON e.id = u.einheit_id WHERE u.benutzer_id = $1 AND u.geloescht_am IS NULL AND e.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,
+    satz: `SELECT s.* FROM satz s JOIN einheit_uebung u ON u.id = s.einheit_uebung_id JOIN einheit e ON e.id = u.einheit_id WHERE s.benutzer_id = $1 AND s.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,
+    rueckmeldung: `SELECT r.* FROM rueckmeldung r JOIN einheit_uebung u ON u.id = r.id JOIN einheit e ON e.id = u.einheit_id WHERE r.benutzer_id = $1 AND r.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,
+    test_ergebnis: `SELECT * FROM test_ergebnis WHERE benutzer_id = $1 AND geloescht_am IS NULL AND gemessen_am >= now() - interval '${TAGE} days'`,
+    coach_zustand: 'SELECT * FROM coach_zustand WHERE benutzer_id = $1 AND geloescht_am IS NULL',
+    entscheidung: `SELECT d.* FROM entscheidung d JOIN einheit e ON e.id = d.einheit_id WHERE d.benutzer_id = $1 AND d.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`
+  }
+  const z = {}
+  for (const [t, sql] of Object.entries(abfragen)) {
+    const { rows } = await db.query(sql, [ich])
+    z[t] = rows.map(r => { const a = ausgabe(t, r); return { id: a.id, geaendert_geraet: a.geaendert_geraet, daten: a.daten } })
+  }
+  return z
+}
+
+/** Übersicht für den Coach: alle Ausführungen (auch ausgeblendete und entfallene zählen als frühere Belastung), wählbar nur die Auswahl. */
+export function coachUebersicht(katalog) {
+  return katalog.map(u => ({ id: u.id, name: u.name, grund_id: u.grund_id, grunduebung: u.grunduebung, level: u.level, muskeln_primaer: u.muskeln_primaer,
+    muskeln_sekundaer: u.muskeln_sekundaer, animation: u.animation, coach: u.coach, waehlbar: u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' }))
+}
+
+export default async function (app) {
+  const { pool } = app
+
+  app.post('/coach/vorschlag', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: {
+      body: { type: 'object', required: ['aktion', 'zone'], additionalProperties: false, properties: {
+        aktion: { enum: ['vorschlag', 'test', 'verlauf'] }, minuten: { type: ['integer', 'null'], minimum: 0, maximum: 600 },
+        ort_id: { ...UUID, type: ['string', 'null'] }, ziel_id: { ...UUID, type: ['string', 'null'] }, zone: { type: 'string', maxLength: 64 },
+        heute: { type: 'object', additionalProperties: false, properties: {
+          frei: { type: 'boolean' }, akute_beschwerden: { type: 'boolean' }, ausnahme: { enum: ['training_heute', 'test_heute'] },
+          muede: { type: 'array', maxItems: 8, uniqueItems: true, items: { enum: ['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf', 'allgemein'] } } } } } },
+      response: { 200: { type: 'object', properties: { entscheidung: { type: 'object', additionalProperties: true } } } }
+    }
+  }, async (req) => {
+    const ich = req.benutzer.id
+    const b = req.body
+    if (!zoneGueltig(b.zone)) throw new Fehler(400, 'fehler.eingabe')
+    const katalog = await app.katalogBestand.liste()
+    const { orte, je } = await bewertungLesen(pool, ich)
+    const ort = b.ort_id ? orte.filter(o => o.id === b.ort_id) : orte
+    if (b.ort_id && !ort.length) throw new Fehler(400, 'fehler.eingabe')
+    // Eigene Übungen kennt der Coach nur als frühere Belastung (waehlbar: false): keine automatische Auswahl ohne geprüfte Bereiche.
+    const { rows: eigene } = await pool.query(`SELECT * FROM eigene_uebung WHERE benutzer_id = $1 OR status = 'freigegeben'`, [ich])
+    const uebungen = [...coachUebersicht(katalog), ...eigene.map(r => ({ ...eigeneUebersicht(r), waehlbar: false }))], verfuegbar = []
+    for (const u of katalog) if (u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' && statusJeOrt(u, ort, je).best.status === 'verfuegbar') verfuegbar.push(u.id)
+    // Mehrere Orte und keiner gewählt: erst den Ort erfragen, damit eine Einheit nicht Keller und Garten mischt (08).
+    const ortFehlt = !b.ort_id && orte.filter(o => o.id).length > 1
+    const { rows: [k] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
+    return transaktion(pool, async (c) => {
+      await benutzerSperre(c, ich)
+      const z = await zeilenLesen(c, ich)
+      const jetzt = new Date().toISOString()
+      const d = { ...entscheide(eingabeAusZeilen(z, { uebungen, verfuegbar, version: k?.wert.version ?? null, jetzt, zone: b.zone, anfrage: { ...b, ort_fehlt: ortFehlt } })),
+        ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, anfrage: { aktion: b.aktion, minuten: b.minuten ?? null, ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, heute: b.heute || {} } }
+      // Nur ein offener Vorgang je Tag (08, Abschnitt 4): eine neue Anfrage ist eine neue Fassung desselben offenen Vorschlags.
+      const { rows: offen } = await c.query(`SELECT id, zeit FROM entscheidung WHERE benutzer_id = $1 AND geloescht_am IS NULL AND einheit_id IS NULL
+          AND zurueckgezogen_am IS NULL AND zeit >= now() - interval '36 hours' ORDER BY zeit DESC`, [ich])
+      const heute = lokal(jetzt, b.zone).datum
+      const alt = offen.find(o => lokal(o.zeit, b.zone).datum === heute)
+      const werte = [ich, jetzt, d.art, d.regelversion, d.katalogstand, d.grund.schluessel, JSON.stringify(d)]
+      const { rows: [r] } = alt
+        ? await c.query(`UPDATE entscheidung SET zeit = $2, art = $3, regelversion = $4, katalogstand = $5, grund = $6, daten = $7, herkunft = 'app', geaendert_geraet = NULL
+            WHERE id = $8 AND benutzer_id = $1 RETURNING *`, [...werte, alt.id])
+        : await c.query(`INSERT INTO entscheidung (id, benutzer_id, zeit, art, regelversion, katalogstand, grund, daten) VALUES (uuidv7(), $1, $2, $3, $4, $5, $6, $7) RETURNING *`, werte)
+      return { entscheidung: ausgabe('entscheidung', r) }
+    })
+  })
+}

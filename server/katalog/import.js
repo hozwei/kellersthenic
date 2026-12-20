@@ -1,0 +1,141 @@
+// Übernimmt den mitgelieferten Katalog (katalog/Katalog.json, Grunduebungen.json, Begriffe.json) beim Start.
+// Neue und geänderte Ausführungen nach Prüfsumme; Anpassungen des Admins bleiben getrennt. Hat sich eine angepasste
+// Ausführung im Image geändert, entsteht ein Konflikt zur Wahl. Ausblendungen bleiben immer. Gelöscht wird nichts.
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { transaktion } from '../db.js'
+import { pruefsumme } from './regeln.js'
+
+export class KatalogFehler extends Error {}
+/** pg_advisory_xact_lock: nie zwei Importe gleichzeitig; Anpassungen nehmen sie geteilt (nicht während eines Imports). */
+export const SPERRE = 4711002
+
+async function lesen(ordner, name) {
+  let roh
+  try { roh = await readFile(join(ordner, name)) } catch (e) { throw new KatalogFehler(`Katalog: ${name} fehlt in ${ordner} (${e.code})`) }
+  try { return { roh, json: JSON.parse(roh.toString('utf8')) } } catch { throw new KatalogFehler(`Katalog: ${name} ist kein gültiges JSON`) }
+}
+
+function pruefen(katalog, grund, begriffe) {
+  if (!Array.isArray(katalog) || !katalog.length) throw new KatalogFehler('Katalog.json: Liste der Ausführungen erwartet')
+  const ids = new Set()
+  for (const e of katalog) {
+    if (!e || typeof e.id !== 'string' || !/^UEB-\d{6}(-A\d+)?$/.test(e.id)) throw new KatalogFehler(`Katalog.json: ungültige ID ${e?.id}`)
+    if (ids.has(e.id)) throw new KatalogFehler(`Katalog.json: doppelte ID ${e.id}`)
+    ids.add(e.id)
+    if (typeof e.name !== 'string' || !e.umgebung || !e.ordnung) throw new KatalogFehler(`Katalog.json: ${e.id} unvollständig`)
+  }
+  if (typeof grund?.version !== 'string' || !Array.isArray(grund.grunduebungen)) throw new KatalogFehler('Grunduebungen.json: version und grunduebungen erwartet')
+  if (!begriffe || typeof begriffe !== 'object' || !begriffe.muskel) throw new KatalogFehler('Begriffe.json: muskel fehlt')
+}
+
+/**
+ * @param {import('pg').Pool} pool
+ * @param {string} ordner
+ * @param {(s: string) => void} [log]
+ * @returns {Promise<{version: string, unveraendert: boolean, neu: number, geaendert: number, entfallen: number, konflikte: number}>}
+ */
+export async function importieren(pool, ordner, log = () => {}) {
+  const [k, g, b] = await Promise.all(['Katalog.json', 'Grunduebungen.json', 'Begriffe.json'].map(n => lesen(ordner, n)))
+  pruefen(k.json, g.json, b.json)
+  const version = g.json.version
+  const dateien = createHash('sha256').update(k.roh).update(g.roh).update(b.roh).digest('hex')
+
+  return transaktion(pool, async (c) => {
+    await c.query('SELECT pg_advisory_xact_lock($1)', [SPERRE])
+    const { rows: [stand] } = await c.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
+    if (stand?.wert?.dateien === dateien) return { version, unveraendert: true, neu: 0, geaendert: 0, entfallen: 0, konflikte: 0 }
+
+    const { rows: vorhanden } = await c.query(
+      `SELECT k.id, k.pruefsumme, k.im_image, a.basis_pruefsumme, a.daten AS anpassung, (a.daten <> '{}'::jsonb) AS inhalt,
+              EXISTS (SELECT 1 FROM katalog_konflikt c WHERE c.uebung_id = k.id AND c.entschieden_am IS NULL) AS offen
+         FROM katalog_uebung k LEFT JOIN katalog_anpassung a ON a.uebung_id = k.id`)
+    const alt = new Map(vorhanden.map(r => [r.id, r]))
+    const zuSchreiben = []
+    let neu = 0, geaendert = 0, konflikte = 0
+    for (const e of k.json) {
+      const summe = pruefsumme(e)
+      const v = alt.get(e.id)
+      if (!v) neu++
+      else if (v.pruefsumme !== summe) geaendert++
+      else if (v.im_image) continue
+      zuSchreiben.push({ e, summe, v })
+    }
+
+    // Konflikte: Eine Anpassung beruht auf einer anderen Fassung als der neuen. Ein Konflikt entsteht nur, wenn sich ein Feld,
+    // das die Anpassung belegt, zwischen ihrer Grundlage und der neuen Fassung unterscheidet; sonst geht die Anpassung still
+    // auf den neuen Stand (auch reine Ausblendungen). Kehrt das Image zur Grundlage zurück, schließt sich ein offener Konflikt.
+    // Geprüft werden auch unveränderte Ausführungen, deren Anpassung auf einem anderen Stand beruht (nachholen).
+    const neuJe = new Map(k.json.map(e => [e.id, e]))
+    const summen = new Map(zuSchreiben.map(x => [x.e.id, x.summe]))
+    const kandidaten = vorhanden.filter(v => v.basis_pruefsumme != null && neuJe.has(v.id) && v.basis_pruefsumme !== (summen.get(v.id) ?? v.pruefsumme))
+    const zurueck = vorhanden.filter(v => v.offen && v.basis_pruefsumme === (summen.get(v.id) ?? v.pruefsumme))
+    for (const v of zurueck) {
+      await c.query(`UPDATE katalog_konflikt SET entschieden_am = now(), entscheidung = 'anpassung' WHERE uebung_id = $1 AND entschieden_am IS NULL`, [v.id])
+    }
+    const grundlagen = new Map()
+    if (kandidaten.length) {
+      const { rows: g } = await c.query(
+        `SELECT k.id, COALESCE((SELECT c.alt_daten FROM katalog_konflikt c WHERE c.uebung_id = k.id AND c.entschieden_am IS NULL),
+                               CASE WHEN a.basis_pruefsumme = k.pruefsumme THEN k.daten END) AS grundlage
+           FROM katalog_uebung k JOIN katalog_anpassung a ON a.uebung_id = k.id WHERE k.id = ANY($1)`, [kandidaten.map(v => v.id)])
+      for (const r of g) grundlagen.set(r.id, r.grundlage)
+    }
+    for (const v of kandidaten) {
+      const e = neuJe.get(v.id)
+      const summe = summen.get(v.id) ?? v.pruefsumme
+      const grundlage = grundlagen.get(v.id)
+      const felder = Object.keys(v.anpassung || {})
+      const betroffen = !grundlage || felder.some(f => pruefsumme(grundlage[f] ?? null) !== pruefsumme(e[f] ?? null))
+      if (!v.inhalt || !betroffen) {
+        await c.query('UPDATE katalog_anpassung SET basis_pruefsumme = $2 WHERE uebung_id = $1', [v.id, summe])
+        await c.query(`UPDATE katalog_konflikt SET entschieden_am = now(), entscheidung = 'anpassung' WHERE uebung_id = $1 AND entschieden_am IS NULL`, [v.id])
+        continue
+      }
+      const r = await c.query(
+        `UPDATE katalog_konflikt SET neu_pruefsumme = $2, katalog_version = $3 WHERE uebung_id = $1 AND entschieden_am IS NULL`, [v.id, summe, version])
+      if (!r.rowCount) {
+        await c.query(`INSERT INTO katalog_konflikt (uebung_id, alt_pruefsumme, alt_daten, neu_pruefsumme, katalog_version)
+          SELECT id, pruefsumme, daten, $2, $3 FROM katalog_uebung WHERE id = $1`, [e.id, summe, version])
+      }
+      konflikte++
+    }
+
+    for (let i = 0; i < zuSchreiben.length; i += 100) {
+      const teil = zuSchreiben.slice(i, i + 100)
+      await c.query(
+        `INSERT INTO katalog_uebung (id, sprache, version_aufgenommen, version_geaendert, daten, pruefsumme, im_image, aktualisiert_am)
+         SELECT x.id, 'de', x.va, x.vg, x.daten, x.summe, true, now()
+           FROM jsonb_to_recordset($1::jsonb) AS x(id text, va text, vg text, daten jsonb, summe text)
+         ON CONFLICT (id) DO UPDATE SET version_aufgenommen = EXCLUDED.version_aufgenommen, version_geaendert = EXCLUDED.version_geaendert,
+           daten = EXCLUDED.daten, pruefsumme = EXCLUDED.pruefsumme, im_image = true, aktualisiert_am = now()`,
+        [JSON.stringify(teil.map(({ e, summe }) => ({ id: e.id, va: e.version?.aufgenommen ?? null, vg: e.version?.geaendert ?? null, daten: e, summe })))])
+    }
+    const ids = k.json.map(e => e.id)
+    const { rowCount: entfallen } = await c.query('UPDATE katalog_uebung SET im_image = false WHERE im_image AND NOT (id = ANY($1))', [ids])
+
+    await c.query('DELETE FROM grunduebung')
+    const gruppen = [...g.json.grunduebungen.map(x => ({ x, archiv: false })), ...(g.json.archiv || []).map(x => ({ x, archiv: true }))]
+    await c.query(
+      `INSERT INTO grunduebung (id, name, bereich, archiv, daten, pruefsumme)
+       SELECT x.id, x.name, x.bereich, x.archiv, x.daten, x.summe FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, bereich text, archiv boolean, daten jsonb, summe text)`,
+      [JSON.stringify(gruppen.map(({ x, archiv }) => ({ id: x.id, name: x.name, bereich: x.bereich ?? null, archiv, daten: x, summe: pruefsumme(x) })))])
+
+    await c.query('DELETE FROM begriff')
+    const begriffe = []
+    for (const [art, inhalt] of Object.entries(b.json)) {
+      if (Array.isArray(inhalt)) inhalt.forEach((w, i) => begriffe.push({ art, schluessel: String(i), wert: w }))
+      else if (inhalt && typeof inhalt === 'object') for (const [s, w] of Object.entries(inhalt)) begriffe.push({ art, schluessel: s, wert: w })
+      else begriffe.push({ art, schluessel: '', wert: inhalt })
+    }
+    await c.query(`INSERT INTO begriff (art, schluessel, wert) SELECT x.art, x.schluessel, x.wert FROM jsonb_to_recordset($1::jsonb) AS x(art text, schluessel text, wert jsonb)`,
+      [JSON.stringify(begriffe)])
+
+    await c.query(`INSERT INTO einstellung (schluessel, wert, geaendert_am) VALUES ('katalog', $1, now())
+      ON CONFLICT (schluessel) DO UPDATE SET wert = EXCLUDED.wert, geaendert_am = now()`,
+    [JSON.stringify({ version, dateien, anzahl: k.json.length, stand: g.json.stand ?? null })])
+    log(`Katalog ${version}: ${neu} neu, ${geaendert} geändert, ${entfallen} nicht mehr im Image, ${konflikte} Konflikte`)
+    return { version, unveraendert: false, neu, geaendert, entfallen, konflikte }
+  })
+}

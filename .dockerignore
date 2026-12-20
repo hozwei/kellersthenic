@@ -1,0 +1,13 @@
+node_modules
+web/dist
+test
+werkzeuge
+.github
+*.md
+web/3d
+tsconfig.json
+docs
+.git
+.gitignore
+db_passwort.txt
+totp_schluessel.txt

@@ -1,0 +1,831 @@
+{
+  "regelversion": "Entwurf 1.2",
+  "stand": "2026-12-19",
+  "zweck": "Fortlaufende Zuordnung beim Wachsen des Katalogs. Keine feste Anzahl von Übungen und keine numerischen ID-Bereiche als Auswahlregel.",
+  "schluessel": [
+    "katalog_id",
+    "ort",
+    "aufbauvariante"
+  ],
+  "aenderungen": {
+    "neu": "ZUORDNUNG_UND_EINSATZ_PRUEFEN",
+    "unveraendert": "BEWERTUNG_BEHALTEN",
+    "nur_anzeigetext_oder_neue_szene": "DARSTELLUNG_AKTUALISIEREN",
+    "fachlich_veraendert": "ERNEUT_PRUEFEN",
+    "aenderung_unklar": "ERNEUT_PRUEFEN",
+    "entfallen_nach_bestaetigtem_vollabgleich": "NUR_VERLAUF",
+    "fehlt_in_teillieferung": "UNVERAENDERT",
+    "widerspruch_oder_doppelte_id": "KONFLIKT_KLAEREN"
+  },
+  "vorrang": [
+    "NICHT_IN_AUSWAHL",
+    "GESPERRT_AM_ORT",
+    "NICHT_VERFUEGBAR",
+    "ZUORDNUNG_OFFEN",
+    "NICHT_GEWAEHLT",
+    "EINSATZ_UNGEPRUEFT",
+    "WEITER_ZUR_PERSON_UND_TAGESPRUEFUNG"
+  ],
+  "keller": {
+    "immer_ausschliessen": [
+      "stationshalter_45_46"
+    ],
+    "nicht_verfuegbar": [
+      "freie_langhantel_keller"
+    ],
+    "profil_maxxus": {
+      "gefuehrt": "Geführte Langhantel",
+      "butterfly": "Butterflys",
+      "kabel_oben": "Oberer Kabelzug",
+      "kabel_unten": "Unterer Kabelzug",
+      "bank": "Trainingsbank",
+      "fussgewichte": "Trainingsbank-Fußgewichte"
+    },
+    "unabhaengig": {
+      "klimmzug_maxxus": "Klimmzugstange · MAXXUS",
+      "klimmzug_artimex": "Klimmzugstange · Deckenleiter",
+      "turnringe": "Hölzerne Turnringe an schwarzen Gurten · Artimex",
+      "dips_gornation": "GORNATION Dip-Barren"
+    },
+    "feld_station": "umgebung.kraftstation.station",
+    "station": {
+      "Geführte Langhantel": [
+        "gefuehrt"
+      ],
+      "Geführte Stange als Fixpunkt": [
+        "gefuehrt"
+      ],
+      "Butterfly": [
+        "butterfly"
+      ],
+      "Oberer Seilzug": [
+        "kabel_oben"
+      ],
+      "Unterer Seilzug": [
+        "kabel_unten"
+      ],
+      "Beinmodul der Bank": [
+        "bank",
+        "fussgewichte"
+      ],
+      "Curlpult der Bank": [
+        "bank",
+        "curlpult"
+      ],
+      "Fester Klimmzugrahmen": [
+        "klimmzug_maxxus"
+      ],
+      "Dip- und Liegestützgriffe": [
+        "stationshalter_45_46"
+      ],
+      "Schwenkaufnahme 41": [
+        "aufnahme_41",
+        "freie_langhantel_keller"
+      ]
+    },
+    "zusaetzliche_funktionspruefung_nach_station": {
+      "Geführte Stange als Fixpunkt": "VERRIEGELUNG_ALS_FIXPUNKT"
+    },
+    "zusaetzlich_bei_curlpult_der_bank_nach_griff": {
+      "Freie SZ-Hantel": [
+        "sz_keller"
+      ],
+      "ATIVAFIT-Kurzhantel": [
+        "kurzhanteln_keller"
+      ],
+      "MAXXUS · Zugstange 48": [
+        "kabel_unten",
+        "zugstange_48"
+      ]
+    },
+    "abhaengigkeiten": {
+      "tatsaechliche_trainingsbank_mit_stufe_einschliesslich_0": [
+        "bank"
+      ],
+      "bank_curlpult_aktiv": [
+        "bank",
+        "curlpult"
+      ],
+      "beinmodul_aktiv": [
+        "bank",
+        "fussgewichte"
+      ],
+      "beinmodul_nur_montiert": [],
+      "schwenkaufnahme_41": [
+        "freie_langhantel_keller"
+      ],
+      "turnringe_artimex": [
+        "turnringe",
+        "sichere_aufhaengung_artimex"
+      ]
+    },
+    "kein_ersatz_durch": {
+      "freie_langhantel_keller": [
+        "freie_langhantel_garten",
+        "sz_keller",
+        "gefuehrt"
+      ],
+      "turnringe": [
+        "sechseckige_holzgriffe",
+        "senkrechte_holzstaebe"
+      ]
+    },
+    "hinweis": "Gerätewerte stehen seit Entwurf 1.2 unter geraete. Hier bleiben Station, Ausschlüsse und Abhängigkeiten der Kraftstation."
+  },
+  "garten": {
+    "abhaengigkeiten": {
+      "freie_langhantel_garten": [
+        "aufnahme_und_rueckgabe_pruefen",
+        "feste_standflaeche_pruefen"
+      ]
+    },
+    "nicht_aus_keller_uebernehmen": [
+      "gefuehrt",
+      "bank",
+      "aufnahme_41",
+      "freie_langhantel_keller"
+    ]
+  },
+  "auswertung": {
+    "fehlender_nachweis_zusaetzliche_funktionspruefung": "EINSATZ_UNGEPRUEFT",
+    "persoenlicher_abstand": "NUR_GLEICHE_VORBELASTUNG_UND_AUSFUEHRUNG_NACH_VORRANGPRUEFUNG",
+    "unbekanntes_merkmal": "ZUORDNUNG_OFFEN",
+    "neues_profilgeraet": "NICHT_GEWAEHLT",
+    "gleichzeitige_anforderungen": "ALLE_ERFUELLEN",
+    "alternative_aufbauten": "EINEN_VOLLSTAENDIG_PRUEFEN",
+    "neue_oder_geaenderte_uebung": "VORSCHAU_BIS_ZUR_PRUEFUNG",
+    "fehlende_3d_szene": "PASSENDE_GEPRUEFTE_ANLEITUNG_ZEIGEN",
+    "keine_ausfuehrung_passt": "GRUND_NENNEN",
+    "unbekannter_geraetewert": "ZUORDNUNG_OFFEN",
+    "nicht_vorhandenes_teil": "NICHT_VERFUEGBAR"
+  },
+  "katalog_geprueft": {
+    "version": "1.29",
+    "hinweis": "Die Regeln hängen an Merkmalen, nicht an dieser Version. Der Stand nennt nur den letzten vollständigen Abgleich (werkzeuge/zuordnung.py)."
+  },
+  "liste": {
+    "feld": "ordnung.liste",
+    "Auswahl": "WEITER",
+    "Ausgeschlossen": "NICHT_IN_AUSWAHL",
+    "Zwei Bänder": "NICHT_IN_AUSWAHL",
+    "Archiv": "NICHT_IN_AUSWAHL",
+    "unbekannt": "ZUORDNUNG_OFFEN",
+    "ersatz": {
+      "feld": "ordnung.grund",
+      "muster_ersatz": [
+        "^Dopplung von (UEB-\\d{6}(?:-A\\d+)?)",
+        "^Duplikat von (UEB-\\d{6}(?:-A\\d+)?)"
+      ],
+      "muster_verkettung": "^Dopplung durch Verkettung",
+      "bei_ersatz": "ERSETZT_DURCH: Vorlagen bieten die bleibende Fassung an, der Verlauf bleibt unter der alten ID lesbar und gilt als dieselbe Vergleichsreihe, weil der Katalog Dopplungen nur bei gleichem Aufbau zusammenführt (R20_Pflege).",
+      "bei_verkettung": "Keine Ersatz-ID. Vorlagen bieten die einzelnen Bewegungen als getrennte Übungen an. Der Verlauf bleibt lesbar, aber ohne gemeinsame Vergleichsreihe."
+    }
+  },
+  "ortsstatus": {
+    "felder": {
+      "keller": "umgebung.keller",
+      "garten": "umgebung.garten"
+    },
+    "Gesperrt": "GESPERRT_AM_ORT",
+    "Nicht vorgesehen": "GESPERRT_AM_ORT",
+    "Gerät fehlt": "NICHT_VERFUEGBAR",
+    "Grundsätzlich möglich": "WEITER",
+    "Aufbau prüfen": "WEITER_MIT_AUFBAUPRUEFUNG",
+    "unbekannt": "ZUORDNUNG_OFFEN"
+  },
+  "profil": {
+    "zweck": "Schalter im Geräteprofil. Jede Person wählt sie einzeln. Der Bestand gilt für alle Profile, die Wahl nur für das eigene.",
+    "keller": {
+      "gefuehrt": {
+        "name": "Geführte Langhantel",
+        "bereich": "Kraftstation"
+      },
+      "butterfly": {
+        "name": "Butterflys",
+        "bereich": "Kraftstation"
+      },
+      "kabel_oben": {
+        "name": "Oberer Kabelzug",
+        "bereich": "Kraftstation"
+      },
+      "kabel_unten": {
+        "name": "Unterer Kabelzug",
+        "bereich": "Kraftstation"
+      },
+      "bank": {
+        "name": "Trainingsbank",
+        "bereich": "Kraftstation"
+      },
+      "fussgewichte": {
+        "name": "Trainingsbank-Fußgewichte",
+        "bereich": "Kraftstation"
+      },
+      "klimmzug_maxxus": {
+        "name": "Klimmzugstange · MAXXUS",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "klimmzug_artimex": {
+        "name": "Klimmzugstange · Deckenleiter",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "sprossenwand_artimex": {
+        "name": "Sprossenwand und Deckenleiter · Artimex",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "holzgriffe_artimex": {
+        "name": "Hängende Holzgriffe und Holzstäbe · Artimex",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "turnringe": {
+        "name": "Hölzerne Turnringe an schwarzen Gurten · Artimex",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "drehboard": {
+        "name": "Drehboard MonkeyTail mit vier bestückten Seiten",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "dips_gornation": {
+        "name": "GORNATION Dip-Barren",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "parallettes": {
+        "name": "Holz-Parallettes",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "kurzhanteln_keller": {
+        "name": "Kurzhanteln im Keller",
+        "bereich": "Freie Gewichte"
+      },
+      "sz_keller": {
+        "name": "SZ-Hantel im Keller",
+        "bereich": "Freie Gewichte"
+      },
+      "kettlebell_keller": {
+        "name": "Kettlebell FIAR",
+        "bereich": "Freie Gewichte"
+      },
+      "hantelscheiben_keller": {
+        "name": "Hantelscheiben als eigenes Trainingsgerät",
+        "bereich": "Freie Gewichte"
+      },
+      "crosstrainer_keller": {
+        "name": "Crosstrainer",
+        "bereich": "Ausdauer"
+      },
+      "airrow_keller": {
+        "name": "AirRow",
+        "bereich": "Ausdauer"
+      },
+      "baender": {
+        "name": "Widerstandsbänder",
+        "bereich": "Weitere Geräte"
+      },
+      "giboard": {
+        "name": "GIBOARD",
+        "bereich": "Weitere Geräte"
+      },
+      "wand_keller": {
+        "name": "Freie Wand im Keller",
+        "bereich": "Eigener Körper und Alltagshilfen"
+      }
+    },
+    "garten": {
+      "tolymp_cross": {
+        "name": "TOLYMP Cross (Reck, Sprossengerüst, Barren)",
+        "bereich": "Klettern, Hängen und Stützen"
+      },
+      "kurzhanteln_garten": {
+        "name": "Kurzhanteln im Garten",
+        "bereich": "Freie Gewichte"
+      },
+      "sz_garten": {
+        "name": "SZ-Hantel im Garten",
+        "bereich": "Freie Gewichte"
+      },
+      "freie_langhantel_garten": {
+        "name": "Freie Langhantel am Sportplatz",
+        "bereich": "Freie Gewichte"
+      },
+      "baender": {
+        "name": "Widerstandsbänder",
+        "bereich": "Weitere Geräte"
+      },
+      "giboard": {
+        "name": "GIBOARD",
+        "bereich": "Weitere Geräte"
+      },
+      "wand_garten": {
+        "name": "Freie Wand im Garten",
+        "bereich": "Eigener Körper und Alltagshilfen"
+      }
+    },
+    "zubehoer_ohne_schalter": {
+      "curlpult": "Zubehör der Bank. Nur zusammen mit bank und dem Lastgerät.",
+      "ein_band_montiert": "Bestand des GIBOARD: ein Band.",
+      "zwei_baender_montiert": "Bestand des GIBOARD: nicht vorhanden.",
+      "sichere_aufhaengung_artimex": "Kommt aus umgebung.ringe.voraussetzungen; wird beim Aufbau geprüft."
+    },
+    "eigener_koerper": "Kein Schalter. Ausführungen ohne Gerät brauchen nur Fläche und gegebenenfalls Unterlage. Matten und Puzzlematten gelten als Bestand."
+  },
+  "bestand": {
+    "nicht_vorhanden": [
+      "stationshalter_45_46",
+      "freie_langhantel_keller",
+      "zwei_baender_montiert",
+      "medizinball",
+      "plyo_box",
+      "stufe",
+      "tisch_kante",
+      "gleitscheiben",
+      "gymnastikstab",
+      "niedrige_querstange_keller",
+      "auto",
+      "zusatzlast_unbestimmt"
+    ],
+    "quelle": "Geraete.md (Stand 19.12.2026: kein weiteres Zubehör). Im Katalog steht das als Ortsstatus „Gerät fehlt“; die Liste hier fängt neue Einträge ab, deren Ortsstatus noch fehlt."
+  },
+  "geraete": {
+    "feld": "umgebung.geraet",
+    "hinweis": "Je Gerätewert und Ort die benötigten Profilschalter. Alle Teile einer Liste müssen zusammen gewählt sein. getrennte_aufbauten: jeder Aufbau wird einzeln vollständig geprüft. Ein neuer Gerätewert ohne Eintrag führt zu ZUORDNUNG_OFFEN.",
+    "kurzhanteln": {
+      "keller": {
+        "erfordert": [
+          "kurzhanteln_keller"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "kurzhanteln_garten"
+        ]
+      }
+    },
+    "sz_hantel": {
+      "keller": {
+        "erfordert": [
+          "sz_keller"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "sz_garten"
+        ]
+      }
+    },
+    "kettlebell": {
+      "keller": {
+        "erfordert": [
+          "kettlebell_keller"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "kettlebell_garten"
+      }
+    },
+    "langhantel_frei": {
+      "keller": {
+        "nicht_vorhanden": "freie_langhantel_keller"
+      },
+      "garten": {
+        "erfordert": [
+          "freie_langhantel_garten"
+        ],
+        "funktionspruefung": [
+          "aufnahme_und_rueckgabe_pruefen",
+          "feste_standflaeche_pruefen"
+        ]
+      }
+    },
+    "maxxus_81": {
+      "keller": {
+        "nach_station": true
+      },
+      "garten": {
+        "nicht_vorhanden": "maxxus_81_garten"
+      }
+    },
+    "ringe": {
+      "keller": {
+        "erfordert": [
+          "turnringe"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "turnringe_garten"
+      }
+    },
+    "sprossenwand": {
+      "keller": {
+        "nach_feld": "umgebung.sprossenwand.station",
+        "werte": {
+          "Sprossenwand": [
+            "sprossenwand_artimex"
+          ],
+          "Deckenleiter": [
+            "sprossenwand_artimex"
+          ],
+          "Klimmzugstange am freien Ende": [
+            "klimmzug_artimex"
+          ],
+          "Hängende Holzgriffe": [
+            "holzgriffe_artimex"
+          ]
+        }
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "baender": {
+      "beide": {
+        "erfordert": [
+          "baender"
+        ],
+        "nach_feld": "umgebung.band.anker",
+        "werte_keller": {
+          "Sprossenwand": [
+            "sprossenwand_artimex"
+          ],
+          "Deckenleiter, Sprosse über den Ringen": [
+            "sprossenwand_artimex",
+            "turnringe"
+          ],
+          "Turnringe, beide Gurte": [
+            "turnringe"
+          ],
+          "Dip-Barren": [
+            "dips_gornation"
+          ],
+          "Klimmzugstange": {
+            "getrennte_aufbauten": [
+              [
+                "klimmzug_maxxus"
+              ],
+              [
+                "klimmzug_artimex"
+              ]
+            ]
+          },
+          "TOLYMP-Reck": {
+            "nicht_vorhanden": "tolymp_im_keller"
+          },
+          "Füße": [],
+          "Hände": []
+        },
+        "werte_garten": {
+          "Sprossenwand": [
+            "tolymp_cross"
+          ],
+          "TOLYMP-Reck": [
+            "tolymp_cross"
+          ],
+          "Klimmzugstange": [
+            "tolymp_cross"
+          ],
+          "Füße": [],
+          "Hände": [],
+          "Turnringe, beide Gurte": {
+            "nicht_vorhanden": "turnringe_garten"
+          },
+          "Dip-Barren": {
+            "nicht_vorhanden": "dipbarren_garten"
+          },
+          "Deckenleiter, Sprosse über den Ringen": {
+            "nicht_vorhanden": "turnringe_garten"
+          }
+        }
+      }
+    },
+    "giboard_1": {
+      "beide": {
+        "erfordert": [
+          "giboard"
+        ],
+        "bestand": [
+          "ein_band_montiert"
+        ]
+      }
+    },
+    "giboard_2": {
+      "beide": {
+        "erfordert": [
+          "giboard"
+        ],
+        "bestand": [
+          "zwei_baender_montiert"
+        ]
+      }
+    },
+    "drehboard": {
+      "keller": {
+        "erfordert": [
+          "drehboard"
+        ],
+        "hinweis": "Alle vier Seiten sind bestückt (Geraete.md). umgebung.drehboard.profil nennt die Seite für Aufbau und Vergleich."
+      },
+      "garten": {
+        "nicht_vorhanden": "drehboard_garten"
+      }
+    },
+    "tolymp": {
+      "keller": {
+        "nicht_vorhanden": "tolymp_im_keller"
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "dipbarren": {
+      "keller": {
+        "erfordert": [
+          "dips_gornation"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "parallel": {
+      "keller": {
+        "erfordert": [
+          "dips_gornation"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "parallettes": {
+      "keller": {
+        "erfordert": [
+          "parallettes"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "parallettes_garten"
+      }
+    },
+    "bars": {
+      "keller": {
+        "erfordert": [
+          "parallettes"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "parallettes_garten"
+      }
+    },
+    "bar": {
+      "keller": {
+        "getrennte_aufbauten": [
+          [
+            "klimmzug_maxxus"
+          ],
+          [
+            "klimmzug_artimex"
+          ]
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "lowbar": {
+      "keller": {
+        "nicht_vorhanden": "niedrige_querstange_keller"
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "anchor": {
+      "keller": {
+        "erfordert": [
+          "sprossenwand_artimex"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "grip": {
+      "keller": {
+        "erfordert": [
+          "sprossenwand_artimex"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "tolymp_cross"
+        ]
+      }
+    },
+    "crosstrainer": {
+      "keller": {
+        "erfordert": [
+          "crosstrainer_keller"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "crosstrainer_garten"
+      }
+    },
+    "rudergeraet": {
+      "keller": {
+        "erfordert": [
+          "airrow_keller"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "airrow_garten"
+      }
+    },
+    "scheiben": {
+      "keller": {
+        "erfordert": [
+          "hantelscheiben_keller"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "hantelscheiben_garten"
+      }
+    },
+    "bench": {
+      "keller": {
+        "erfordert": [
+          "bank"
+        ]
+      },
+      "garten": {
+        "nicht_vorhanden": "bank_garten"
+      }
+    },
+    "wall": {
+      "keller": {
+        "erfordert": [
+          "wand_keller"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "wand_garten"
+        ]
+      }
+    },
+    "towelwall": {
+      "keller": {
+        "erfordert": [
+          "wand_keller"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "wand_garten"
+        ]
+      }
+    },
+    "walltowel": {
+      "keller": {
+        "erfordert": [
+          "wand_keller"
+        ]
+      },
+      "garten": {
+        "erfordert": [
+          "wand_garten"
+        ]
+      }
+    },
+    "none": {
+      "beide": {
+        "eigener_koerper": true
+      }
+    },
+    "mark": {
+      "beide": {
+        "eigener_koerper": true
+      }
+    },
+    "ball": {
+      "beide": {
+        "nicht_vorhanden": "medizinball"
+      }
+    },
+    "box": {
+      "beide": {
+        "nicht_vorhanden": "plyo_box"
+      }
+    },
+    "step": {
+      "beide": {
+        "nicht_vorhanden": "stufe"
+      }
+    },
+    "table": {
+      "beide": {
+        "nicht_vorhanden": "tisch_kante"
+      }
+    },
+    "edge": {
+      "beide": {
+        "nicht_vorhanden": "tisch_kante"
+      }
+    },
+    "slide": {
+      "beide": {
+        "nicht_vorhanden": "gleitscheiben"
+      }
+    },
+    "rod": {
+      "beide": {
+        "nicht_vorhanden": "gymnastikstab"
+      }
+    },
+    "stick": {
+      "beide": {
+        "nicht_vorhanden": "gymnastikstab"
+      }
+    },
+    "car": {
+      "beide": {
+        "nicht_vorhanden": "auto"
+      }
+    },
+    "load": {
+      "beide": {
+        "nicht_vorhanden": "zusatzlast_unbestimmt"
+      }
+    }
+  },
+  "zusatz_aus_merkmalen": {
+    "bank": {
+      "feld": "umgebung.bank.stufe",
+      "bedingung": "Wert vorhanden, auch 0",
+      "erfordert": [
+        "bank"
+      ],
+      "nur_ort": "keller",
+      "begruendung": "Die Kellerbank ist im Garten nicht eingeplant (Geraete.md). Steht eine Ausführung mit Bankangabe im Garten auf nutzbar, beschreibt der Ortstext die Unterlage dort; sie wird bei der Aufbauprüfung geklärt."
+    },
+    "curlpult": {
+      "feld": "umgebung.bank.curlpult",
+      "bedingung": "true",
+      "zubehoer": [
+        "curlpult"
+      ],
+      "nur_ort": "keller"
+    },
+    "katalog_voraussetzungen": {
+      "feld": "umgebung.<gerätefeld>.voraussetzungen",
+      "bedingung": "Liste vorhanden",
+      "wirkung": "Profilschalter aus der Liste übernehmen, übrige Einträge als Bestand oder Aufbauprüfung führen."
+    }
+  },
+  "familie": {
+    "aufgabe": {
+      "feld": "ordnung.grund_id",
+      "zweck": "Bewegungsfamilie für die Abwechslung und für „erst die Aufgabe, dann die Variante“. Viele Ausführungen machen eine Grundübung nicht wahrscheinlicher."
+    },
+    "variante": {
+      "feld": "ordnung.varianten_id",
+      "zweck": "Gruppe gleichartiger Ausführungen innerhalb der Grundübung. Kandidat für einen gemeinsamen Pausenvergleich, aber erst nach fachlicher Bestätigung je Rolle und Kontext."
+    },
+    "ausfuehrung": {
+      "feld": "id",
+      "zweck": "Eigene Vergleichsreihe für Last, Wiederholungen und Steigerung."
+    },
+    "vergleichsgruppe_erholung": "Ohne fachlich bestätigte Zuordnung nur die eigene Reihe der Ausführung. Gleiche varianten_id ist ein Vorschlag, keine Bestätigung.",
+    "kein_ersatz_durch": [
+      "muster",
+      "ziel",
+      "transfer",
+      "nutzen",
+      "Name",
+      "gemeinsame Muskeln"
+    ]
+  },
+  "lernschritt": {
+    "feld": "verbindungen[].lernschritt",
+    "richtung": "nur gerichtete Paare; ein Rückverweis kehrt die Richtung nicht um",
+    "ohne_richtung": "Verweis ohne Steigerungsangebot"
+  },
+  "katalogstand_je_eintrag": {
+    "feld": "version",
+    "aufgenommen": "version.aufgenommen",
+    "geaendert": "version.geaendert",
+    "regel": "Ist version.geaendert neuer als der Stand der gespeicherten Bewertung, gilt aenderung_unklar (ERNEUT_PRUEFEN), solange der Katalog die Art der Änderung nicht angibt."
+  }
+}

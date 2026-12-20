@@ -1,0 +1,60 @@
+// Handlungen rund um den Vorschlag (08_Entscheidungsablauf, Abschnitte 2 und 4; 06_Eigene_Einheiten): „Heute gebouldert“,
+// was eine Bouldermeldung an offenen Vorschlägen und laufenden Einheiten ändert, und die Prüfung einer eigenen Vorlage.
+import { lokal } from './zeit.js'
+
+/**
+ * „Heute gebouldert“: ein geplanter Bouldertermin und seine Bestätigung sind dasselbe Ereignis (V01). Ein zweiter Tipp
+ * ändert nichts; keine erfundene Dauer und keine Intensität. Ergebnis {aktion: 'neu'|'bestaetigen'|'unveraendert', id?, daten}.
+ */
+export function heuteGebouldert(sporttage, { jetzt, zone }) {
+  const heute = lokal(jetzt, zone).datum
+  const z = sporttage.filter(s => s.art === 'bouldern' && s.datum === heute && s.status !== 'ausgefallen')
+  const gemeldet = z.find(s => s.status === 'stattgefunden')
+  if (gemeldet) return { aktion: 'unveraendert', id: gemeldet.id, daten: gemeldet }
+  const geplant = z[0]
+  const zeit = new Date(jetzt).toISOString()
+  if (geplant) return { aktion: 'bestaetigen', id: geplant.id, daten: { ...geplant, status: 'stattgefunden', gemeldet_am: geplant.gemeldet_am || zeit } }
+  return { aktion: 'neu', daten: { art: 'bouldern', name: null, datum: heute, beginn: null, ende: null, status: 'stattgefunden', intensitaet: null, gemeldet_am: zeit, notiz: null } }
+}
+
+/**
+ * Folgen einer Bouldermeldung für heute (V02): offene Vorschläge von heute ziehen sich zurück; eine laufende Einheit
+ * pausiert an der nächsten sicheren Stelle, bestätigte Übungen bleiben; weiteres Training nur auf ausdrückliche Anfrage.
+ * entscheidungen: [{id, art, zeit, einheit_id, zurueckgezogen_am}], einheiten: verlaufAusZeilen
+ */
+export function boulderMeldungFolgen({ entscheidungen = [], einheiten = [], jetzt, zone }) {
+  const heute = lokal(jetzt, zone).datum
+  const zurueckziehen = entscheidungen.filter(d => d.art === 'VORSCHLAG' && !d.einheit_id && !d.zurueckgezogen_am && lokal(d.zeit, zone).datum === heute).map(d => d.id)
+  const laufend = einheiten.filter(x => !x.beendet_am)
+  return {
+    zurueckziehen,
+    pausieren: laufend.map(x => x.id),
+    erhalten: laufend.reduce((n, x) => n + x.uebungen.filter(u => u.antwort || u.saetze > 0).length, 0)
+  }
+}
+
+/**
+ * Eigene Vorlage prüfen (V03, V20): Blöcke mit inzwischen abgewähltem oder fehlendem Gerät markieren und gleichwertige
+ * Ausführungen derselben Familie zum Tausch anbieten (keine automatische Wiederwahl). Zwei fordernde Blöcke im Griff- oder
+ * Zugbereich ohne geprüfte gemeinsame Dosierung: Überschneidung markieren, in dieser Kombination kein Start.
+ * vorlage: {bloecke: [{art, uebung_quelle, uebung_id}]}, katalog: Map id → Zeile der Übersicht, verfuegbar: Set, nichtGewaehlt: Set
+ */
+export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = new Set() }) {
+  const bloecke = []
+  vorlage.bloecke.forEach((b, i) => {
+    if (b.art !== 'uebung' || (b.uebung_quelle !== 'katalog' && b.uebung_quelle !== 'eigene')) return
+    const u = katalog.get(b.uebung_id)
+    const status = !u ? 'unbekannt' : verfuegbar.has(b.uebung_id) ? 'ok' : nichtGewaehlt.has(b.uebung_id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar'
+    const tausch = status === 'ok' || !u || !u.grund_id ? [] : [...katalog.values()].filter(x => x.grund_id && x.grund_id === u.grund_id && x.id !== u.id && verfuegbar.has(x.id)).slice(0, 5).map(x => x.id)
+    bloecke.push({ index: i, uebung_id: b.uebung_id, status, tausch })
+  })
+  const fordernd = bloecke.filter(b => b.status === 'ok').map(b => ({ b, c: katalog.get(b.uebung_id)?.coach })).filter(x => x.c && x.c.klasse !== 'leicht')
+  const ueberschneidung = []
+  for (let i = 0; i < fordernd.length; i++) for (let j = i + 1; j < fordernd.length; j++) {
+    // Griffintensive Arbeit (Hängen, Fingerbeuger) zusammen mit einem weiteren fordernden Block, der den Griff mitbelastet.
+    const a = fordernd[i].c, b = fordernd[j].c
+    const gemeinsam = a.bereiche.includes('finger_griff') && b.bereiche.includes('finger_griff') && (a.griff_haupt || b.griff_haupt) ? ['finger_griff'] : []
+    if (gemeinsam.length) ueberschneidung.push({ a: fordernd[i].b.index, b: fordernd[j].b.index, bereiche: gemeinsam })
+  }
+  return { bloecke, ueberschneidung, start_moeglich: !ueberschneidung.length && bloecke.every(b => b.status === 'ok' || b.status === 'unbekannt') }
+}
