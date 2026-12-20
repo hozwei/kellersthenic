@@ -20,7 +20,7 @@
 | `werkzeuge/` | Modell-Paket bauen (`modelle-paket.mjs`), OpenAPI schreiben (`openapi.mjs`), Browserprüfungen mit Playwright (`*test.cjs`) |
 | `docs/` | diese Doku (`de/` führend, `en/` nachgezogen) und `openapi.json` |
 | `Dockerfile`, `compose.yaml` | Image (zwei Stufen, Benutzer `node`) und Compose-Datei mit PostgreSQL |
-| `.github/workflows/` | CI: Tests, `npm audit`, CodeQL, Bau für amd64 und arm64, Scan mit Trivy, SBOM, Signatur mit cosign; nachts Scan von `latest` |
+| `.github/workflows/` | CI: Tests, `npm audit`, CodeQL, Bau für amd64 und arm64, Scan mit Trivy, Probestart mit `compose.yaml`, SBOM, Signatur mit cosign; nachts Scan von `latest` |
 
 Leitlinien des Codes: wenige, verbreitete Abhängigkeiten; was Node.js selbst kann, ohne Paket; reines SQL über `pg` ohne ORM; eine Sprache (JavaScript mit JSDoc-Typen) für Server, App, Coach und Modellbau; alle Texte in Sprachdateien. Bezeichner im Code sind deutsch.
 
@@ -98,13 +98,19 @@ node ../werkzeuge/modelle-paket.mjs <ziel> <ausgabe> --uebungen=<uebungen.js> --
 
 ## Eigenes Image bauen
 
-In deinem Fork baut die CI (`.github/workflows/ci.yml`) bei jedem Push auf `main` und bei Tags `v*.*.*` das Image nach `ghcr.io/<dein-konto>/kellersthenic`, scannt es und signiert es. Lokal:
+In deinem Fork baut die CI (`.github/workflows/ci.yml`) bei jedem Push auf `main` und bei Tags `vX.Y.Z` (auch Vorabversionen wie `v1.5.0-rc.1`) das Image nach `ghcr.io/<dein-konto>/kellersthenic`, scannt es, startet es einmal mit `compose.yaml`, signiert es und setzt erst dann die Tags. Lokal:
 
 ```sh
 docker build -t kellersthenic:dev .
 ```
 
-Die Versionsnummer steht in `package.json` und `server/version.js`.
+Die Versionsnummer steht nur in `package.json`; `server/version.js` liest sie von dort. Eine neue Version:
+
+1. `npm version 1.4.2 --no-git-tag-version` hebt die Version in `package.json` und `package-lock.json` an.
+2. `node werkzeuge/openapi.mjs` ausführen (die Version steht auch in `docs/openapi.json`; ein Test vergleicht beide).
+3. Commit auf `main`, dann den Tag `v1.4.2` setzen und pushen.
+
+Passt der Tag nicht zur Version in `package.json`, bricht die CI vor dem Bau ab. `latest` bekommt nur die höchste Version ohne Zusatz; ein späterer Tag einer älteren Reihe (z. B. `v1.3.9` nach `v1.4.2`) setzt nur `1.3.9` und `1.3`.
 
 ## Sprache ergänzen
 

@@ -14,8 +14,17 @@ const komma = (v) => String(v).replace('.', ',')
 /** Heutiges Datum in Ortszeit als JJJJ-MM-TT (toISOString wäre UTC und nach Mitternacht noch gestern). */
 const heuteLokal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
+const formular = (zeile) => ({ ...LEER, ...(zeile?.daten || {}) })
+/** Stand, auf dem das Formular aufbaut: Daten (daran erkennt es ungespeicherte Eingaben) und Version für den Abgleich. */
+const stand = (zeile, daten = formular(zeile)) => ({ daten, version: zeile?.version ?? 0, fremd: zeile ? zeile.fremd || 0 : null })
+
 function ProfilFormular({ ich, zeile }) {
-  const [w, setW] = useState(() => ({ ...LEER, ...(zeile?.daten || {}) }))
+  const [w, setW] = useState(() => formular(zeile))
+  const [basis, setBasis] = useState(() => stand(zeile))
+  const ungespeichert = JSON.stringify(w) !== JSON.stringify(basis.daten)
+  // Neue Fassung (Abgleich, eigenes Speichern bestätigt): übernehmen, solange nichts Ungespeichertes im Formular steht. Sonst
+  // bleiben die Eingaben; das Speichern baut auf dem alten Stand auf, und der Server legt die andere Fassung als Konflikt ab.
+  useEffect(() => { if (!ungespeichert) { setW(formular(zeile)); setBasis(stand(zeile)) } }, [zeile?.version, zeile?.fremd])
   const [ok, setOk] = useState(null)
   const [muskeln, setMuskeln] = useState([])
   const b = useWert(begriffeLesen)
@@ -26,8 +35,9 @@ function ProfilFormular({ ich, zeile }) {
     const daten = { ...w, geburtsjahr: w.geburtsjahr ? Math.round(w.geburtsjahr) : null, notiz: w.notiz?.trim() || null }
     if (daten.geburtsjahr !== null && (daten.geburtsjahr < 1900 || daten.geburtsjahr > jahr)) daten.geburtsjahr = null
     if (daten.groesse_cm !== null && (daten.groesse_cm < 50 || daten.groesse_cm > 250)) daten.groesse_cm = null
-    await speichern('profil', ich.id, daten)
+    const z = await speichern('profil', ich.id, daten, { basis: { version: basis.version, fremd: basis.fremd } })
     setW(daten)
+    setBasis(stand(z, daten))
     setOk(t('profil.gespeichert'))
   }
   const schalten = (m, an, feld = 'einschraenkungen') => setW({ ...w, [feld]: an ? [...w[feld], m].sort() : w[feld].filter(x => x !== m) })
@@ -134,7 +144,7 @@ export function Profil({ ich }) {
   return <>
     <p class="meldung hinweis-admin">{t('konto.sichtbar')}</p>
     <MeineVerbindungen />
-    <ProfilFormular key={zeile?.version ?? 0} ich={ich} zeile={zeile} />
+    <ProfilFormular ich={ich} zeile={zeile} />
     <Messwerte />
   </>
 }

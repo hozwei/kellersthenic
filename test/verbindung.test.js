@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { umgebung, anfrage, anmelden, adminCookie } from './hilfe.js'
+import { benutzerSperre } from '../server/module/abgleich.js'
 
 const uuid = () => crypto.randomUUID()
 const bearer = (token) => ({ authorization: 'Bearer ' + token })
@@ -182,6 +183,43 @@ test('Verbindungen: Verwaltung, Rechte, Lesen und Schreiben, Protokoll', async (
   assert.equal((await von(u.app, 'GET', '/api/v1/verbindung/ich', token2)).status, 401)
   assert.equal((await u.pool.query('SELECT count(*)::int AS n FROM sporttag WHERE id = $1', [s1])).rows[0].n, 1)
   assert.equal((await anfrage(u.app, 'DELETE', '/api/v1/verbindungen/' + vid, { cookie: admin })).status, 404)
+})
+
+test('Prüfbericht S2: Lesen über die Verbindung überspringt keine gleichzeitig geschriebene Änderung', async (t) => {
+  const u = await umgebung()
+  t.after(() => u.ende())
+  const admin = await adminCookie(u.app)
+  const b = await anfrage(u.app, 'POST', '/api/v1/benutzer', { cookie: admin, daten: { name: 'anna', anzeigename: 'anna', passwort: 'Benutzer-Passwort-1' } })
+  const anna = b.json.benutzer.id
+  const v = await anfrage(u.app, 'POST', '/api/v1/verbindungen', { cookie: admin, daten: { name: 'App', benutzer: [anna] } })
+  await anfrage(u.app, 'PATCH', '/api/v1/verbindungen/' + v.json.verbindung.id, { cookie: admin, daten: { aktiv: true } })
+  const lesen = (seit) => von(u.app, 'GET', `/api/v1/verbindung/benutzer/${anna}/aenderungen?seit=${seit}`, v.json.token)
+  const start = (await lesen(0)).json.stand
+  // Ein Schreiber wie der Abgleich (Sperre der Person, eine Transaktion) legt einen Messwert und danach einen Sporttag an
+  // (Nummern N und N+1) und hält die Tabelle sporttag gesperrt, bis die Anfrage wartet. Liest sie jede Tabelle für sich,
+  // sieht sie den Messwert vor dem Commit nicht und den Sporttag danach schon: Stand N+1, der Messwert käme nie mehr.
+  const w = await u.pool.connect()
+  const mw = uuid(), st = uuid()
+  try {
+    await w.query('BEGIN')
+    await benutzerSperre(w, anna)
+    await w.query(`INSERT INTO messwert (id, benutzer_id, art, wert, einheit, gemessen_am) VALUES ($1, $2, 'gewicht', 80, 'kg', now())`, [mw, anna])
+    await w.query(`INSERT INTO sporttag (id, benutzer_id, art, datum, status) VALUES ($1, $2, 'andere', current_date, 'stattgefunden')`, [st, anna])
+    await w.query('LOCK TABLE sporttag IN ACCESS EXCLUSIVE MODE')
+    const antwort = lesen(start)
+    for (let i = 0; i < 250; i++) {
+      const { rows: [l] } = await u.pool.query(`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`)
+      if (l.n) break
+      await new Promise(r => setTimeout(r, 20))
+    }
+    await w.query('COMMIT')
+    const r1 = await antwort
+    assert.equal(r1.status, 200, r1.body)
+    const r2 = await lesen(r1.json.stand)
+    const ids = [...r1.json.aenderungen, ...r2.json.aenderungen].map(z => z.id)
+    assert.ok(ids.includes(st), 'Sporttag geliefert')
+    assert.ok(ids.includes(mw), 'Messwert nicht übersprungen')
+  } finally { w.release() }
 })
 
 test('Verbindungen: Ratenbegrenzung', async (t) => {

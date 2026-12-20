@@ -2,5 +2,6 @@ node_modules/
 web/dist/
 db_passwort.txt
 totp_schluessel.txt
+oidc_secret.txt
 *.dump
 web/3d/

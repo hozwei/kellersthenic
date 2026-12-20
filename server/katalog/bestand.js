@@ -20,15 +20,22 @@ export class Bestand {
     return r?.stand ?? '0'
   }
 
-  async liste() {
+  async liste() { return (await this.listeMitStand()).zeilen }
+
+  /**
+   * Zeilen samt dem Stand, zu dem sie geladen wurden. Wer aus den Zeilen etwas unter dem Stand ablegt (Offline-Dateien), braucht
+   * beides aus demselben Laden: `this.stand` kann nach dem Warten schon zu einem später gestarteten Laden gehören.
+   */
+  async listeMitStand() {
     const stand = await this.#standLesen()
-    if (this.zeilen && this.stand === stand) return this.zeilen
+    if (this.zeilen && this.stand === stand) return { zeilen: this.zeilen, stand }
     if (!this.laeuft || this.laeuftStand !== stand) {
       const p = this.#laden(stand).finally(() => { if (this.laeuft === p) this.laeuft = null })
       this.laeuft = p
       this.laeuftStand = stand
     }
-    return this.laeuft
+    const p = this.laeuft
+    return { zeilen: await p, stand }
   }
 
   async #laden(stand) {

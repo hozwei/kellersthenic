@@ -18,12 +18,15 @@ Die Oberfläche ist auf Deutsch. Weitere Sprachen lassen sich ohne Änderung am 
 
 ## Schnellstart
 
-Voraussetzung: ein Rechner mit Docker und Docker Compose, eine eigene Adresse (z. B. `sport.example.org`) und ein Reverse Proxy mit HTTPS davor.
+Voraussetzung: ein Rechner mit Docker und Docker Compose (ab 2.23.1), eine eigene Adresse (z. B. `sport.example.org`) und ein Reverse Proxy mit HTTPS davor.
 
 ```sh
 mkdir kellersthenic && cd kellersthenic
 curl -fsSLO https://raw.githubusercontent.com/hozwei/kellersthenic/main/compose.yaml
 openssl rand -base64 32 > db_passwort.txt
+openssl rand -base64 32 > totp_schluessel.txt
+chmod 400 db_passwort.txt totp_schluessel.txt
+sudo chown 1000:1000 db_passwort.txt totp_schluessel.txt   # der Dienst liest sie als UID 1000
 # In compose.yaml KS_URL und KS_ADMIN_NAME anpassen, dann:
 docker compose up -d
 docker compose logs kellersthenic | grep -i passwort   # einmaliges Passwort des ersten Admins

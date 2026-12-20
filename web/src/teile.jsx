@@ -1,4 +1,5 @@
 // Kleine gemeinsame Bausteine der Oberfläche.
+import { useEffect, useState } from 'preact/hooks'
 import { t } from './sprache.js'
 
 export function Meldung({ fehler, ok }) {
@@ -7,8 +8,28 @@ export function Meldung({ fehler, ok }) {
   return null
 }
 
-export function Feld({ label, ...props }) {
-  return <label class="feld"><span>{label}</span><input {...props} /></label>
+/** Eingabefeld mit Beschriftung; mit uebernehmen als Eingabe (Übernahme beim Verlassen, siehe Eingabe). */
+export function Feld({ label, wert, uebernehmen, ...props }) {
+  return <label class="feld"><span>{label}</span>{uebernehmen ? <Eingabe wert={wert} uebernehmen={uebernehmen} {...props} /> : <input {...props} />}</label>
+}
+
+/**
+ * Feld (input, mit mehrzeilig textarea), das beim Verlassen übernimmt (change). Was getippt und noch nicht übernommen ist,
+ * gehört dem Feld: Neuzeichnen (Abgleich, frischer Offline-Stand) setzt es nicht zurück; Preact schriebe sonst bei jedem
+ * Zeichnen den gespeicherten Wert hinein. Ein neuer Wert von außen erscheint, sobald das Feld nicht bearbeitet wird.
+ * wert: gespeicherter Wert; uebernehmen(text) speichert und gibt optional den Text zurück, den das Feld danach zeigt.
+ */
+export function Eingabe({ wert, uebernehmen, mehrzeilig, ...props }) {
+  const aussen = wert === null || wert === undefined ? '' : String(wert)
+  // Eigener Stand: Text, Wert von außen beim Entstehen (basis) und ob gerade getippt wird
+  const [e, setE] = useState(null)
+  const eigen = e !== null && (e.tippt || e.basis === aussen)
+  useEffect(() => { if (e !== null && !eigen) setE(null) }, [aussen])
+  const Tag = mehrzeilig ? 'textarea' : 'input'
+  return <Tag {...props} value={eigen ? e.text : aussen}
+    onInput={ev => setE({ text: ev.currentTarget.value, basis: aussen, tippt: true })}
+    onChange={ev => { const text = ev.currentTarget.value; const neu = uebernehmen(text); setE({ text: typeof neu === 'string' ? neu : text, basis: aussen, tippt: false }) }}
+    onBlur={() => setE(x => (x?.tippt ? { ...x, tippt: false } : x))} />
 }
 
 export function Auswahl({ label, wert, setzen, optionen }) {

@@ -216,7 +216,12 @@ export default async function (app) {
     const v = req.verbindung
     if (!darfLesen(v)) throw new Fehler(403, 'verbindung.richtung')
     const ich = await person(req)
-    const r = await lesenMitHerkunft(pool, ich, Number(req.query.seit || 0), Number(req.query.bereinigt || 0))
+    // Wie beim Schreiben unter der Sperre der Person in einer Transaktion (Prüfbericht S2): Sonst läse jede Tabelle für sich,
+    // und eine gleichzeitig geschriebene Änderung mit kleinerer Nummer könnte dauerhaft übersprungen werden.
+    const r = await transaktion(pool, async (c) => {
+      await benutzerSperre(c, ich)
+      return lesenMitHerkunft(c, ich, Number(req.query.seit || 0), Number(req.query.bereinigt || 0))
+    })
     await merken(v.id)
     if (r.aenderungen.length) await protokoll(pool, null, 'verbindung.gelesen', ich, { verbindung: v.id, anzahl: r.aenderungen.length })
     return r

@@ -18,7 +18,7 @@ Unterstützt wird jeweils die neueste Version. Wer einen Fork betreibt, ist für
 - **Browser:** strenge Content-Security-Policy ohne Inline-Skripte, `frame-ancestors 'none'` (die 3D-Ansicht nur im eigenen Rahmen), HSTS, Prüfung der Herkunft (`Origin`) bei jeder schreibenden Anfrage.
 - **Verbindungen:** ab Werk aus; Token nur einmal sichtbar, gespeichert als SHA-256; je Verbindung nur zugeordnete Personen und freigegebene Felder; Ratenbegrenzung; Protokoll ohne Inhalte.
 - **Container:** schreibgeschütztes Dateisystem, Benutzer ohne Rechte, keine Capabilities, `no-new-privileges`, Grenzen für Speicher und Prozesse; Datenbank im internen Netz ohne Weg nach außen, App mit eigener Datenbankrolle ohne Superuser-Rechte; Anfragen nur über den Reverse Proxy (`KS_PROXY`); Geheimnisse als Docker-Secrets.
-- **Lieferkette:** wenige Abhängigkeiten mit festen Versionen; CI mit Tests, `npm audit`, CodeQL und Image-Scan (Trivy, hohe und kritische Lücken brechen ab); Images mit SBOM, Herkunftsnachweis und Signatur (cosign); nächtlicher Scan des veröffentlichten Image.
+- **Lieferkette:** wenige Abhängigkeiten mit festen Versionen; Basis-Images, Bauwerkzeuge und GitHub-Actions über Digest bzw. Commit festgehalten; CI mit Tests, `npm audit`, CodeQL, Image-Scan (Trivy, hohe und kritische Lücken brechen ab) und Probestart mit `compose.yaml`; ein Image bekommt erst nach Scan, Probestart und Signatur (cosign, Index und jede Plattform) einen Tag; Images mit SBOM und Herkunftsnachweis; nächtlicher Scan des veröffentlichten Image.
 
 Geprüft ist Kellersthenic gegen OWASP ASVS 5.0, Stufe 2. Einzelheiten zu Anmeldung, Sitzungen, Schutzstufen, Aufbewahrung, Grenzen und Kryptografie: [Sicherheit im Betrieb](docs/de/sicherheit.md).
 

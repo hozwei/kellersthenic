@@ -18,12 +18,15 @@ The user interface is in German. More languages can be added without changing th
 
 ## Quick start
 
-Requirements: a machine with Docker and Docker Compose, an address of its own (e.g. `sport.example.org`) and a reverse proxy with HTTPS in front of it.
+Requirements: a machine with Docker and Docker Compose (2.23.1 or later), an address of its own (e.g. `sport.example.org`) and a reverse proxy with HTTPS in front of it.
 
 ```sh
 mkdir kellersthenic && cd kellersthenic
 curl -fsSLO https://raw.githubusercontent.com/hozwei/kellersthenic/main/compose.yaml
 openssl rand -base64 32 > db_passwort.txt
+openssl rand -base64 32 > totp_schluessel.txt
+chmod 400 db_passwort.txt totp_schluessel.txt
+sudo chown 1000:1000 db_passwort.txt totp_schluessel.txt   # the service reads them as UID 1000
 # Adjust KS_URL and KS_ADMIN_NAME in compose.yaml, then:
 docker compose up -d
 docker compose logs kellersthenic | grep -i passwort   # one-time password of the first admin

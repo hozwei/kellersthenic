@@ -29,16 +29,17 @@ Unter **Verwaltungseinstellungen → Sicherheit → OpenID Connect clients**:
 | Signing Algorithm | `RS256` (Kellersthenic prüft die Signatur des ID-Tokens mit den Schlüsseln von Nextcloud; `HS256` geht nicht, sonst `KS_OIDC_ALG` passend setzen) |
 | Gruppen / Scopes | Falls die App danach fragt: Gruppen im Token mitliefern (Claim `groups`) |
 
-Nach dem Speichern zeigt Nextcloud **Client Identifier** und **Secret**. Das Secret in eine Datei neben der Compose-Datei schreiben:
+Nach dem Speichern zeigt Nextcloud **Client Identifier** und **Secret**. Das Secret in eine Datei neben der Compose-Datei schreiben; wie die anderen Secret-Dateien gehört sie der UID 1000, unter der der Dienst läuft ([Installation](installation.md#volumes-und-rechte)):
 
 ```sh
 printf '%s' 'HIER-DAS-SECRET' > oidc_secret.txt
-chmod 600 oidc_secret.txt
+chmod 400 oidc_secret.txt
+sudo chown 1000:1000 oidc_secret.txt
 ```
 
 ## 4. Kellersthenic einstellen
 
-In der `compose.yaml` beim Dienst `kellersthenic` die OIDC-Zeilen einkommentieren und ausfüllen, und das Secret als zweites Docker-Secret einhängen:
+In der `compose.yaml` beim Dienst `kellersthenic` die OIDC-Zeilen einkommentieren und ausfüllen, ebenso die Zeilen zu `oidc_secret` (beim Dienst unter `secrets:` und am Ende der Datei). Dazu kommen nur diese Zeilen; alles andere bleibt, auch die Secrets `db_passwort` und `totp_schluessel`:
 
 ```yaml
 services:
@@ -50,13 +51,10 @@ services:
       KS_OIDC_GRUPPE: sport
       KS_OIDC_NAME: Nextcloud                            # Beschriftung des Knopfs
     secrets:
-      - db_passwort
-      - oidc_secret
+      - oidc_secret                                      # unter db_passwort und totp_schluessel
 
 secrets:
-  db_passwort:
-    file: ./db_passwort.txt
-  oidc_secret:
+  oidc_secret:                                           # unter db_passwort und totp_schluessel
     file: ./oidc_secret.txt
 ```
 

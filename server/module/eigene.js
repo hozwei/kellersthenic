@@ -13,9 +13,13 @@ const ID = { type: 'object', required: ['id'], properties: { id: { type: 'string
 const SP = TABELLEN.eigene_uebung.spalten
 const AENDERBAR = ['name', 'daten', 'muskeln_primaer', 'muskeln_sekundaer', 'funktionen', 'orte']
 
-/** Eigene Übungen, die eine Person sehen darf: die eigenen (nicht gelöscht, jeder Status) und alle freigegebenen. */
-export async function sichtbareEigene(db, ich) {
-  const { rows } = await db.query(`SELECT * FROM eigene_uebung WHERE geloescht_am IS NULL AND (benutzer_id = $1 OR status = 'freigegeben') ORDER BY name, id`, [ich])
+/** Felder für Liste, Bewertung und Coach (eigeneUebersicht, eigeneZeile, eigeneMerkmale, Technik), ohne den Inhalt der Übung (Prüfbericht S3). */
+export const KURZ = `id, benutzer_id, name, status, muskeln_primaer, muskeln_sekundaer, funktionen, orte,
+  jsonb_build_object('art', daten->'art', 'seite', daten->'seite', 'level', daten->'level', 'technik', daten->'technik') AS daten`
+
+/** Eigene Übungen, die eine Person sehen darf: die eigenen (nicht gelöscht, jeder Status) und alle freigegebenen. kurz: nur KURZ. */
+export async function sichtbareEigene(db, ich, { kurz = false } = {}) {
+  const { rows } = await db.query(`SELECT ${kurz ? KURZ : '*'} FROM eigene_uebung WHERE geloescht_am IS NULL AND (benutzer_id = $1 OR status = 'freigegeben') ORDER BY name, id`, [ich])
   return rows
 }
 

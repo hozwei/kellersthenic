@@ -13,7 +13,7 @@ The container backs up the database itself with `pg_dump` (format "custom") into
 | `hand-…` | "Jetzt sichern" ("Back up now") in the app (admins) or `kellersthenic sichern` | 3 |
 | `vor-wiederherstellen-…` | before every restore (the current state) | 3 |
 
-The types do not displace each other: many manual backups do not delete a nightly one. Admins see all backups in the app under **Sicherungen** ("Backups") and download them there (every download is logged).
+The types do not displace each other: many manual backups do not delete a nightly one. The name of a `vor-update-…` backup gives the number of the last database migration before the update and that of the target (`vor-update-0009-0011-…`). If a migration aborts halfway, Docker restarts the container again and again; these restarts write no new `vor-update` backup, the one from the first attempt stays the way back. Admins see all backups in the app under **Sicherungen** ("Backups") and download them there (every download is logged).
 
 **Off-site backup:** The volume sits on the same machine as the database. Copy it regularly to a second place, for example with your NAS backup, with `restic` or `rsync`. Without a copy, the backup protects against operating mistakes and failed updates, not against the failure of the machine.
 
@@ -57,7 +57,7 @@ A backup replaces the entire contents of the database with its state. Everything
 docker compose cp sicherung-….dump kellersthenic:/sicherung/   # the service must be running for this
 ```
 
-**Going back to an older version** (way back after an update): restore the database from the `vor-update-…` backup and enter the old image tag in the Compose file. An older image does not start with a newer database; it aborts with a notice instead of damaging data.
+**Going back to an older version** (way back after an update): restore the database from the `vor-update-…` backup of this update and enter the old image tag in the Compose file. An older image does not start with a newer database; it aborts with a notice instead of damaging data.
 
 ## Update
 
@@ -91,5 +91,5 @@ Call: `docker compose exec kellersthenic kellersthenic <command>` while the serv
 ## Monitoring
 
 - `GET /api/v1/gesundheit` answers `200` and `{"ok":true}` when server and database are running, otherwise `503`. Docker uses this as its health check.
-- The log (`docker compose logs kellersthenic`) contains start, database migrations, backups and errors; cookies and tokens are redacted in it.
+- The log (`docker compose logs kellersthenic`) contains start, database migrations, backups and errors; cookies and tokens are redacted in it. Docker keeps it in at most 5 files of 10 MB per service (`logging` in the Compose file).
 - The latest nightly backup is shown in the app under **Sicherungen** ("Backups").

@@ -149,6 +149,26 @@ test('Abgleich: schreiben, doppelt senden, Konflikte, fremde Daten, Löschen', a
     assert.deepEqual(r.json.ergebnisse.map(e => e.fehler ?? e.status), ['abgleich.schema', 'abgleich.schema', 'abgleich.bezug_fehlt', 'abgleich.schema', 'abgleich.bezug_fehlt', 'ok'])
   })
 
+  await t.test('Prüfbericht S4: NUL in Text oder JSON und andere Datenfehler der Datenbank betreffen nur den Eintrag', async () => {
+    const mess = (wert, notiz) => ({ tabelle: 'messwert', id: uuid(), daten: { art: 'gewicht', wert, einheit: 'kg', gemessen_am: z(0), notiz } })
+    // Ohne Prüfung bräche PostgreSQL mit 22021 (Text) bzw. 22P05 (JSON) die ganze Transaktion ab; das Gerät sendete denselben
+    // Teil immer wieder und der Abgleich des Kontos stünde.
+    const r = await ab(anna.cookie, 0, [mess(70, 'a\u0000b'), { tabelle: 'vorlage', id: uuid(), daten: { ...vorlage, bloecke: [{ art: 'hinweis', text: 'x\u0000' }] } },
+      { tabelle: 'entscheidung', id: uuid(), daten: { zeit: z(0), art: 'VORSCHLAG', regelversion: '1.7', katalogstand: null, grund: 'test.nul', daten: { 'k\u0000': 1 }, einheit_id: null, zurueckgezogen_am: null } },
+      mess(71, null)])
+    assert.equal(r.status, 200, r.body)
+    assert.deepEqual(r.json.ergebnisse.map(e => e.fehler ?? e.status), ['abgleich.schema', 'abgleich.schema', 'abgleich.schema', 'ok'])
+    // Rückfall: jeder Datenfehler der Datenbank (SQLSTATE-Klasse 22) lehnt nur den Eintrag ab
+    await u.pool.query(`CREATE FUNCTION probe_datenfehler() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.notiz = 'probe' THEN RAISE EXCEPTION 'probe' USING ERRCODE = '22023'; END IF; RETURN NEW; END $$`)
+    await u.pool.query('CREATE TRIGGER probe_datenfehler BEFORE INSERT OR UPDATE ON messwert FOR EACH ROW EXECUTE FUNCTION probe_datenfehler()')
+    try {
+      const r2 = await ab(anna.cookie, 0, [mess(70, 'probe'), mess(72, null)])
+      assert.equal(r2.status, 200, r2.body)
+      assert.deepEqual(r2.json.ergebnisse.map(e => e.fehler ?? e.status), ['abgleich.schema', 'ok'])
+    } finally { await u.pool.query('DROP TRIGGER probe_datenfehler ON messwert; DROP FUNCTION probe_datenfehler()') }
+  })
+
   await t.test('Geräteauswahl: zweites Gerät mit eigener ID trifft dieselbe Zeile', async () => {
     const o = await anfrage(app, 'POST', '/api/v1/orte', { cookie: admin, daten: { name: 'Keller', katalog_ort: 'keller' } })
     const g = await anfrage(app, 'POST', '/api/v1/geraete', { cookie: admin, daten: { ort_id: o.json.id, typ: 'kurzhanteln', name: 'Hanteln' } })
@@ -278,5 +298,34 @@ test('Abgleich: schreiben, doppelt senden, Konflikte, fremde Daten, Löschen', a
     const r = await ab(c.cookie, 0, [{ tabelle: 'profil', id: c.id, version_basis: 1, daten: { ...p, beschwerden: ['B-A'], notiz: 'B' }, geaendert_geraet: zt(20) }])
     assert.equal(r.json.ergebnisse[0].status, 'konflikt')
     assert.deepEqual(r.json.ergebnisse[0].zeile.daten.beschwerden, ['B-A', 'B-K']); assert.equal(r.json.ergebnisse[0].zeile.daten.notiz, 'B')
+  })
+
+  await t.test('Prüfbericht S1: Beschwerden bleiben auch erhalten, wenn der Server gewinnt (mit und ohne Gerätezeit)', async () => {
+    const d = await benutzerAnlegen(app, admin, 'dora')
+    const p = { geburtsjahr: null, groesse_cm: null, erfahrung: null, bouldern: true, einschraenkungen: [], beschwerden: [], auflagen: [], notiz: null }
+    const t0 = new Date('2026-12-20T09:00:00Z').getTime(), zt = (s) => new Date(t0 + s * 1000).toISOString()
+    assert.equal((await ab(d.cookie, 0, [{ tabelle: 'profil', id: d.id, daten: p, geaendert_geraet: zt(0) }])).json.ergebnisse[0].status, 'ok')
+    // Tablet ändert um 10:05 das Profil und gleicht zuerst ab
+    assert.equal((await ab(d.cookie, 0, [{ tabelle: 'profil', id: d.id, version_basis: 1, daten: { ...p, notiz: 'Tablet' }, geaendert_geraet: zt(3900) }])).json.ergebnisse[0].status, 'ok')
+    const vorher = (await ab(d.cookie, 0, [])).json.stand
+    // Handy hat ohne Netz um 10:00 eine Beschwerde eingetragen (ältere Gerätezeit): Der Server gewinnt, die Beschwerde bleibt
+    const r = await ab(d.cookie, vorher, [{ tabelle: 'profil', id: d.id, version_basis: 1, daten: { ...p, beschwerden: ['B-S'], notiz: 'Handy' }, geaendert_geraet: zt(3600) }])
+    assert.equal(r.json.ergebnisse[0].status, 'konflikt')
+    assert.deepEqual(r.json.ergebnisse[0].zeile.daten.beschwerden, ['B-S'], 'das Gerät übernimmt die Fassung mit seiner Beschwerde')
+    assert.equal(r.json.ergebnisse[0].zeile.daten.notiz, 'Tablet', 'sonst gilt die Fassung des Servers')
+    assert.ok(r.json.aenderungen.some(a => a.tabelle === 'profil' && a.daten.beschwerden.includes('B-S')), 'neue Änderungsnummer: andere Geräte bekommen sie')
+    const { rows: [s] } = await u.pool.query('SELECT beschwerden, notiz, version FROM profil WHERE id = $1', [d.id])
+    assert.deepEqual([s.beschwerden, s.notiz, s.version], [['B-S'], 'Tablet', 3])
+    const k = (await anfrage(app, 'GET', '/api/v1/ich/konflikte', { cookie: d.cookie })).json
+    assert.deepEqual(k.map(x => [x.gewinner, x.unterlegen.notiz, x.unterlegen.beschwerden]), [['server', 'Handy', ['B-S']]], 'unterlegene Fassung des Geräts bleibt erhalten')
+    // Ohne Gerätezeit (der Server gewinnt immer): ebenso vereinigt
+    const r2 = await ab(d.cookie, 0, [{ tabelle: 'profil', id: d.id, version_basis: 1, daten: { ...p, beschwerden: ['B-E'] } }])
+    assert.equal(r2.json.ergebnisse[0].status, 'konflikt')
+    assert.deepEqual(r2.json.ergebnisse[0].zeile.daten.beschwerden, ['B-E', 'B-S'])
+    // Kennt der Server die Beschwerden des Geräts schon, entsteht keine neue Fassung
+    const v = r2.json.ergebnisse[0].zeile.version
+    const r3 = await ab(d.cookie, 0, [{ tabelle: 'profil', id: d.id, version_basis: 1, daten: { ...p, beschwerden: ['B-S'], notiz: 'alt' } }])
+    assert.equal(r3.json.ergebnisse[0].status, 'konflikt')
+    assert.equal(r3.json.ergebnisse[0].zeile.version, v)
   })
 })

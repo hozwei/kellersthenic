@@ -4,6 +4,7 @@ test
 werkzeuge
 .github
 *.md
+!NENNUNGEN.md
 web/3d
 tsconfig.json
 docs
@@ -11,3 +12,4 @@ docs
 .gitignore
 db_passwort.txt
 totp_schluessel.txt
+oidc_secret.txt

@@ -3,7 +3,7 @@
 import { EinstellungsFehler, lesen } from './einstellungen.js'
 import { pool as neuerPool } from './db.js'
 import { MigrationsFehler, migrieren } from './migration.js'
-import { sichern, zeitplan } from './sicherung.js'
+import { vorUpdateSichern, zeitplan } from './sicherung.js'
 import { sicherstellen } from './erster-admin.js'
 import { bauen, VERSION } from './app.js'
 import { importieren, KatalogFehler } from './katalog/import.js'
@@ -28,8 +28,8 @@ async function main() {
   const angewendet = await migrieren(pool, {
     log,
     vorher: async (offen, stand) => {
-      const name = await sichern(e, 'vor-update', `${stand.slice(0, 4)}-${offen.at(-1).slice(0, 4)}`)
-      log(`Vor dem Update gesichert: ${name}`)
+      const s = await vorUpdateSichern(e, offen, stand)
+      log(s.neu ? `Vor dem Update gesichert: ${s.name}` : `Sicherung vor diesem Update besteht schon (letzter Versuch abgebrochen): ${s.name}`)
     }
   })
   if (angewendet.length) log(`Datenbank angepasst: ${angewendet.join(', ')}`)

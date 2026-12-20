@@ -5,15 +5,17 @@ import { transaktion } from '../db.js'
 import { Fehler } from '../hilfen.js'
 import { ausgabe, benutzerSperre } from './abgleich.js'
 import { bewertungLesen, statusJeOrt } from './katalog.js'
-import { entscheide, eingabeAusZeilen, lokal, zoneGueltig } from '../../gemeinsam/coach/index.js'
+import { entscheide, eingabeAusZeilen, lokal, zoneGueltig, VERLAUF_TAGE } from '../../gemeinsam/coach/index.js'
 import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
+import { KURZ as EIGENE_KURZ } from './eigene.js'
 
 const UUID = { type: 'string', format: 'uuid' }
-const TAGE = 400
+// Einen Tag mehr als der Coach liest: eingabeAusZeilen schneidet in App und Server gleich auf VERLAUF_TAGE zu.
+const TAGE = VERLAUF_TAGE + 1
 
 /**
  * Zeilen des Benutzers (ohne Grabsteine) in der Form der App: {tabelle: [{id, geaendert_geraet, daten}]}. Training und Tests
- * nur der letzten 400 Tage (der Coach blickt höchstens 365 Tage zurück), Entscheidungen nur mit gestarteter Einheit.
+ * nur der letzten Tage (der Coach blickt höchstens 365 Tage zurück), Entscheidungen nur mit gestarteter Einheit.
  */
 export async function zeilenLesen(db, ich) {
   const abfragen = {
@@ -35,6 +37,13 @@ export async function zeilenLesen(db, ich) {
   }
   return z
 }
+
+/**
+ * Höchstens so viel Verlauf liest der Coach im Server (Prüfbericht S3): Übungen der Einheiten und Sätze im Zeitraum. Das ist mehr
+ * als das Dreifache von täglich zwei Einheiten mit acht Übungen zu vier Sätzen; darüber plant der Server nicht, damit eine einzige
+ * Anfrage den Speicher des Dienstes nicht füllt (die Tabellengrenzen des Abgleichs liegen höher, GRENZEN in abgleich.js).
+ */
+export const COACH_GRENZEN = { uebungen: 20_000, saetze: 80_000 }
 
 /** Übersicht für den Coach: alle Ausführungen (auch ausgeblendete und entfallene zählen als frühere Belastung), wählbar nur die Auswahl. */
 export function coachUebersicht(katalog) {
@@ -65,7 +74,9 @@ export default async function (app) {
     const ort = b.ort_id ? orte.filter(o => o.id === b.ort_id) : orte
     if (b.ort_id && !ort.length) throw new Fehler(400, 'fehler.eingabe')
     // Eigene Übungen kennt der Coach nur als frühere Belastung (waehlbar: false): keine automatische Auswahl ohne geprüfte Bereiche.
-    const { rows: eigene } = await pool.query(`SELECT * FROM eigene_uebung WHERE benutzer_id = $1 OR status = 'freigegeben'`, [ich])
+    // Wie auf dem Gerät: die eigenen auch gelöscht (sie stehen im Verlauf), fremde nur freigegeben und nicht gelöscht.
+    // Nur die Felder, die Übersicht und Merkmale brauchen (KURZ), nicht den Inhalt der Übung (bis 60 KB je Übung).
+    const { rows: eigene } = await pool.query(`SELECT ${EIGENE_KURZ} FROM eigene_uebung WHERE benutzer_id = $1 OR (status = 'freigegeben' AND geloescht_am IS NULL)`, [ich])
     const uebungen = [...coachUebersicht(katalog), ...eigene.map(r => ({ ...eigeneUebersicht(r), waehlbar: false }))], verfuegbar = []
     for (const u of katalog) if (u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' && statusJeOrt(u, ort, je).best.status === 'verfuegbar') verfuegbar.push(u.id)
     // Mehrere Orte und keiner gewählt: erst den Ort erfragen, damit eine Einheit nicht Keller und Garten mischt (08).
@@ -73,6 +84,13 @@ export default async function (app) {
     const { rows: [k] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
     return transaktion(pool, async (c) => {
       await benutzerSperre(c, ich)
+      // Erst zählen, dann lesen (dieselben Bedingungen wie zeilenLesen)
+      const { rows: [m] } = await c.query(`SELECT
+          (SELECT count(*) FROM einheit_uebung u JOIN einheit e ON e.id = u.einheit_id WHERE u.benutzer_id = $1 AND u.geloescht_am IS NULL
+             AND e.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days')::int AS uebungen,
+          (SELECT count(*) FROM satz s JOIN einheit_uebung u ON u.id = s.einheit_uebung_id JOIN einheit e ON e.id = u.einheit_id
+             WHERE s.benutzer_id = $1 AND s.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days')::int AS saetze`, [ich])
+      if (m.uebungen > COACH_GRENZEN.uebungen || m.saetze > COACH_GRENZEN.saetze) throw new Fehler(400, 'coach.zu_viel_verlauf')
       const z = await zeilenLesen(c, ich)
       const jetzt = new Date().toISOString()
       const d = { ...entscheide(eingabeAusZeilen(z, { uebungen, verfuegbar, version: k?.wert.version ?? null, jetzt, zone: b.zone, anfrage: { ...b, ort_fehlt: ortFehlt } })),

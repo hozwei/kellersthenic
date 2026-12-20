@@ -677,7 +677,12 @@ test('3e: Pausenvergleich nur in der Vergleichsgruppe des Katalogs, nicht über 
   const reg = { stufe: 'regulaer', saetze: 2, wiederholungen: 8, pause_s: 120 }
   const boulder = (id, tag) => ({ id, art: 'bouldern', datum: tag, ende: tag + 'T12:00:00+01:00', intensitaet: 'regulaer', status: 'stattgefunden' })
   const sporttage = [boulder('b0', '2026-12-14'), boulder('b1', '2026-12-07'), boulder('b2', '2026-11-30'), boulder('b3', '2026-11-23'), boulder('b4', '2026-11-16'), boulder('b5', '2026-11-09')]
-  const einheiten = [ein('e1', '2026-12-09T18:00:00+01:00', A, reg), ein('e2', '2026-12-02T18:00:00+01:00', B, reg), ein('e3', '2026-11-25T18:00:00+01:00', Cc, reg),
+  const einheiten = [
+    // Je eine frühere Bestätigung derselben Vorgabe außerhalb des Rückblicks von 180 Tagen: erst danach zählt eine Ausführung als
+    // Routine (12, Abschnitt 3: der erste Einstieg scheidet aus); D und E mit ihrer Vorgabe ebenso.
+    ein('v1', '2026-05-11T18:00:00+01:00', A, reg), ein('v2', '2026-05-12T18:00:00+01:00', B, reg), ein('v3', '2026-05-13T18:00:00+01:00', Cc, reg),
+    ein('v4', '2026-05-14T18:00:00+01:00', D, reg), ein('v5', '2026-05-15T18:00:00+01:00', E, reg),
+    ein('e1', '2026-12-09T18:00:00+01:00', A, reg), ein('e2', '2026-12-02T18:00:00+01:00', B, reg), ein('e3', '2026-11-25T18:00:00+01:00', Cc, reg),
     ein('e4', '2026-11-18T18:00:00+01:00', D, reg, 'zu_schwer'), ein('e5', '2026-11-11T18:00:00+01:00', E, reg, 'zu_schwer')]
   const r = plan([A, B, Cc, D, E], { sporttage, einheiten, verfuegbar: ['UEB-000361'] })
   const v = blockVon(r, 'UEB-000361').verlauf
@@ -726,4 +731,128 @@ test('3e nach der Prüfung: Schritt nur bei Messgröße Wiederholungen; A-VORSTU
   const f = uebung('UEB-000385', { grund_id: 'GRU-385', primaer: ['fingerbeuger_tief'], pr: { auflagen: ['A-FINGER'] } })
   assert.equal(plan([f], { profil: { bouldern: false, auflagen: ['A-FINGER'] } }).ausgeschlossen.vorstufe.anzahl, 1)
   assert.deepEqual(ids(plan([f], { profil: { bouldern: true, auflagen: ['A-FINGER'] }, ziele: [ziel('bouldern')] })), ['UEB-000385'])
+})
+
+// ---------- Code-Review (Etappe 7): Befunde C1–C10 ----------
+
+test('Review C1: nach abgelehntem Schritt oder abgelehntem Stufenangebot ohne neue Stufe bleibt der Coach benutzbar', () => {
+  const u = s3({ id: 'UEB-000391' })
+  const reg = (w) => ({ stufe: 'regulaer', saetze: 2, wiederholungen: w, pause_s: 120 })
+  const folge = (w, angebot) => {
+    const h = [ein('a', '2026-12-08T18:00:00+01:00', u, reg(w), 'zu_einfach'), ein('b', '2026-12-10T18:00:00+01:00', u, reg(w), 'zu_einfach'), ein('c', '2026-12-12T18:00:00+01:00', u, reg(w))]
+    h[2].uebungen[0].angebot = angebot
+    return h
+  }
+  // Schritt [9, 8] angeboten, ohne Haken gestartet und erledigt: danach beginnt die Folge neu, es gibt keinen Schritt und keine Stufe
+  const b = blockVon(plan([u], { einheiten: folge(8, { uebung_id: u.id, von: [8, 8], zu: [9, 8], art: 'schritt', angenommen: false }) }), 'UEB-000391')
+  assert.equal(b.art, 'vertraut'); assert.deepEqual(b.vorgabe, [8, 8]); assert.equal(b.angebot, undefined)
+  // Stufe hoch angeboten und abgelehnt: ohne neues Signal keine neue Stufe, trotzdem ein Vorschlag
+  const r = plan([u], { einheiten: folge(12, { uebung_id: u.id, von: [12, 12], zu: [6, 6, 6], art: 'stufe', angenommen: false }), profil: { bouldern: true, erfahrung: 'erfahren' } })
+  assert.equal(r.art, 'VORSCHLAG'); assert.deepEqual(blockVon(r, 'UEB-000391').vorgabe, [12, 12])
+  assert.equal(C.vorgabeListe(null), null); assert.equal(C.vorgabeListe(undefined), null)
+})
+
+test('Review C2: der Verlauf bei ähnlichem Abstand wächst nicht mit dem Quadrat des Verlaufs', () => {
+  const kat = ['latissimus', 'bizeps', 'trizeps', 'brust'].map((m, i) => uebung('UEB-00093' + i, { grund_id: 'GRU-930', primaer: [m] }))
+  const einheiten = []
+  const jetztMs = Date.parse('2026-12-16T17:00:00Z')
+  for (let t = 400; t >= 3; t--) einheiten.push(einheit('e' + t, new Date(jetztMs - t * 86400000).toISOString(),
+    Array.from({ length: 16 }, (_, j) => ({ id: kat[(t + j) % 4].id, soll: { stufe: 'regulaer', saetze: 2, wiederholungen: 8, pause_s: 120 } }))))
+  const t0 = performance.now()
+  const r = plan(kat, { einheiten, minuten: 90, jetzt: new Date(jetztMs).toISOString() })
+  const dauer = performance.now() - t0
+  assert.equal(r.art, 'VORSCHLAG')
+  // 6.400 Einträge: vorher rund 20 s, jetzt unter 100 ms; die Grenze lässt Platz für langsame Rechner.
+  assert.ok(dauer < 2000, `${dauer.toFixed(0)} ms`)
+})
+
+test('Review C3: nach unbestätigter Rückkehr bleibt es bei Stufe leicht; die Terminprüfung rechnet mit der geplanten Stufe', () => {
+  const u = s3({ id: 'UEB-000392' })
+  const reg = { stufe: 'regulaer', saetze: 2, wiederholungen: 8, pause_s: 120 }
+  const leicht = { stufe: 'leicht', saetze: 1, wiederholungen: 5 }
+  // Regulär bestätigt am 15.11., nach mehr als 14 Tagen am 11.12. Rückkehr in leicht mit Sätzen, ohne Rückmeldung
+  const offen = [ein('a', '2026-11-15T18:00:00+01:00', u, reg), ein('b', '2026-12-11T18:00:00+01:00', u, leicht, null)]
+  // Bouldern am 18.12. um 10 Uhr, Anfrage am 16.12. um 18 Uhr: 40 h. Vorher: regulär (48 h) vorgeschlagen.
+  const termin = [{ id: 's', art: 'bouldern', datum: '2026-12-18', beginn: '2026-12-18T10:00:00+01:00', status: 'geplant' }]
+  const b = blockVon(plan([u], { einheiten: offen, sporttage: termin }), 'UEB-000392')
+  assert.equal(b.art, 'wieder'); assert.deepEqual(b.soll, leicht)
+  assert.deepEqual(blockVon(plan([u], { einheiten: offen }), 'UEB-000392').soll, leicht, 'die alte Vorgabe gilt erst nach einer bestätigten leichten Ausführung')
+  // Rückkehr bestätigt: vertraut leicht, das Stufenangebot regulär nur mit Abstand zum Termin
+  const best = [ein('a', '2026-11-15T18:00:00+01:00', u, reg), ein('b', '2026-12-11T18:00:00+01:00', u, leicht)]
+  const v = blockVon(plan([u], { einheiten: best }), 'UEB-000392')
+  assert.equal(v.art, 'vertraut'); assert.deepEqual(v.soll, leicht); assert.equal(v.angebot_art, 'stufe')
+  assert.equal(blockVon(plan([u], { einheiten: best, sporttage: termin }), 'UEB-000392').angebot, undefined)
+  // Ohne Rückkehr (zuletzt regulär bestätigt, danach regulär ohne Rückmeldung) 40 h vor dem Termin: kein Baustein, Grund Termin
+  const ohne = [ein('a', '2026-12-08T18:00:00+01:00', u, reg), ein('b', '2026-12-12T18:00:00+01:00', u, reg, null)]
+  const k = plan([u], { einheiten: ohne, sporttage: termin })
+  assert.ok(k.art !== 'VORSCHLAG' || blockVon(k, 'UEB-000392')?.stufe === 'leicht', JSON.stringify(k.einheit?.uebungen))
+})
+
+test('Review C4: der Coach liest in App und Server denselben Zeitraum des Verlaufs', () => {
+  const zeilen = {
+    einheit: [{ id: 'alt', daten: { quelle: 'frei', begonnen_am: '2025-11-01T18:00:00+01:00', beendet_am: '2025-11-01T18:30:00+01:00' } },
+      { id: 'neu', daten: { quelle: 'frei', begonnen_am: '2026-12-01T18:00:00+01:00', beendet_am: '2026-12-01T18:30:00+01:00' } }],
+    sporttag: [{ id: 's1', daten: { art: 'bouldern', datum: '2025-11-01', status: 'stattgefunden' } }, { id: 's2', daten: { art: 'bouldern', datum: '2026-12-01', status: 'stattgefunden' } }],
+    test_ergebnis: [{ id: 't1', daten: { test: 'aufstehen_30s', gemessen_am: '2025-11-01T18:00:00+01:00' } }]
+  }
+  const e = C.eingabeAusZeilen(zeilen, { uebungen: [], verfuegbar: [], version: '1', jetzt: '2026-12-16T18:00:00+01:00', zone: ZONE, anfrage: { aktion: 'vorschlag' } })
+  assert.equal(C.VERLAUF_TAGE, 400)
+  assert.deepEqual(e.einheiten.map(x => x.id), ['neu']); assert.deepEqual(e.sporttage.map(x => x.id), ['s2']); assert.deepEqual(e.tests, [])
+})
+
+test('Review C5: die Zeit der Rückmeldung begrenzt eine offene Einheit, eine spätere Korrektur verlängert die Frist nicht', () => {
+  const zug = zugU()
+  const zeilen = (rmZeit, satzZeit) => ({
+    einheit: [{ id: 'e', daten: { quelle: 'frei', begonnen_am: '2026-12-14T18:00:00+01:00', beendet_am: null } }],
+    einheit_uebung: [{ id: 'u', daten: { einheit_id: 'e', uebung_id: zug.id, soll: { saetze: 2, wiederholungen: 6 }, reihenfolge: 0 } }],
+    satz: satzZeit ? [{ id: 's', daten: { einheit_uebung_id: 'u', erledigt_am: satzZeit } }] : [],
+    rueckmeldung: [{ id: 'u', geaendert_geraet: rmZeit, daten: { wert: 'erledigt' } }]
+  })
+  const kat = new Map([[zug.id, zug]])
+  const ende = (z) => C.endgrenze(C.belastungsereignisse({ einheiten: C.verlaufAusZeilen(z), katalog: kat, jetzt: '2026-12-16T20:00:00+01:00', zone: ZONE })[0])
+  assert.equal(ende(zeilen('2026-12-14T18:20:00+01:00')), Date.parse('2026-12-14T18:20:00+01:00'), '„Erledigt“ ohne Satz: Zeit der Rückmeldung')
+  assert.equal(ende(zeilen('2026-12-15T10:00:00+01:00')), Date.parse('2026-12-15T00:00:00+01:00'), 'Korrektur am Folgetag: höchstens bis zum Beginn des Folgetags')
+  assert.equal(ende(zeilen('2026-12-15T10:00:00+01:00', '2026-12-15T00:30:00+01:00')), Date.parse('2026-12-15T00:30:00+01:00'), 'ein Satz nach Mitternacht zählt')
+  assert.equal(ende(zeilen(null)), Date.parse('2026-12-15T00:00:00+01:00'), 'ohne Zeit: Beginn des Folgetags')
+})
+
+test('Review C6: gleiche Vorgabe am selben Tag: „Zu schwer“ geht vor, ein Termin ohne Rückmeldung löscht nichts', () => {
+  const s = { saetze: 2, wiederholungen: 8 }
+  const t = (antwort, tag = '2026-12-14', angebot) => ({ tag, soll: s, antwort, angebot })
+  assert.equal(C.stand([t('erledigt', '2026-12-10'), t('zu_schwer'), t(null)]).offen_schwer, true)
+  assert.equal(C.stand([t('zu_schwer', '2026-12-12'), t('zu_schwer'), t(null)]).zurueckgestellt, true)
+  assert.equal(C.stand([t('erledigt', '2026-12-10'), t('erledigt'), t('zu_schwer')]).offen_schwer, true, 'auch in umgekehrter Folge')
+  const abgelehnt = { von: [8, 8], zu: [9, 8], angenommen: false }
+  const st = C.stand([t('zu_einfach', '2026-12-08'), t('zu_einfach', '2026-12-10'), t('erledigt', '2026-12-14', abgelehnt), t(null, '2026-12-14')])
+  assert.equal(st.angebot, null, 'die Ablehnung bleibt beim Zusammenlegen erhalten')
+})
+
+test('Review C7: Schreibweisen derselben Zone ergeben dieselbe Zeit; ungültige Zonen bleiben ungültig', () => {
+  assert.deepEqual(C.lokal('2026-12-16T17:00:00Z', 'eUrOpE/BeRlIn'), C.lokal('2026-12-16T17:00:00Z', 'Europe/Berlin'))
+  for (let i = 0; i < 600; i++) C.zoneGueltig((i % 2 ? '+' : '-') + String(Math.floor(i / 60) % 24).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0'))
+  assert.equal(C.zoneGueltig('Mars/Olymp'), false)
+  assert.equal(C.lokal('2026-12-16T17:00:00Z', 'Europe/Berlin').stunde, 18)
+})
+
+test('Review C8: der Grundtest braucht kein Ziel, ein Vorschlag schon', () => {
+  const u = s3({ id: 'UEB-000393' })
+  const r = plan([u], { ziele: [], aktion: 'test' })
+  assert.equal(r.art, 'TEST'); assert.ok(r.aufgaben.every(a => a.moeglich))
+  assert.equal(plan([u], { ziele: [] }).art, 'ZIEL_ERFRAGEN')
+})
+
+test('Review C10: Routine nur mit vorher bestätigter Vorgabe; erster Einstieg, Erleichterung und angenommenes Angebot zählen nicht', () => {
+  const g = (id) => uebung(id, { grund_id: 'GRU-395', primaer: ['latissimus'], pr: { gruppe: 'VG-395' } })
+  const A = g('UEB-000395'), B = g('UEB-000396')
+  const reg = { stufe: 'regulaer', saetze: 2, wiederholungen: 8, pause_s: 120 }
+  const boulder = (id, tag) => ({ id, art: 'bouldern', datum: tag, ende: tag + 'T12:00:00+01:00', intensitaet: 'regulaer', status: 'stattgefunden' })
+  const sporttage = ['2026-12-14', '2026-12-07', '2026-11-30', '2026-11-23'].map((d, i) => boulder('b' + i, d))
+  // A heute vertraut; B dreimal im selben Fenster, aber jedes Mal ohne vorher bestätigte Vorgabe (erste Ausführung, dann jeweils eine andere)
+  const r2 = (w) => ({ ...reg, wiederholungen: w })
+  const einheiten = [ein('a0', '2026-05-10T18:00:00+01:00', A, reg), ein('a1', '2026-12-09T18:00:00+01:00', A, reg),
+    ein('x1', '2026-12-02T18:00:00+01:00', B, r2(8)), ein('x2', '2026-11-25T18:00:00+01:00', B, r2(9)), ein('x3', '2026-11-18T18:00:00+01:00', B, r2(10))]
+  einheiten.sort((p, q) => Date.parse(p.begonnen_am) - Date.parse(q.begonnen_am))
+  const v = blockVon(plan([A, B], { sporttage, einheiten, verfuegbar: [A.id] }), A.id).verlauf
+  assert.ok(v, 'die exakte frühere Antwort von A erscheint')
+  assert.equal(v.gruppe, null, 'B zählt nicht als Routine, die Gruppe hat keine drei Routineaufgaben')
 })

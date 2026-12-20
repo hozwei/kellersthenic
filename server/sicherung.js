@@ -43,6 +43,24 @@ export async function sichern(e, art = 'sicherung', zusatz = '', behalte = null)
   return name
 }
 
+/**
+ * Sicherung vor einer Anpassung der Datenbank (Art vor-update, im Namen Stand vorher und Ziel: vor-update-0009-0011-…).
+ * Scheitert eine Anpassung mittendrin, startet der Container neu und versucht es wieder, dann mit einem halb angepassten
+ * Stand. Gibt es für dasselbe Ziel schon eine Sicherung aus einem älteren Stand, bleibt sie die Sicherung dieses Updates
+ * (Rückweg zum alten Image), und es entsteht keine neue; sonst verdrängten die Neustarts sie nach drei Versuchen.
+ * @param {string[]} offen offene Migrationen  @param {string} stand zuletzt angewendete Migration
+ * @returns {Promise<{name: string, neu: boolean}>}
+ */
+export async function vorUpdateSichern(e, offen, stand) {
+  const von = stand.slice(0, 4), ziel = offen.at(-1).slice(0, 4)
+  const frueher = (await liste(e)).find(s => {
+    const m = /^vor-update-(\d{4})-(\d{4})-/.exec(s.name)
+    return m && m[2] === ziel && m[1] < von
+  })
+  if (frueher) return { name: frueher.name, neu: false }
+  return { name: await sichern(e, 'vor-update', `${von}-${ziel}`), neu: true }
+}
+
 function artVon(name) { return ARTEN.find(a => name.startsWith(a + '-')) }
 
 export async function liste(e) {

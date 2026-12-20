@@ -78,8 +78,10 @@ Every account that signs in with name and password needs a second factor: a code
 | Limit | Value |
 |---|---|
 | Request size | 256 KB; sync 4 MB with at most 300 changes; connections 1 MB |
-| Entries per person | 100,000 per area (e.g. sets); after that the sync accepts no new ones there |
-| Responses | at most 1,000 rows per area and request, continue with `stand` |
+| Entries per person | per area a number of entries and an amount of text (counted in bytes, deleted entries count too): sets, feedback and exercises of sessions 100,000 each (exercises of sessions 16 MB), sessions 20,000 (4 MB), measurements and sport days 20,000 each (2 MB), test results 10,000, coach decisions 20,000 (32 MB), own exercises and templates 500 each (4 MB), goals 500 (2 MB). Once a limit is reached, the sync accepts nothing new there and does not let entries grow further; changing, shortening and deleting still work. Deleted own exercises are kept (they appear in other people's history) and keep counting |
+| Responses | at most 1,000 rows and 4 MB of content per sync request, continue with `stand` |
+| Export | at most 50,000 rows and 24 MB per export (all people together), otherwise choose a shorter period; one export at a time |
+| Coach suggestion on the server | at most 20,000 exercises and 80,000 sets in the last 400 days |
 | Rate limits per address and minute | sign-in 20, second-factor code 20, password change 10, sync 120, export 10, connections 120, OIDC 30 |
 
 Resource-intensive are the password check (scrypt, 128 MiB), the PDF export and the ZIP export for all people, the backup and loading the catalog at start-up. The compose file limits the container to 1 GB of memory and 256 processes.
@@ -109,14 +111,15 @@ In operation Kellersthenic only connects to the OIDC provider (discovery, token,
 
 ## Logging
 
-- **Container log** (`docker compose logs kellersthenic`): JSON lines with method, path, status, duration, address and user ID per request. Security events carry the field `sicherheit` (e.g. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); rejected access is logged as a warning. Never logged: passwords, cookies, tokens, request bodies, and the query of the OIDC callback (`code`, `state`). The only exception is the first admin's one-time password if none was given (valid for 72 hours). Only those who can run Docker read the log; retention follows Docker's settings (`logging` in the compose file, e.g. `max-size`).
+- **Container log** (`docker compose logs kellersthenic`): JSON lines with method, path, status, duration, address and user ID per request. Security events carry the field `sicherheit` (e.g. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); rejected access is logged as a warning. Never logged: passwords, cookies, tokens, request bodies, and the query of the OIDC callback (`code`, `state`). The only exception is the first admin's one-time password if none was given (valid for 72 hours). Only those who can run Docker read the log. The Compose file limits it to 5 files of 10 MB per service (`logging`); when they are full, the oldest entries drop out, in time also the one-time password.
 - **Table `protokoll`:** sign-ins, sign-outs, administration (users, roles, passwords, connections), access to and exports of other people's data, with time, actor and target, for sign-ins with address; 365 days. It lives in the same database as the data; to keep it separately, forward the container log to a system of your own.
 
 ## Updates and vulnerabilities
 
 - Every build checks the dependencies (`npm audit`), the code (CodeQL) and the image (Trivy; high and critical vulnerabilities with an available fix fail the build). The published image is checked again every night.
 - **Time frames:** critical vulnerabilities within 7 days, high within 14 days, all others with the next version. Vulnerabilities without a fix from the vendor (`ignore-unfixed`) are watched and taken over with the fix.
-- Base images are pinned by digest and refreshed before every version; dependencies have fixed versions (`package-lock.json` with checksums), GitHub Actions fixed commits.
+- Base images are pinned by digest and refreshed before every version, as are the images of the build tools (BuildKit, the emulator for arm64, the SBOM generator); dependencies have fixed versions (`package-lock.json` with checksums), GitHub Actions fixed commits.
+- **How a version is released:** the CI first stores the image only under its digest, without a tag. Only when the scan of both platforms and a test start with `compose.yaml` (start, backup, restore) have passed does it sign the index and every platform image and then set the tags on exactly this digest. Scan and test start run in jobs of their own that may only read the image; only the last step may sign and tag. A tag `v1.4.2` has to match the version in `package.json`.
 - **Verify the image:** every image is signed (cosign, keyless via GitHub) and has a software bill of materials (SBOM) and provenance:
 
   ```sh
@@ -128,7 +131,7 @@ In operation Kellersthenic only connects to the OIDC provider (discovery, token,
 ## What the operator has to do
 
 - HTTPS at the reverse proxy, `KS_PROXY` set to its address, port 8080 not open to the network ([Installation](installation.md)).
-- `db_passwort.txt` and `totp_schluessel.txt` with a long random value, permissions 600; keep `totp_schluessel.txt` separate from the backups.
+- `db_passwort.txt` and `totp_schluessel.txt` with a long random value, owner UID 1000, permissions 400 ([Installation](installation.md)); keep `totp_schluessel.txt` separate from the backups.
 - Require a second factor at the OIDC provider.
 - Encrypt disks and off-site backups.
 - Apply updates ([Operations](operations.md#update)).

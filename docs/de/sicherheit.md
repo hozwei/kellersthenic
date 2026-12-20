@@ -78,8 +78,10 @@ Jedes Konto, das sich mit Name und Passwort anmeldet, braucht einen zweiten Fakt
 | Grenze | Wert |
 |---|---|
 | Größe einer Anfrage | 256 KB; Abgleich 4 MB mit höchstens 300 Änderungen; Verbindungen 1 MB |
-| Einträge je Person | 100.000 je Bereich (z. B. Sätze); danach nimmt der Abgleich dort keine neuen an |
-| Antworten | höchstens 1.000 Zeilen je Bereich und Abruf, danach weiter mit `stand` |
+| Einträge je Person | je Bereich eine Zahl von Einträgen und eine Menge Text (gezählt in Byte, gelöschte Einträge zählen mit): Sätze, Rückmeldungen und Übungen der Einheiten je 100.000 (Übungen der Einheiten 16 MB), Einheiten 20.000 (4 MB), Messwerte und Sporttage je 20.000 (2 MB), Testergebnisse 10.000, Entscheidungen des Coachs 20.000 (32 MB), eigene Übungen und Vorlagen je 500 (4 MB), Ziele 500 (2 MB). Ist eine Grenze erreicht, nimmt der Abgleich dort nichts Neues an und lässt Einträge nicht weiter wachsen; ändern, kürzen und löschen gehen weiter. Gelöschte eigene Übungen bleiben (sie stehen im Verlauf anderer) und zählen dauerhaft mit |
+| Antworten | höchstens 1.000 Zeilen und 4 MB Inhalt je Abruf des Abgleichs, danach weiter mit `stand` |
+| Export | höchstens 50.000 Zeilen und 24 MB je Export (für alle Personen zusammen), sonst einen kürzeren Zeitraum wählen; ein Export zur Zeit |
+| Vorschlag des Coachs im Server | höchstens 20.000 Übungen und 80.000 Sätze in den letzten 400 Tagen |
 | Ratengrenzen je Adresse und Minute | Anmeldung 20, Code des zweiten Faktors 20, Passwortwechsel 10, Abgleich 120, Export 10, Verbindungen 120, OIDC 30 |
 
 Aufwändig sind die Passwortprüfung (scrypt, 128 MiB), der Export als PDF und als ZIP für alle Personen, die Sicherung und das Einlesen des Katalogs beim Start. Für den Container gelten in der Compose-Datei 1 GB Speicher und 256 Prozesse.
@@ -109,14 +111,15 @@ Im Betrieb baut Kellersthenic nur Verbindungen zum OIDC-Anbieter auf (Discovery,
 
 ## Protokoll
 
-- **Log des Containers** (`docker compose logs kellersthenic`): JSON-Zeilen, je Anfrage Methode, Pfad, Status, Dauer, Adresse und Benutzer-ID. Sicherheitsereignisse tragen das Feld `sicherheit` (z. B. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); abgelehnte Zugriffe stehen als Warnung darin. Nie im Log: Passwörter, Cookies, Tokens, der Inhalt von Anfragen und beim OIDC-Rückruf die Abfrage (`code`, `state`). Einzige Ausnahme ist das einmalige Passwort des ersten Admins, wenn keines vorgegeben ist (gilt 72 Stunden). Das Log lesen nur, wer Docker bedienen darf; Aufbewahrung nach den Einstellungen von Docker (`logging` in der Compose-Datei, z. B. `max-size`).
+- **Log des Containers** (`docker compose logs kellersthenic`): JSON-Zeilen, je Anfrage Methode, Pfad, Status, Dauer, Adresse und Benutzer-ID. Sicherheitsereignisse tragen das Feld `sicherheit` (z. B. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); abgelehnte Zugriffe stehen als Warnung darin. Nie im Log: Passwörter, Cookies, Tokens, der Inhalt von Anfragen und beim OIDC-Rückruf die Abfrage (`code`, `state`). Einzige Ausnahme ist das einmalige Passwort des ersten Admins, wenn keines vorgegeben ist (gilt 72 Stunden). Das Log lesen nur, wer Docker bedienen darf. Die Compose-Datei begrenzt es auf 5 Dateien zu 10 MB je Dienst (`logging`); sind sie voll, fallen die ältesten Einträge heraus, mit der Zeit auch das einmalige Passwort.
 - **Tabelle `protokoll`:** Anmeldungen, Abmeldungen, Verwaltung (Benutzer, Rollen, Passwörter, Verbindungen), Zugriffe und Exporte fremder Daten, mit Zeit, wer und Ziel, bei Anmeldungen mit Adresse; 365 Tage. Sie liegt in derselben Datenbank wie die Daten; wer sie getrennt aufbewahren will, leitet das Log des Containers an ein eigenes System weiter.
 
 ## Updates und Lücken
 
 - Jeder Bau prüft die Abhängigkeiten (`npm audit`), den Code (CodeQL) und das Image (Trivy; hohe und kritische Lücken mit verfügbarer Behebung brechen ab). Jede Nacht wird das veröffentlichte Image erneut geprüft.
 - **Fristen:** kritische Lücken innerhalb von 7 Tagen, hohe innerhalb von 14 Tagen, alle anderen mit der nächsten Version. Lücken ohne Behebung beim Hersteller (`ignore-unfixed`) werden beobachtet und mit der Behebung übernommen.
-- Basis-Images sind über ihren Digest festgehalten und werden vor jeder Version aufgefrischt; Abhängigkeiten haben feste Versionen (`package-lock.json` mit Prüfsummen), GitHub-Actions feste Commits.
+- Basis-Images sind über ihren Digest festgehalten und werden vor jeder Version aufgefrischt, ebenso die Images der Bauwerkzeuge (BuildKit, Emulator für arm64, Erzeuger der SBOM); Abhängigkeiten haben feste Versionen (`package-lock.json` mit Prüfsummen), GitHub-Actions feste Commits.
+- **Ablauf einer Version:** Die CI legt das Image zuerst nur unter seinem Digest ab, ohne Tag. Erst wenn der Scan beider Plattformen und ein Probestart mit `compose.yaml` (Start, Sicherung, Wiederherstellung) bestanden sind, signiert sie den Index und jedes Plattform-Image und setzt danach die Tags auf genau diesen Digest. Scan und Probestart laufen in eigenen Jobs, die das Image nur lesen dürfen; signieren und taggen darf nur der letzte Schritt. Ein Tag `v1.4.2` muss zur Version in `package.json` passen.
 - **Image prüfen:** Jedes Image ist signiert (cosign, ohne Schlüssel über GitHub) und hat eine Stückliste (SBOM) und einen Herkunftsnachweis:
 
   ```sh
@@ -128,7 +131,7 @@ Im Betrieb baut Kellersthenic nur Verbindungen zum OIDC-Anbieter auf (Discovery,
 ## Was der Betreiber tun muss
 
 - HTTPS am Reverse Proxy, `KS_PROXY` auf dessen Adresse, Port 8080 nicht offen ins Netz ([Installation](installation.md)).
-- `db_passwort.txt` und `totp_schluessel.txt` mit langem Zufallswert, Rechte 600; `totp_schluessel.txt` getrennt von den Sicherungen aufbewahren.
+- `db_passwort.txt` und `totp_schluessel.txt` mit langem Zufallswert, Besitzer UID 1000, Rechte 400 ([Installation](installation.md)); `totp_schluessel.txt` getrennt von den Sicherungen aufbewahren.
 - Beim OIDC-Anbieter einen zweiten Faktor verlangen.
 - Datenträger und Sicherungen außer Haus verschlüsseln.
 - Updates einspielen ([Betrieb](betrieb.md#update)).

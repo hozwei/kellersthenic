@@ -1,6 +1,6 @@
 // Coach der Plattform Kellersthenic nach Fachkonzept 1.7 (Trainingsalgorithmus/). Läuft unverändert im Browser (App, auch
 // ohne Netz) und im Server (POST /api/v1/coach/vorschlag). Keine Abhängigkeit außer den Regeln in belastungsregeln.json.
-export { REGELVERSION, FIX_MINUTEN, WECHSEL_MINUTEN, RUECKKEHR_TAGE, entscheide, eingabeAusZeilen, verlaufAusZeilen, zustandAusZeilen, belastungsereignisse, blockMinuten } from './planung.js'
+export { REGELVERSION, FIX_MINUTEN, WECHSEL_MINUTEN, RUECKKEHR_TAGE, VERLAUF_TAGE, entscheide, eingabeAusZeilen, verlaufAusZeilen, zustandAusZeilen, belastungsereignisse, blockMinuten } from './planung.js'
 export { REGELN, STD, BOULDER_BEREICHE, tagesentscheidung, zeitbedarf, bestaetigteMenge, erholungPruefbar, ereignisStunden, terminPasst, zwischenTerminen, pruefzeiten, boulderklasse, endgrenze } from './belastung.js'
 export { steigerung, stand, vorgabeListe, rueckblick } from './entwicklung.js'
 export { zeitzuordnung, muster, wahl, verlaufAehnlich } from './abstaende.js'

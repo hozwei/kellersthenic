@@ -6,7 +6,7 @@ Kellersthenic läuft als zwei Container aus **einer** Compose-Datei: `kellersthe
 
 ## Voraussetzungen
 
-- Docker Engine mit Docker Compose v2 (Linux, amd64 oder arm64). Auf einem NAS mit Container-Verwaltung (z. B. TrueNAS SCALE, Synology, QNAP) genügt es, die Compose-Datei als eine App einzutragen.
+- Docker Engine mit Docker Compose ab Version 2.23.1 (Linux, amd64 oder arm64; `docker compose version` zeigt die Fassung). Ältere Fassungen kennen das in die Compose-Datei eingebettete Einrichtungsskript der Datenbank nicht (`configs` mit `content`). Auf einem NAS mit Container-Verwaltung (z. B. TrueNAS SCALE, Synology, QNAP) genügt es, die Compose-Datei als eine App einzutragen.
 - Eine eigene Adresse ohne Pfad, z. B. `https://sport.example.org` (Subdomain oder eigene Domain; ein Unterordner wie `https://example.org/sport` geht nicht).
 - Ein Reverse Proxy mit HTTPS vor der App (z. B. Caddy, Traefik, nginx, BunkerWeb). Ohne HTTPS laufen Anmeldung und Training am Handy nicht: Sitzungs-Cookies und der Service Worker für das Training ohne Netz verlangen eine sichere Verbindung.
 - Rund 1 GB Speicher für Image und Datenbank zu Beginn, dazu Platz für die nächtlichen Sicherungen.
@@ -20,15 +20,18 @@ Kellersthenic läuft als zwei Container aus **einer** Compose-Datei: `kellersthe
    curl -fsSLO https://raw.githubusercontent.com/hozwei/kellersthenic/main/compose.yaml
    ```
 
-2. **Passwort der Datenbank und Schlüssel für den zweiten Faktor erzeugen.** Beide liegen als Dateien neben der Compose-Datei und werden als Docker-Secrets gereicht; sie stehen nie in einer Umgebungsvariable. `totp_schluessel.txt` verschlüsselt die Schlüssel der Authenticator-Apps in der Datenbank. Bewahre eine Kopie getrennt von den Sicherungen auf (z. B. im Passwortmanager); ohne sie richtet jedes Konto den zweiten Faktor neu ein.
+2. **Passwort der Datenbank und Schlüssel für den zweiten Faktor erzeugen.** Beide liegen als Dateien neben der Compose-Datei und werden als Docker-Secrets gereicht, nicht als Umgebungsvariablen in der Compose-Datei. `totp_schluessel.txt` verschlüsselt die Schlüssel der Authenticator-Apps in der Datenbank. Bewahre eine Kopie getrennt von den Sicherungen auf (z. B. im Passwortmanager); ohne sie richtet jedes Konto den zweiten Faktor neu ein.
 
    ```sh
    openssl rand -base64 32 > db_passwort.txt
    openssl rand -base64 32 > totp_schluessel.txt
-   chmod 600 db_passwort.txt totp_schluessel.txt
+   chmod 400 db_passwort.txt totp_schluessel.txt
+   sudo chown 1000:1000 db_passwort.txt totp_schluessel.txt
    ```
 
-3. **Compose-Datei anpassen:** `KS_URL` (deine öffentliche Adresse), `KS_ADMIN_NAME` (dein Name als erster Admin; übliche Standardnamen wie `admin` oder `root` lehnt der Start ab) und `KS_PROXY` (Adresse des Reverse Proxys). Läuft der Proxy auf demselben Rechner, bleibt der Port wie vorgegeben nur lokal (`"127.0.0.1:8080:8080"`) und `KS_PROXY` auf dem Netz der Docker-Bridges (`172.16.0.0/12`). Läuft er auf einem anderen Rechner: Port `"8080:8080"`, in `KS_PROXY` die Adresse des Proxys und eine Firewall, die nur den Proxy an Port 8080 lässt. Mit `KS_PROXY` nimmt die App Anfragen nur vom Proxy an (und von `127.0.0.1` für den Healthcheck); eine abgelehnte Anfrage steht mit ihrer Adresse im Log.
+   Docker Compose hängt die Dateien unverändert mit Besitzer und Rechten vom Rechner in die Container ein. Der Dienst `kellersthenic` läuft als UID 1000 und muss sie lesen können; die Datenbank liest `db_passwort.txt` beim Start als root. Mit rootless Docker oder `userns-remap` gilt statt 1000 die UID, auf die Docker die UID 1000 des Containers abbildet.
+
+3. **Compose-Datei anpassen:** `KS_URL` (deine öffentliche Adresse), `KS_ADMIN_NAME` (dein Name als erster Admin; übliche Standardnamen wie `admin` oder `root` lehnt der Start ab) und `KS_PROXY` (Adresse des Reverse Proxys). Läuft der Proxy auf demselben Rechner, bleibt der Port wie vorgegeben nur lokal (`"127.0.0.1:8080:8080"`) und `KS_PROXY` auf dem Netz der Docker-Bridges (`172.16.0.0/12`). Läuft er auf einem anderen Rechner: Port `"8080:8080"`, in `KS_PROXY` die Adresse des Proxys und eine Firewall, die nur den Proxy an Port 8080 lässt. Läuft der Proxy selbst als Container auf demselben Rechner, erreicht er `127.0.0.1:8080` nicht; dann gilt [Proxy als Container](#proxy-als-container). Mit `KS_PROXY` nimmt die App Anfragen nur vom Proxy an (und von `127.0.0.1` für den Healthcheck); eine abgelehnte Anfrage steht mit ihrer Adresse im Log.
 
 4. **Starten**
 
@@ -52,6 +55,33 @@ Kellersthenic läuft als zwei Container aus **einer** Compose-Datei: `kellersthe
 6. **Anmelden:** `https://sport.example.org` öffnen, mit dem ersten Admin und dem Passwort aus dem Log anmelden, ein eigenes Passwort festlegen (mindestens 10 Zeichen) und den zweiten Faktor einrichten: QR-Code mit einer Authenticator-App scannen (z. B. die Passwort-App des Handys, Aegis, 2FAS), mit einem Code bestätigen und die 10 Wiederherstellungscodes sicher aufbewahren. Danach Gerätebestand anlegen und Benutzer einrichten ([Administration](administration.md)).
 
 Zustand prüfen: `curl https://sport.example.org/api/v1/gesundheit` antwortet mit `{"ok":true,"version":"…"}`. Der Container meldet denselben Zustand an Docker (`docker compose ps` zeigt `healthy`).
+
+### Proxy als Container
+
+Läuft der Reverse Proxy (z. B. Caddy, Traefik, nginx) als Container auf demselben Rechner, verbinden ihn ein gemeinsames Docker-Netz und der Name des Dienstes statt eines Ports. Das Netz einmal mit festem Adressbereich anlegen:
+
+```sh
+docker network create --subnet 172.30.0.0/24 proxy
+```
+
+In der Compose-Datei von Kellersthenic beim Dienst `kellersthenic` die Zeilen unter `ports:` samt `ports:` löschen, `KS_PROXY` auf diesen Bereich setzen und das Netz ergänzen:
+
+```yaml
+services:
+  kellersthenic:
+    environment:
+      KS_PROXY: 172.30.0.0/24
+    networks:
+      - intern
+      - aussen
+      - proxy
+
+networks:
+  proxy:
+    external: true
+```
+
+Der Proxy hängt ebenfalls am Netz `proxy` und leitet an `http://kellersthenic:8080` weiter (Caddy: `reverse_proxy kellersthenic:8080`). An diesem Netz hängt nur der Proxy: Was dort angeschlossen ist, gilt für die App als Proxy und darf `X-Forwarded-For` setzen.
 
 ## Umgebungsvariablen
 
@@ -89,11 +119,13 @@ Nur für Entwicklung und Tests: `KS_KATALOG_ORDNER`, `KS_MODELLE_ORDNER`, `KS_SI
 | `db-daten` | Datenbank (Dienst `db`) |
 | `sicherung` | Sicherungen der Datenbank (`/sicherung` im Dienst `kellersthenic`) |
 
-Der Dienst `kellersthenic` läuft als Benutzer `node` (UID 1000) mit schreibgeschütztem Dateisystem, ohne Linux-Capabilities und mit `no-new-privileges`. Schreiben darf er nur in `/sicherung` und `/tmp`. Wer die Sicherungen auf einen eigenen Ordner legt (Bind-Mount statt Volume), gibt diesen Ordner der UID 1000.
+Der Dienst `kellersthenic` läuft als Benutzer `node` (UID 1000) mit schreibgeschütztem Dateisystem, ohne Linux-Capabilities und mit `no-new-privileges`. Schreiben darf er nur in `/sicherung` und `/tmp`. Wer die Sicherungen auf einen eigenen Ordner legt (Bind-Mount statt Volume), gibt diesen Ordner der UID 1000. Dasselbe gilt für die Secret-Dateien (`db_passwort.txt`, `totp_schluessel.txt`, mit OIDC `oidc_secret.txt`): Besitzer UID 1000, Rechte 400.
+
+Das Log beider Dienste behält Docker in höchstens 5 Dateien zu 10 MB (`logging` in der Compose-Datei). Wer die Logs zentral sammelt (z. B. mit `journald` oder `syslog`), ersetzt diese Angabe durch seinen eigenen Treiber.
 
 ## Image und Versionen
 
-Das Image liegt in der GitHub Container Registry: `ghcr.io/hozwei/kellersthenic`. Jede Version hat einen festen Tag (z. B. `1.4.2`), dazu `1.4` für die neueste Fassung dieser Reihe und `latest`. Für einen ruhigen Betrieb einen festen Tag eintragen und bewusst aktualisieren ([Update](betrieb.md#update)). Images gibt es für amd64 und arm64. Jedes Image ist signiert (cosign, ohne Schlüssel über GitHub) und hat eine Stückliste (SBOM) und einen Herkunftsnachweis.
+Das Image liegt in der GitHub Container Registry: `ghcr.io/hozwei/kellersthenic`. Jede Version hat einen festen Tag (z. B. `1.4.2`), dazu `1.4` für die neueste Fassung dieser Reihe und `latest` für die neueste Version. Vorabversionen (z. B. `1.5.0-rc.1`) bekommen nur ihren eigenen Tag. Für einen ruhigen Betrieb einen festen Tag eintragen und bewusst aktualisieren ([Update](betrieb.md#update)). Images gibt es für amd64 und arm64. Jedes Image ist signiert (cosign, ohne Schlüssel über GitHub; der Index und jede Plattform) und hat eine Stückliste (SBOM) und einen Herkunftsnachweis. Einen Tag bekommt ein Image erst nach Scan, Probestart und Signatur ([Prüfung des Image](sicherheit.md#updates-und-lücken)).
 
 Die 3D-Ansicht kommt als eigenes Paket beim Bau ins Image ([Entwickeln](entwickeln.md#modell-paket)). Du musst dafür nichts tun.
 
@@ -102,7 +134,9 @@ Die 3D-Ansicht kommt als eigenes Paket beim Bau ins Image ([Entwickeln](entwicke
 | Meldung oder Zeichen | Ursache und Abhilfe |
 |---|---|
 | `Start abgebrochen: KS_URL …` | Adresse fehlt, hat einen Pfad oder ist keine `https://`-Adresse (`http://` nur zum Ausprobieren im eigenen Netz, dann ohne Training am Handy). |
-| `Datenbank nicht erreichbar` | Dienst `db` läuft nicht oder das Passwort in `db_passwort.txt` passt nicht zur bereits angelegten Datenbank. Das Passwort gilt nur beim allerersten Start von `db`. |
+| `Datenbank nicht erreichbar` | Dienst `db` läuft nicht (`docker compose logs db`) oder, mit `password authentication failed`, das Passwort in `db_passwort.txt` passt nicht zur Rolle `kellersthenic`. Die Rolle bekommt ihr Passwort nur beim allerersten Start von `db` mit leerem Volume; danach die alte Datei zurückholen oder das Passwort wechseln wie unter [Kryptografie und Schlüssel](sicherheit.md#kryptografie-und-schlüssel) beschrieben. |
+| `…_DATEI: Datei /run/secrets/… nicht lesbar (EACCES; der Dienst läuft als UID 1000 …)` | Compose hängt Secret-Dateien mit Besitzer und Rechten vom Rechner ein. `sudo chown 1000:1000 db_passwort.txt totp_schluessel.txt` (mit OIDC auch `oidc_secret.txt`), dann `docker compose up -d`. |
+| `Additional property content is not allowed` (oder ähnlich zu `configs`) | Docker Compose ist älter als 2.23.1. Docker Compose aktualisieren. |
 | Anmeldung klappt, aber jede Aktion meldet „Anfrage von fremder Adresse abgelehnt“ | `KS_URL` stimmt nicht genau mit der Adresse im Browser überein (Schema, Subdomain, Port). |
 | Alle Anfragen gelten als „zu viele“ | Hinter einem Proxy ohne `KS_PROXY` teilen sich alle dieselbe Adresse. `KS_PROXY` setzen. |
 | Jede Anfrage meldet „Anfrage nur über den Reverse Proxy erlaubt“ | Der Proxy kommt von einer Adresse außerhalb von `KS_PROXY`. Die tatsächliche Adresse steht im Log (`Anfrage von … abgelehnt: nicht in KS_PROXY`); diese in `KS_PROXY` eintragen. |

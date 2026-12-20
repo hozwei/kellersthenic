@@ -37,6 +37,8 @@
   "eigene.begruendung_fehlt": "Eine Ablehnung braucht eine Begründung (mindestens 3 Zeichen).",
   "eigene.muskeln_fehlen": "Freigeben geht nur mit mindestens einem Hauptmuskel.",
   "export.zeitraum": "Der Beginn des Zeitraums liegt nach dem Ende.",
+  "export.zu_gross": "Für diesen Zeitraum sind es zu viele Daten auf einmal. Bitte einen kürzeren Zeitraum wählen (bei allen Personen auch einzeln).",
+  "coach.zu_viel_verlauf": "Für einen Vorschlag ist der Verlauf zu umfangreich (zu viele Übungen oder Sätze in den letzten 400 Tagen). Bitte einen Admin ansprechen.",
   "export.ja": "ja",
   "export.nein": "nein",
   "export.erfahrung.neu": "neu",

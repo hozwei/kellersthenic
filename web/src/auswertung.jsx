@@ -1,8 +1,9 @@
 // Auswertung (Anforderungen A7, A10): Rückblick und Verlaufskurven aus den Daten auf dem Gerät (auch ohne Netz) und der
 // Export als CSV (ZIP) oder PDF vom Server. Körperdaten erscheinen in Kurven und PDF nur auf Wunsch (07_Jahresrueckblick).
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { api } from './api.js'
+import { api, ApiFehler } from './api.js'
 import { t } from './sprache.js'
+import { Meldung } from './teile.jsx'
 import { Kurve } from './kurven.jsx'
 import { useZeilen } from './training.jsx'
 import { messReihen, rueckblickDaten, testReihen, uebungsReihen } from '../../gemeinsam/auswertung.js'
@@ -54,6 +55,8 @@ function Export({ ich }) {
   const [koerper, setKoerper] = useState(false)
   const [benutzer, setBenutzer] = useState('')
   const [liste, setListe] = useState([])
+  const [laeuft, setLaeuft] = useState(false)
+  const [fehler, setFehler] = useState(null)
   useEffect(() => { if (ich.rolle === 'admin') api('/benutzer').then(setListe).catch(() => {}) }, [])
   const p = (art) => {
     const q = new URLSearchParams({ zone: zone() })
@@ -65,6 +68,25 @@ function Export({ ich }) {
     return `/api/v1/export/${art}?` + q
   }
   const falsch = von && bis && von > bis
+  const csvAus = falsch || !bereiche.length, pdfAus = falsch || benutzer === 'alle' || !bereiche.length
+  // Erst holen, dann speichern: Lehnt der Server ab (zu groß, zu viele Exporte, ungültiger Zeitraum), erscheint seine
+  // Meldung, statt dass die Fehlerantwort als Datei gespeichert wird.
+  async function laden(ev, art, aus) {
+    ev.preventDefault()
+    if (aus || laeuft) return
+    setFehler(null); setLaeuft(true)
+    try {
+      let r
+      try { r = await fetch(p(art), { credentials: 'same-origin' }) } catch { throw new ApiFehler(0, {}) }
+      if (!r.ok) { const j = await r.json().catch(() => null); throw new ApiFehler(r.status, { fehler: j?.fehler, meldung: j?.meldung || t('auswertung.export_fehler') }) }
+      const datei = URL.createObjectURL(await r.blob())
+      const a = document.createElement('a')
+      a.href = datei
+      a.download = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || 'kellersthenic.' + (art === 'csv' ? 'zip' : 'pdf')
+      document.body.append(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(datei), 60_000)
+    } catch (e) { setFehler(e instanceof ApiFehler ? e : new ApiFehler(500, { meldung: t('auswertung.export_fehler') })) } finally { setLaeuft(false) }
+  }
   return <section class="karte">
     <h2>{t('auswertung.export')}</h2>
     <p class="leise">{t('auswertung.export_hinweis')}</p>
@@ -82,9 +104,11 @@ function Export({ ich }) {
     </fieldset>
     <label class="schalter"><input type="checkbox" checked={koerper} onChange={e => setKoerper(e.currentTarget.checked)} /><span>{t('auswertung.koerper_pdf')}</span></label>
     <div class="aktionen">
-      <a class={'knopf los klein' + (falsch || !bereiche.length ? ' aus' : '')} href={falsch || !bereiche.length ? undefined : p('csv')} download aria-disabled={falsch || !bereiche.length}>{t('auswertung.csv')}</a>
-      <a class={'knopf zweit klein' + (falsch || benutzer === 'alle' || !bereiche.length ? ' aus' : '')} href={falsch || benutzer === 'alle' || !bereiche.length ? undefined : p('pdf')} download aria-disabled={falsch || benutzer === 'alle' || !bereiche.length}>{t('auswertung.pdf')}</a>
+      <a class={'knopf los klein' + (csvAus || laeuft ? ' aus' : '')} href={csvAus ? undefined : p('csv')} download aria-disabled={csvAus || laeuft} onClick={ev => laden(ev, 'csv', csvAus)}>{t('auswertung.csv')}</a>
+      <a class={'knopf zweit klein' + (pdfAus || laeuft ? ' aus' : '')} href={pdfAus ? undefined : p('pdf')} download aria-disabled={pdfAus || laeuft} onClick={ev => laden(ev, 'pdf', pdfAus)}>{t('auswertung.pdf')}</a>
     </div>
+    {laeuft && <p class="leise klein" role="status">{t('auswertung.export_laeuft')}</p>}
+    <Meldung fehler={fehler} />
     {benutzer === 'alle' && <p class="leise klein">{t('auswertung.pdf_nur_einzeln')}</p>}
     {ich.offline && <p class="leise klein">{t('auswertung.export_netz')}</p>}
   </section>

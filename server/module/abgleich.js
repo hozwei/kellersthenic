@@ -249,6 +249,21 @@ export async function alleBenutzerSperren(c) {
   await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('abgleich:' || id::text, 0)) FROM (SELECT id FROM benutzer ORDER BY id) b`)
 }
 
+/**
+ * Enthält ein Wert irgendwo das Zeichen NUL (auch in Schlüsseln von Objekten)? PostgreSQL speichert es weder in Text (22021)
+ * noch in JSON (22P05); ohne diese Prüfung bräche ein solcher Eintrag den ganzen Abgleich ab (Prüfbericht S4). Iterativ.
+ */
+function mitNul(w) {
+  const stapel = [w]
+  while (stapel.length) {
+    const x = stapel.pop()
+    if (typeof x === 'string') { if (x.includes('\0')) return true; continue }
+    if (!x || typeof x !== 'object') continue
+    for (const [k, y] of Object.entries(x)) { if (k.includes('\0')) return true; stapel.push(y) }
+  }
+  return false
+}
+
 /** Tiefe eines JSON-Werts (iterativ, ohne Rekursion). */
 function tiefe(w) {
   let max = 0
@@ -302,8 +317,45 @@ async function kinderWiederherstellen(c, tabelle, id, zeit) {
   }
 }
 
-// Grenzen je Person (ASVS 2.4.1; Audit M14): Zeilen je Tabelle und aufbewahrte Konfliktfassungen.
-export const GRENZEN = { zeilen: 100_000, konflikte: 1000 }
+const MB = 1024 * 1024
+/**
+ * Grenzen je Person (ASVS 2.4.1; Audit M14, Prüfbericht S3). Je Tabelle höchstens `zeilen` Zeilen (Grabsteine zählen mit)
+ * und `byte` Byte in Text- und JSON-Feldern (Spalte groesse, Migration 0010). Ist eine Grenze erreicht, legt der Abgleich
+ * dort nichts Neues an und lässt vorhandene Zeilen nicht weiter wachsen; ändern, kürzen und löschen gehen weiter.
+ * `zeilen` ist die Obergrenze für alle Tabellen, `tabellen` setzt niedrigere Werte, wo der Bedarf klein oder die Zeile
+ * groß sein kann. Bemessen am Bedarf vieler Jahre Training mit Reserve (Begründung je Tabelle unten).
+ * seiteByte: höchstens so viel Inhalt je Seite des Abgleichs; ansicht: Admin-Ansicht der Daten je Tabelle.
+ */
+export const GRENZEN = {
+  zeilen: 100_000, byte: 4 * MB, konflikte: 1000, seiteByte: 4 * MB, ansicht: { zeilen: 500, byte: 1 * MB },
+  tabellen: {
+    // 5 Messungen am Tag über 10 Jahre; Text je Messwert rund 15 Byte (Art, Einheit), Notizen selten
+    messwert: { zeilen: 20_000, byte: 2 * MB },
+    // üblich einige Dutzend zu 2–5 KB; erlaubt sind je Übung 60 KB (Grabsteine bleiben, aufbewahrung.js)
+    eigene_uebung: { zeilen: 500, byte: 4 * MB },
+    // üblich einige Dutzend zu 1–2 KB; eine Vorlage kann bis rund 180 KB haben (60 Blöcke mit Text)
+    vorlage: { zeilen: 500, byte: 4 * MB },
+    // 2 Einheiten am Tag über 27 Jahre; Text je Einheit rund 50 Byte, Notiz bis 2.000 Zeichen
+    einheit: { zeilen: 20_000, byte: 4 * MB },
+    // Text je Übung der Einheit rund 150 Byte (Name, Vorgabe): 100.000 Übungen brauchen 15 MB
+    einheit_uebung: { byte: 16 * MB },
+    // wenige aktive Ziele, abgeschlossene bleiben; Text bis 1.000 Zeichen je Ziel
+    ziel: { zeilen: 500, byte: 2 * MB },
+    // 5 Sporttage am Tag über 10 Jahre
+    sporttag: { zeilen: 20_000, byte: 2 * MB },
+    // Grundtest monatlich mit Zusatztests: einige Hundert in Jahren
+    test_ergebnis: { zeilen: 10_000 },
+    // höchstens 2 Schlüssel je Katalogübung (1.351 Übungen) und 2 weitere
+    coach_zustand: { zeilen: 10_000, byte: 2 * MB },
+    // je Entscheidung rund 2 KB (gemessen 1,9–2,3 KB): 32 MB reichen für rund 15.000 Entscheidungen
+    entscheidung: { zeilen: 20_000, byte: 32 * MB }
+  }
+}
+/** Wirksame Grenzen einer Tabelle. */
+export function grenzeFuer(tabelle) {
+  const t = GRENZEN.tabellen[tabelle] || {}
+  return { zeilen: Math.min(GRENZEN.zeilen, t.zeilen ?? Infinity), byte: t.byte ?? GRENZEN.byte }
+}
 
 async function konfliktMerken(c, ich, tabelle, id, gewinner, daten, geloescht, geraet) {
   await c.query(`INSERT INTO abgleich_konflikt (benutzer_id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, unterlegen_geraet)
@@ -341,20 +393,31 @@ function eigeneRegeln(alt, daten, e) {
   if (daten.status === 'eingereicht' && !daten.muskeln_primaer.length) throw new Abgelehnt('abgleich.muskeln_fehlen')
 }
 
-/** Ein Eintrag des Ausgangskorbs. Ergebnis: {status: ok|konflikt, zeile} oder Abgelehnt. */
-async function eintragSchreiben(c, req, ich, e, herkunft = 'app') {
+/**
+ * Ein Eintrag des Ausgangskorbs. Ergebnis: {status: ok|konflikt, zeile} oder Abgelehnt.
+ * menge: {zeilen, byte, grenze} der Tabelle für diese Person (Stand vor dem Eintrag); buchung: Zuwachs, den der Aufrufer
+ * nach dem Sicherungspunkt übernimmt ({neu, byte}).
+ */
+async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, buchung = {}) {
   const d = TABELLEN[e.tabelle]
   const spalten = Object.keys(d.spalten)
   const geraet = e.geaendert_geraet ? new Date(e.geaendert_geraet) : null
   let id = e.id
   let alt = (await c.query(`SELECT * FROM ${e.tabelle} WHERE id = $1 FOR UPDATE`, [id])).rows[0]
   if (alt && alt.benutzer_id !== ich) throw new Abgelehnt('abgleich.fremd')
+  /** Grenzen der Tabelle nach dem Schreiben (Prüfbericht S3): Wächst die Größe darüber, wird der Eintrag abgelehnt. */
+  const buchen = (vorher, z) => {
+    const byte = (z.groesse ?? 0) - (vorher?.groesse ?? 0)
+    if (menge && byte > 0 && menge.byte + byte > menge.grenze.byte) throw new Abgelehnt('abgleich.grenze')
+    Object.assign(buchung, { neu: !vorher, byte })
+    return z
+  }
 
   let daten = null
   if (e.daten !== undefined && e.daten !== null) {
     // Spalten, die die App nur liest (Begründung, Prüfzeit), darf sie mitsenden; sie werden nicht geschrieben.
     if (d.lesen && Object.keys(d.lesen).some(k => k in e.daten)) { e.daten = { ...e.daten }; for (const k of Object.keys(d.lesen)) delete e.daten[k] }
-    if (!req.compileValidationSchema(d.schema)(e.daten)) throw new Abgelehnt('abgleich.schema')
+    if (!req.compileValidationSchema(d.schema)(e.daten) || mitNul(e.daten)) throw new Abgelehnt('abgleich.schema')
     if (e.tabelle === 'eigene_uebung' && Buffer.byteLength(JSON.stringify(e.daten.daten)) > 60000) throw new Abgelehnt('abgleich.schema')
     // JSON-Felder höchstens 12 Ebenen tief (sonst scheitern Vergleich und PostgreSQL an der Tiefe)
     if (Object.values(d.spalten).some(([typ], i) => typ === 'json' && tiefe(e.daten[Object.keys(d.spalten)[i]]) > 12)) throw new Abgelehnt('abgleich.schema')
@@ -409,16 +472,18 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app') {
   const schreiben = async () => {
     const zusatz = daten && d.zusatz ? d.zusatz(alt, daten) : {}
     if (!alt) {
+      if (menge && menge.zeilen >= menge.grenze.zeilen) throw new Abgelehnt('abgleich.grenze')
       const namen = ['id', 'benutzer_id', 'geaendert_geraet', 'herkunft', 'geloescht_am', ...spalten, ...Object.keys(zusatz)]
       const werte = [id, ich, geraet, herkunft, elternZeit || (loeschen ? new Date() : null), ...spalten.map(k => dbWert(d.spalten[k][0], daten[k])), ...Object.values(zusatz)]
       const { rows: [z] } = await c.query(`INSERT INTO ${e.tabelle} (${namen.join(', ')}) VALUES (${namen.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING *`, werte)
-      return z
+      return buchen(null, z)
     }
     const satz = daten ? [...spalten, ...Object.keys(zusatz)] : []
     const werte = [id, geraet, loeschen, elternZeit, herkunft, ...satz.map(k => (k in zusatz ? zusatz[k] : dbWert(d.spalten[k][0], daten[k])))]
     const { rows: [z] } = await c.query(`UPDATE ${e.tabelle} SET geaendert_geraet = $2, herkunft = $5,
         geloescht_am = CASE WHEN $4::timestamptz IS NOT NULL THEN $4::timestamptz WHEN $3 THEN COALESCE(geloescht_am, now()) ELSE NULL END
         ${satz.map((k, i) => `, ${k} = $${i + 6}`).join('')} WHERE id = $1 RETURNING *`, werte)
+    buchen(alt, z)
     if (loeschen && !alt.geloescht_am) await kinderLoeschen(c, e.tabelle, id, z.geloescht_am)
     if (!loeschen && alt.geloescht_am) await kinderWiederherstellen(c, e.tabelle, id, alt.geloescht_am)
     return z
@@ -436,13 +501,24 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app') {
   if (alt.geloescht_am && e.version_basis == null && !loeschen) return { status: 'ok', zeile: await schreiben() }
 
   // Gleichzeitige Änderung: spätere Gerätezeit gewinnt (Gleichstand: Server). Die unterlegene Fassung bleibt erhalten.
+  // Listen in d.vereinigen (Beschwerden) gelten in beiden Fällen vereinigt: Was ein Gerät eingetragen hat, geht nie verloren.
   const altDaten = ausgabe(e.tabelle, alt).daten
+  const vereint = (k) => [...new Set([...(alt[k] || []), ...(daten[k] || [])])].sort()
   if (geraet && (!alt.geaendert_geraet || geraet > alt.geaendert_geraet)) {
-    if (daten) for (const k of d.vereinigen || []) daten[k] = [...new Set([...(alt[k] || []), ...(daten[k] || [])])].sort()
+    if (daten) for (const k of d.vereinigen || []) daten[k] = vereint(k)
     await konfliktMerken(c, ich, e.tabelle, id, 'geraet', altDaten, !!alt.geloescht_am, alt.geaendert_geraet)
     return { status: 'konflikt', zeile: await schreiben() }
   }
   await konfliktMerken(c, ich, e.tabelle, id, 'server', daten ?? altDaten, loeschen, geraet)
+  // Der Server gewinnt (Prüfbericht S1): Einträge, die nur das Gerät in diesen Listen hatte, kommen in die Zeile des Servers,
+  // mit neuer Version und Änderungsnummer, damit das Gerät sie behält und die anderen Geräte sie bekommen. Nicht in einen
+  // Grabstein und nicht, wenn das Gerät gelöscht hat; die Gerätezeit der Serverfassung bleibt.
+  const neu = daten && !loeschen && !alt.geloescht_am ? (d.vereinigen || []).filter(k => vereint(k).length > (alt[k] || []).length) : []
+  if (neu.length) {
+    const { rows: [z] } = await c.query(`UPDATE ${e.tabelle} SET herkunft = $2${neu.map((k, i) => `, ${k} = $${i + 3}`).join('')} WHERE id = $1 RETURNING *`,
+      [id, herkunft, ...neu.map(vereint)])
+    return { status: 'konflikt', zeile: buchen(alt, z) }
+  }
   return { status: 'konflikt', zeile: alt }
 }
 
@@ -453,26 +529,28 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app') {
 export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') {
   const reihe = aenderungen.map((e, i) => ({ e, i })).sort((a, b) => NAMEN.indexOf(a.e.tabelle) - NAMEN.indexOf(b.e.tabelle) || a.i - b.i)
   const ergebnisse = new Array(aenderungen.length)
-  // Tabellen, in denen die Person die Grenze erreicht hat: dort nur noch vorhandene Zeilen ändern, keine neuen
-  const voll = new Set()
+  // Menge je Tabelle (Zeilen und Byte der Person, Grabsteine zählen mit), fortgeschrieben mit jedem Eintrag dieser Anfrage:
+  // An der Grenze nur noch vorhandene Zeilen ändern, keine neuen und kein Wachstum (GRENZEN).
+  const mengen = new Map()
   for (const t of new Set(aenderungen.map(e => e.tabelle))) {
-    const { rows: [n] } = await c.query(`SELECT count(*)::int AS n FROM ${t} WHERE benutzer_id = $1`, [ich])
-    if (n.n >= GRENZEN.zeilen) voll.add(t)
+    const { rows: [m] } = await c.query(`SELECT count(*)::int AS zeilen, coalesce(sum(groesse), 0)::bigint AS byte FROM ${t} WHERE benutzer_id = $1`, [ich])
+    mengen.set(t, { zeilen: m.zeilen, byte: Number(m.byte), grenze: grenzeFuer(t) })
   }
   for (const { e, i } of reihe) {
-    if (voll.has(e.tabelle) && !(await c.query(`SELECT 1 FROM ${e.tabelle} WHERE id = $1`, [e.id])).rowCount) {
-      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: 'abgelehnt', fehler: 'abgleich.grenze', zeile: null }
-      continue
-    }
+    const menge = mengen.get(e.tabelle), buchung = { neu: false, byte: 0 }
     await c.query('SAVEPOINT eintrag')
     try {
-      const r = await eintragSchreiben(c, req, ich, e, herkunft)
+      const r = await eintragSchreiben(c, req, ich, e, herkunft, menge, buchung)
       await c.query('RELEASE SAVEPOINT eintrag')
+      menge.zeilen += buchung.neu ? 1 : 0
+      menge.byte += buchung.byte
       ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: r.status, zeile: r.zeile ? ausgabe(e.tabelle, r.zeile) : null }
     } catch (err) {
       await c.query('ROLLBACK TO SAVEPOINT eintrag')
-      // Verstöße gegen Regeln der Datenbank (CHECK, Fremdschlüssel) gelten wie ein Schemafehler; alles andere bricht ab.
-      const schluessel = err instanceof Abgelehnt ? err.schluessel : err instanceof RangeError || ['23514', '23503', '23502', '22003', '22P02', '22007', '22008', '54001'].includes(err.code) ? 'abgleich.schema' : null
+      // Verstöße gegen Regeln der Datenbank (CHECK, Fremdschlüssel, NOT NULL) und Datenfehler (SQLSTATE-Klasse 22, etwa NUL in
+      // Text oder JSON; Prüfbericht S4) gelten wie ein Schemafehler und betreffen nur den Eintrag; alles andere bricht ab.
+      const datenfehler = /^22/.test(String(err.code ?? '')) || ['23514', '23503', '23502', '54001'].includes(err.code)
+      const schluessel = err instanceof Abgelehnt ? err.schluessel : err instanceof RangeError || datenfehler ? 'abgleich.schema' : null
       if (!schluessel) throw err
       if (err instanceof Abgelehnt && err.konflikt?.daten && err.zeile)
         await konfliktMerken(c, ich, e.tabelle, e.id, 'server', err.konflikt.daten, err.konflikt.geloescht, e.geaendert_geraet ? new Date(e.geaendert_geraet) : null)
@@ -484,7 +562,11 @@ export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') 
 
 const GRENZE = 1000
 
-/** Änderungen des Benutzers mit aenderung_nr > seit, über alle Tabellen in Reihenfolge der Nummer. */
+/**
+ * Änderungen des Benutzers mit aenderung_nr > seit, über alle Tabellen in Reihenfolge der Nummer. Für einen stimmigen Stand
+ * hält der Aufrufer eine Transaktion mit benutzerSperre (Prüfbericht S2). Eine Seite hat höchstens grenze Zeilen und
+ * GRENZEN.seiteByte Byte Inhalt (Prüfbericht S3; mindestens eine Zeile): erst Nummern und Größen, dann die Zeilen der Seite.
+ */
 export async function aenderungenLesen(db, ich, seit, grenze = GRENZE, tabellen = NAMEN, bereinigt = 0) {
   // Grabsteine bis zu dieser Nummer sind entfernt (aufbewahrung.js): Ein älterer Stand muss alles neu laden (voll). Wer schon
   // ab 0 neu lädt, schickt die Nummer als „bereinigt“ mit und blättert ohne erneutes „voll“ weiter.
@@ -493,19 +575,27 @@ export async function aenderungenLesen(db, ich, seit, grenze = GRENZE, tabellen 
     const bis = b ? Number(b.bis_nr) : 0
     if (seit < bis && bereinigt < bis) return { aenderungen: [], stand: 0, mehr: false, voll: true, bereinigt: bis }
   }
-  let alle = []
-  let mehr = false
+  const kopf = []
   for (const t of tabellen) {
-    const { rows } = await db.query(`SELECT * FROM ${t} WHERE benutzer_id = $1 AND aenderung_nr > $2 ORDER BY aenderung_nr LIMIT $3`, [ich, seit, grenze + 1])
-    if (rows.length > grenze) mehr = true
+    const { rows } = await db.query(`SELECT id, aenderung_nr, groesse FROM ${t} WHERE benutzer_id = $1 AND aenderung_nr > $2 ORDER BY aenderung_nr LIMIT $3`, [ich, seit, grenze + 1])
+    for (const r of rows) kopf.push({ t, id: r.id, nr: Number(r.aenderung_nr), byte: r.groesse })
+  }
+  kopf.sort((a, b) => a.nr - b.nr)
+  // Seite: die kleinsten Nummern über alle Tabellen. Hatte eine Tabelle mehr als grenze Zeilen, liegen ihre übrigen hinter
+  // der letzten gelieferten Nummer (eine Seite hat höchstens grenze Zeilen); bei „mehr“ fragt die App mit dem Stand weiter.
+  let n = 0, byte = 0
+  while (n < kopf.length && n < grenze && (n === 0 || byte + kopf[n].byte <= GRENZEN.seiteByte)) byte += kopf[n++].byte
+  const seite = kopf.slice(0, n)
+  const jeTabelle = new Map()
+  for (const k of seite) { if (!jeTabelle.has(k.t)) jeTabelle.set(k.t, []); jeTabelle.get(k.t).push(k.id) }
+  const alle = []
+  for (const [t, ids] of jeTabelle) {
+    const { rows } = await db.query(`SELECT * FROM ${t} WHERE benutzer_id = $1 AND id = ANY($2)`, [ich, ids])
     alle.push(...rows.map(z => ausgabe(t, z)))
   }
   alle.sort((a, b) => a.aenderung_nr - b.aenderung_nr)
-  if (alle.length > grenze) { mehr = true; alle = alle.slice(0, grenze) }
-  // Stand: bis zur letzten gelieferten Nummer ist alles da. Bei „mehr“ fragt die App mit diesem Stand weiter.
-  if (mehr) { const letzte = alle.at(-1).aenderung_nr; alle = alle.filter(z => z.aenderung_nr <= letzte) }
-  const stand = alle.length ? alle.at(-1).aenderung_nr : seit
-  return { aenderungen: alle, stand, mehr }
+  // Stand: bis zur letzten Nummer der Seite ist alles da.
+  return { aenderungen: alle, stand: seite.length ? seite.at(-1).nr : seit, mehr: n < kopf.length }
 }
 
 const ZEILE = {
@@ -576,7 +666,10 @@ export default async function (app) {
     if (!(await pool.query('SELECT 1 FROM benutzer WHERE id = $1', [id])).rowCount) throw new Fehler(404, 'benutzer.unbekannt')
     const ergebnis = { anzahl: {} }
     for (const t of NAMEN) {
-      const { rows } = await pool.query(`SELECT * FROM ${t} WHERE benutzer_id = $1 AND geloescht_am IS NULL ORDER BY aenderung_nr DESC LIMIT 5000`, [id])
+      // je Tabelle die neuesten Zeilen bis GRENZEN.ansicht (Zahl und Byte, mindestens eine; Prüfbericht S3), anzahl nennt alle
+      const { rows } = await pool.query(`SELECT * FROM (SELECT t.*, sum(groesse) OVER (ORDER BY aenderung_nr DESC) AS bis_hier FROM ${t} t
+          WHERE benutzer_id = $1 AND geloescht_am IS NULL ORDER BY aenderung_nr DESC LIMIT $2) x WHERE bis_hier - groesse < $3 ORDER BY aenderung_nr DESC`,
+      [id, GRENZEN.ansicht.zeilen, GRENZEN.ansicht.byte])
       ergebnis[t] = rows.map(z => ausgabe(t, z))
       ergebnis.anzahl[t] = (await pool.query(`SELECT count(*)::int AS n FROM ${t} WHERE benutzer_id = $1 AND geloescht_am IS NULL`, [id])).rows[0].n
     }

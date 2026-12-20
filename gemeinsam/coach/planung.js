@@ -63,7 +63,8 @@ export function verlaufAusZeilen(z) {
     const l = uebungen.get(u.daten.einheit_id) || []
     const s = saetze.get(u.id) || []
     l.push({ id: u.id, uebung_id: u.daten.uebung_id, soll: u.daten.soll || {}, reihenfolge: u.daten.reihenfolge, saetze: s.length,
-      letzter_satz: [...s.map(x => x.erledigt_am), rmZeit.get(u.id)].reduce((a, x) => (x && (!a || ms(x) > ms(a)) ? x : a), null), antwort: rm.get(u.id) || null })
+      letzter_satz: s.map(x => x.erledigt_am).reduce((a, x) => (x && (!a || ms(x) > ms(a)) ? x : a), null), rueckmeldung_am: rmZeit.get(u.id) || null,
+      antwort: rm.get(u.id) || null })
     uebungen.set(u.daten.einheit_id, l)
   }
   return (z.einheit || []).map(e => ({
@@ -83,7 +84,12 @@ export function belastungsereignisse({ einheiten = [], sporttage = [], tests = [
     const teile = e.uebungen.filter(begonnen)
     if (!teile.length) continue // vor körperlicher Arbeit ausgelassen
     // Ohne Ende: letzte erfasste Zeit (Satz oder Rückmeldung) als obere Grenze, sonst Beginn des Folgetags (nie der Beginn der Einheit).
-    const letzte = teile.reduce((a, u) => (u.letzter_satz && (!a || ms(u.letzter_satz) > ms(a)) ? u.letzter_satz : a), null)
+    // Die Zeit der Rückmeldung zählt höchstens bis zum Beginn des Folgetags: eine spätere Korrektur verlängert die Frist nicht.
+    const tagE = lokal(e.begonnen_am, zone).datum
+    const folgetag = tagesbeginn(datumPlus(tagE, 1), zone)
+    const zeitVon = (u) => Math.max(u.letzter_satz ? ms(u.letzter_satz) : -Infinity, u.rueckmeldung_am ? Math.min(ms(u.rueckmeldung_am), folgetag) : -Infinity)
+    const letzteMs = Math.max(...teile.map(zeitVon))
+    const letzte = letzteMs === -Infinity ? null : new Date(letzteMs).toISOString()
     for (const u of teile) {
       // Freie Aktivitäten haben keine bekannten Bereiche (Hinweis in der Entscheidung); eine Katalog-ID ohne Merkmale
       // (entfallen, unbekannt) zählt vorsichtig in allen Bereichen.
@@ -94,7 +100,7 @@ export function belastungsereignisse({ einheiten = [], sporttage = [], tests = [
       for (const [b, kl] of klassenBei(c, u.soll?.stufe)) { if (!jeKlasse.has(kl)) jeKlasse.set(kl, []); jeKlasse.get(kl).push(b) }
       let n = 0
       for (const [kl, bereiche] of jeKlasse) {
-        const x = { art: 'training', id: e.id + ':' + u.id + (n++ ? ':' + kl : ''), einheit_uebung_id: u.id, uebung_id: u.uebung_id, bereiche, klasse: kl, tag: lokal(e.begonnen_am, zone).datum, zone,
+        const x = { art: 'training', id: e.id + ':' + u.id + (n++ ? ':' + kl : ''), einheit_uebung_id: u.id, uebung_id: u.uebung_id, bereiche, klasse: kl, tag: tagE, zone,
           ende: e.beendet_am || null, abschlusstipp: e.beendet_am ? null : letzte }
         // Nach Beginn ohne Abschluss: plausible Klasse der Aufgabe, ohne Istmenge („Zu schwer“ ändert die Klasse nicht).
         x.stunden = ereignisStunden({ aktivitaet: 'kraft', klasse: kl })
@@ -146,16 +152,25 @@ export function zustandAusZeilen(zeilen = []) {
   return z
 }
 
+/**
+ * Zeitraum des Verlaufs, den der Coach liest (er blickt höchstens 365 Tage zurück). App und Server schneiden in
+ * eingabeAusZeilen gleich zu, damit beide mit demselben Verlauf planen; der Server liest dafür einen Tag mehr aus der Datenbank.
+ */
+export const VERLAUF_TAGE = 400
+
 /** Eingabe des Coachs aus Zeilen, Übersicht und Verfügbarkeit (Server und App bauen sie gleich).
- * z: {tabelle: [{id, daten}]} ohne Grabsteine; anfrage: {aktion, minuten, ziel_id, heute}. */
+ * z: {tabelle: [{id, geaendert_geraet, daten}]} ohne Grabsteine; anfrage: {aktion, minuten, ziel_id, heute}. */
 export function eingabeAusZeilen(z, { uebungen, verfuegbar, version, jetzt, zone, anfrage }) {
   const profil = z.profil?.[0]?.daten || {}
   const l = (t) => z[t] || []
+  const ab = ms(jetzt) - VERLAUF_TAGE * 24 * STUNDE
+  const abTag = datumPlus(lokal(jetzt, zone).datum, -VERLAUF_TAGE)
   return {
     jetzt, zone, aktion: anfrage.aktion, minuten: anfrage.minuten ?? null, ziel_id: anfrage.ziel_id ?? null, heute: anfrage.heute || {},
     profil: { bouldern: profil.bouldern, einschraenkungen: profil.einschraenkungen || [], beschwerden: profil.beschwerden || [], auflagen: profil.auflagen || [], erfahrung: profil.erfahrung ?? null },
-    ziele: l('ziel').map(x => ({ id: x.id, ...x.daten })), sporttage: l('sporttag').map(x => ({ id: x.id, ...x.daten })),
-    einheiten: verlaufAusZeilen(z), tests: l('test_ergebnis').map(x => ({ id: x.id, ...x.daten })), zustand: zustandAusZeilen(l('coach_zustand')),
+    ziele: l('ziel').map(x => ({ id: x.id, ...x.daten })), sporttage: l('sporttag').map(x => ({ id: x.id, ...x.daten })).filter(s => !(s.datum < abTag)),
+    einheiten: verlaufAusZeilen(z).filter(e => !(ms(e.begonnen_am) < ab)),
+    tests: l('test_ergebnis').map(x => ({ id: x.id, ...x.daten })).filter(t => !(ms(t.gemessen_am) < ab)), zustand: zustandAusZeilen(l('coach_zustand')),
     katalog: { version, uebungen }, verfuegbar, ort_fehlt: !!anfrage.ort_fehlt, pruefen: anfrage.pruefen || null
   }
 }
@@ -191,8 +206,8 @@ export function entscheide(e) {
   if (tag === 'BOULDERFREIHALTEN') return ende('BOULDERFREIHALTEN', grund('coach.grund.bouldertag'))
   if (e.ort_fehlt && e.aktion === 'vorschlag') return ende('ORT_ERFRAGEN', grund('coach.grund.ort_fehlt'))
 
+  // Ohne Ziel kein Vorschlag; der Grundtest hängt nicht vom Ziel ab (03_Grundtest) und bleibt möglich (Prüfung unten).
   const ziele = zieleNachRang(e.ziele || [])
-  if (!ziele.length) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
   const gewaehlt = e.ziel_id ? ziele.find(z => z.id === e.ziel_id) : null
   const reihe = gewaehlt ? [gewaehlt, ...ziele.filter(z => z !== gewaehlt)] : ziele
 
@@ -221,6 +236,7 @@ export function entscheide(e) {
     })
     return ende('TEST', grund(tag === 'NUR_LEICHT_UNABHAENGIG_PRUEFEN' ? 'coach.grund.test_bouldertag' : 'coach.grund.test'), { test_minuten: 14, aufgaben })
   }
+  if (!ziele.length) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
 
   // Verlauf je Ausführung (nur der Vergleichsabschnitt zählt für Stufen und Abwechslung).
   const imAbschnitt = einheiten.filter(x => !zustand.abschnitt_ab || ms(x.begonnen_am) >= ms(zustand.abschnitt_ab))
@@ -258,15 +274,15 @@ export function entscheide(e) {
   }
   // Länger als RUECKKEHR_TAGE ohne Termin dieser Ausführung: wieder mit Stufe leicht (nur mit Dosierung aus dem Katalog).
   const langePause = (u) => { const l = (termineJe.get(u.id) || []).at(-1); return !!(u.coach?.dosierung && l && start - ms(l.start) > RUECKKEHR_TAGE * 24 * STUNDE) }
-  /** Stufe, mit der eine Ausführung heute geplant würde (für den Abstand zum nächsten Termin). */
-  const stufePlan = (u) => {
-    const T = termineJe.get(u.id) || []
+  /** Beginn der letzten Rückkehr einer Ausführung mit Dosierung: erster Termin nach mehr als RUECKKEHR_TAGE ohne Termin, sonst null. */
+  const rueckkehrSeit = (u) => {
     if (!u.coach?.dosierung) return null
-    if (!T.length || langePause(u)) return 'leicht'
-    const s = standVon(u.id)
-    if (s.offen_schwer && !s.leichter) return 'leicht'
-    return T.at(-1).soll?.stufe ?? 'regulaer'
+    const T = termineJe.get(u.id) || []
+    for (let i = T.length - 1; i > 0; i--) if (ms(T[i].start) - ms(T[i - 1].start) > RUECKKEHR_TAGE * 24 * STUNDE) return ms(T[i].start)
+    return null
   }
+  /** Stufe, mit der eine Ausführung heute geplant würde (für den Abstand zum nächsten Termin): dieselbe Rechnung wie die Vorgabe. */
+  const stufePlan = (u) => (u.coach?.dosierung ? (vorgabeFuer(u, standVon(u.id), 0, false).soll.stufe ?? 'regulaer') : null)
 
   // Eignung je Ausführung; für alle anderen den Grund merken.
   const ausgeschlossen = {}
@@ -413,6 +429,10 @@ export function entscheide(e) {
     const soll = v.soll
     if (u.coach.seitenweise) soll.seitenweise = true
     for (const k of Object.keys(soll)) if (soll[k] === null || soll[k] === undefined) delete soll[k]
+    // Abstand zum nächsten Bouldertermin mit dem Soll, das tatsächlich geplant ist (die Eignung oben rechnet mit derselben
+    // Vorgabe; hier zählt vor allem die leichtere Ausführung aus den Lernschritten).
+    const konflikt = terminKonflikt(u.coach, soll)
+    if (konflikt) { merk('termin', { tag: konflikt.datum }); return null }
     const minuten = blockMinuten(soll)
     const vorgabe = vorgabeListe(soll)
     return {
@@ -430,14 +450,14 @@ export function entscheide(e) {
    * innerhalb der Stufe (zweimal „Zu einfach“), leicht → regulär nach einer bestätigten leichten Ausführung an einem früheren
    * Tag, regulär → hoch nur am oberen Ende der Stufe, mit Erfahrung und Kraftziel (vertraute schwere Arbeit).
    */
-  /** Passt ein Block mit diesem Soll vor die künftigen Bouldertermine (Klasse der Boulderbereiche bei seiner Stufe)? */
-  function terminPasstMit(c, soll) {
+  /** Erster künftiger Bouldertermin, vor den ein Block mit diesem Soll nicht passt (Klasse der Boulderbereiche bei seiner Stufe), sonst null. */
+  function terminKonflikt(c, soll) {
     const boulder = (c.bereiche || []).filter(b => BOULDER_BEREICHE.includes(b))
-    if (!boulder.length) return true
+    if (!boulder.length) return null
     const kl = klassenBei(c, soll.stufe)
     const klasse = hoechste(boulder.map(b => kl.get(b) || 'leicht'))
     const ende = start + Math.max(e.minuten || 0, blockMinuten(soll)) * 60000
-    return termine.every(t => terminPasst({ ende, klasse, termin: t.beginn_ms, termin_tag: null, zone }))
+    return termine.find(t => !terminPasst({ ende, klasse, termin: t.beginn_ms, termin_tag: null, zone })) || null
   }
 
   function vorgabeFuer(u, s, zi, leichtereStufe) {
@@ -457,8 +477,11 @@ export function entscheide(e) {
       return { soll: sollAusStufe(dos, 'leicht'), art: 'rueckkehr' }
     }
     if (s.offen_schwer && s.leichter) return { soll: leichterTermin ? { ...leichterTermin.soll } : sollAus(s.leichter, c, pauseAlt, letzte?.soll), art: 'leichter' }
-    if (s.letzte_bestaetigt) {
-      const l = bestaetigterTermin(u.id)
+    // Vertraut nur mit einer bestätigten Vorgabe seit der letzten Rückkehr nach langer Pause: ältere Vorgaben gelten nach der
+    // Rückkehr in Stufe leicht erst wieder über eine bestätigte leichte Ausführung (sonst unten „wie zuletzt“ in leicht).
+    const l = s.letzte_bestaetigt ? bestaetigterTermin(u.id) : null
+    const seit = rueckkehrSeit(u)
+    if (l && (seit === null || ms(l.start) >= seit)) {
       const stufe = l.soll.stufe ?? (dos ? 'regulaer' : null)
       const soll = { ...l.soll }
       if (soll.pause_s == null && (soll.saetze || 1) > 1) soll.pause_s = dos?.stufen?.[stufe]?.pause_s ?? pauseAlt
@@ -478,8 +501,9 @@ export function entscheide(e) {
         && HOCH_ERFAHRUNG.includes(profil.erfahrung) && HOCH_ZIELE.includes(reihe[zi]?.art)) neu = sollAusStufe(dos, 'hoch')
       // Nicht anbieten: gesperrter Übergang, gerade abgelehnt (bis zum nächsten Termin) oder zu wenig Abstand zum nächsten Bouldertermin
       // mit der Klasse der neuen Stufe (die Prüfung oben rechnet mit der bisherigen).
-      const abgelehnt = letzte?.angebot?.angenommen === false && JSON.stringify(letzte.angebot.zu) === JSON.stringify(vorgabeListe(neu))
-      if (neu && !abgelehnt && terminPasstMit(c, neu) && !s.gesperrte_uebergaenge.includes(JSON.stringify([vorgabe, vorgabeListe(neu)]))) {
+      // Ohne neue Stufe (etwa nach einem abgelehnten Schritt innerhalb der Stufe) gibt es nichts abzulehnen.
+      const abgelehnt = !!neu && letzte?.angebot?.angenommen === false && JSON.stringify(letzte.angebot.zu) === JSON.stringify(vorgabeListe(neu))
+      if (neu && !abgelehnt && !terminKonflikt(c, neu) && !s.gesperrte_uebergaenge.includes(JSON.stringify([vorgabe, vorgabeListe(neu)]))) {
         r.angebot = vorgabeListe(neu); r.angebot_soll = neu; r.angebot_art = 'stufe'
       }
       return r
@@ -490,23 +514,45 @@ export function entscheide(e) {
     return kennenlernen()
   }
 
-  // Verlauf bei ähnlichem Abstand (12): nur Erklärung, keine Rückwirkung auf die Auswahl.
+  // Verlauf bei ähnlichem Abstand (12): nur Erklärung, keine Rückwirkung auf die Auswahl. Jede Endgrenze wird einmal berechnet und
+  // je Block sortiert durchsucht; frühere Ausführungen nur aus der Ausführung selbst und ihrer Vergleichsgruppe (mehr liest
+  // verlaufAehnlich nicht). Sonst wüchse die Rechenzeit mit dem Quadrat des Verlaufs.
+  const mitGrenze = bloecke.some(b => b.art === 'vertraut') ? ereignisse.map(x => ({ x, g: endgrenze(x) })) : []
+  // Routine (12, Abschnitt 3; erholungsverlauf.ziel und .ausgeschlossen): eine dynamische Aufgabe mit einer schon vorher bestätigten
+  // Vorgabe; der erste Einstieg, eine veränderte Dosis, eine Erleichterung direkt nach „Zu schwer“ und ein angenommenes Angebot zählen nicht.
+  const frueherAlle = []
+  const bisher = new Map()
+  for (const x of [...imAbschnitt].sort((a, z) => ms(a.begonnen_am) - ms(z.begonnen_am))) for (const u of x.uebungen) {
+    const ku = katalog.get(u.uebung_id)
+    if (!ku || !begonnen(u)) continue
+    const vorgabe = vorgabeListe(u.soll), k = JSON.stringify(vorgabe)
+    const h = bisher.get(u.uebung_id) || { bestaetigt: new Set(), letzte: null }
+    const routine = !!ku.coach?.dynamisch && h.bestaetigt.has(k) && h.letzte !== 'zu_schwer' && !u.angebot?.angenommen
+    if (BESTAETIGT.includes(u.antwort)) h.bestaetigt.add(k)
+    h.letzte = u.antwort
+    bisher.set(u.uebung_id, h)
+    // Gemeinsamer Vergleich nur innerhalb der Vergleichsgruppe des Katalogs (K11); ohne Gruppe nur die Ausführung selbst.
+    frueherAlle.push({ uebung_id: u.uebung_id, familie: ku.coach?.gruppe || ku.id, vorgabe, antwort: u.antwort, start: x.begonnen_am, ab: ms(x.begonnen_am), routine })
+  }
   for (const b of bloecke) {
     const c = katalog.get(b.uebung_id).coach
     if (!c.dynamisch || b.art !== 'vertraut') continue
-    const vor = (zeit) => {
-      const v = ereignisse.filter(x => x.bereiche.some(y => c.bereiche.includes(y)) && endgrenze(x) <= ms(zeit) && (x.art !== 'training' || x.uebung_id !== b.uebung_id))
-        .reduce((a, x) => (!a || endgrenze(x) > endgrenze(a) ? x : a), null)
-      return v ? { schluessel: `${v.art}:${v.klasse}:${v.meldung ? 'meldung' : 'ende'}`, klasse: v.klasse, seit_h: (ms(zeit) - endgrenze(v)) / STUNDE } : null
+    const familie = c.gruppe || b.uebung_id
+    // Vorbelastung: das Ereignis in einem der Bereiche mit der spätesten Endgrenze bis zum Zeitpunkt (bei gleicher Grenze das zuerst
+    // eingetragene), ohne frühere Termine derselben Ausführung. Stabile Sortierung nach der Endgrenze, Suche nach der Obergrenze.
+    const liste = mitGrenze.filter(({ x }) => x.bereiche.some(y => c.bereiche.includes(y)) && (x.art !== 'training' || x.uebung_id !== b.uebung_id)).sort((a, z) => a.g - z.g)
+    const vor = (t) => {
+      let lo = 0, hi = liste.length
+      while (lo < hi) { const m = (lo + hi) >> 1; if (liste[m].g <= t) lo = m + 1; else hi = m }
+      let i = lo - 1
+      if (i < 0) return null
+      while (i > 0 && liste[i - 1].g === liste[i].g) i--
+      const { x: v, g } = liste[i]
+      return { schluessel: `${v.art}:${v.klasse}:${v.meldung ? 'meldung' : 'ende'}`, klasse: v.klasse, seit_h: (t - g) / STUNDE }
     }
-    const frueher = []
-    for (const x of imAbschnitt) for (const u of x.uebungen) {
-      const ku = katalog.get(u.uebung_id)
-      if (!ku || !begonnen(u)) continue
-      // Gemeinsamer Vergleich nur innerhalb der Vergleichsgruppe des Katalogs (K11); ohne Gruppe nur die Ausführung selbst.
-      frueher.push({ uebung_id: u.uebung_id, familie: ku.coach?.gruppe || ku.id, vorgabe: vorgabeListe(u.soll), antwort: u.antwort, start: x.begonnen_am, vorbelastung: vor(x.begonnen_am), routine: true })
-    }
-    const v = verlaufAehnlich({ uebung_id: b.uebung_id, familie: c.gruppe || b.uebung_id, vorgabe: b.vorgabe, vorbelastung: vor(jetzt) }, frueher, { jetzt })
+    const frueher = frueherAlle.filter(f => f.uebung_id === b.uebung_id || f.familie === familie)
+      .map(({ ab, ...f }) => ({ ...f, vorbelastung: vor(ab) }))
+    const v = verlaufAehnlich({ uebung_id: b.uebung_id, familie, vorgabe: b.vorgabe, vorbelastung: vor(start) }, frueher, { jetzt })
     if (v) b.verlauf = v
   }
 

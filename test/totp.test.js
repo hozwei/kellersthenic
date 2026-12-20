@@ -244,6 +244,26 @@ test('Zurücksetzen durch Admin und im Container; OIDC ohne Pflicht; Schlüssel 
   assert.ok(URL_APP)
 })
 
+test('Prüfbericht S6: Passwortwechsel beendet offene Anmeldeschritte mit dem alten Passwort', async (t) => {
+  const u = await umgebung()
+  t.after(() => u.ende())
+  const { app, pool } = u
+  const sitzung = await adminCookie(app)
+  // Wer das alte Passwort kennt, beginnt die Anmeldung (Zwischenschritt offen) ...
+  const z = await roh(app, 'POST', '/api/v1/anmeldung', { daten: { name: 'chef', passwort: 'Eigenes-Passwort-2' } })
+  assert.equal(z.json.zweiter_faktor, true)
+  // ... die Person ändert ihr Passwort ...
+  assert.equal((await roh(app, 'POST', '/api/v1/ich/passwort', { cookie: sitzung, daten: { alt: 'Eigenes-Passwort-2', neu: 'Neues-Schloss-73' } })).status, 200)
+  const { rows: [n] } = await pool.query(`SELECT count(*)::int AS n FROM anmeldeschritt`)
+  assert.equal(n.n, 0, 'offene Zwischenschritte gelöscht')
+  // ... dann gilt der Zwischenschritt nicht mehr, auch nicht mit gültigem Code
+  const f = await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(z), daten: { code: totpCode(app, 'chef') } })
+  assert.equal(f.json.fehler, 'anmeldung.schritt_abgelaufen')
+  assert.equal(f.cookie, undefined, 'keine Sitzung mit dem alten Passwort')
+  const neu = await roh(app, 'POST', '/api/v1/anmeldung', { daten: { name: 'chef', passwort: 'Neues-Schloss-73' } })
+  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(neu), daten: { code: totpCode(app, 'chef') } })).status, 200, 'mit dem neuen Passwort geht es')
+})
+
 test('Prüfbefunde: alte Pflicht-Sitzung braucht das Passwort, Obergrenze für falsche Codes, Zwischenschritt bei gleichzeitigen Anfragen einmal', async (t) => {
   const u = await umgebung()
   t.after(() => u.ende())

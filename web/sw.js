@@ -19,11 +19,13 @@ self.addEventListener('activate', (e) => {
 })
 
 const mitFrist = (anfrage, ms) => Promise.race([fetch(anfrage), new Promise((_, f) => setTimeout(() => f(new Error('langsam')), ms))])
+// Ablegen im Cache darf scheitern (Speicher voll): die gute Antwort aus dem Netz geht trotzdem an die Seite.
+const ablegen = (name, schluessel, antwort) => caches.open(name).then(c => c.put(schluessel, antwort)).catch(() => {})
 
 async function seite(anfrage) {
   try {
     const antwort = await mitFrist(anfrage, 4000)
-    if (antwort.ok && (antwort.headers.get('content-type') || '').startsWith('text/html')) { const c = await caches.open(SEITE); await c.put('/', antwort.clone()) }
+    if (antwort.ok && (antwort.headers.get('content-type') || '').startsWith('text/html')) await ablegen(SEITE, '/', antwort.clone())
     if (antwort.ok) return antwort
     if (antwort.status < 500) return antwort
   } catch {}
@@ -33,7 +35,7 @@ async function seite(anfrage) {
 async function erstNetz(anfrage) {
   try {
     const antwort = await mitFrist(anfrage, 4000)
-    if (antwort.ok) { const c = await caches.open(DATEN); await c.put(anfrage, antwort.clone()) }
+    if (antwort.ok) await ablegen(DATEN, anfrage, antwort.clone())
     return antwort
   } catch {
     return (await caches.match(anfrage, { ignoreSearch: true })) || Response.error()
@@ -44,7 +46,7 @@ async function erstCache(anfrage) {
   const treffer = await caches.match(anfrage)
   if (treffer) return treffer
   const antwort = await fetch(anfrage)
-  if (antwort.ok) { const kopie = antwort.clone(); caches.open(DATEN).then(c => c.put(anfrage, kopie)) }
+  if (antwort.ok) ablegen(DATEN, anfrage, antwort.clone())
   return antwort
 }
 

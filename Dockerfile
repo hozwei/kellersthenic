@@ -1,8 +1,10 @@
-# syntax=docker/dockerfile:1
 # Kellersthenic: Webapp und Server. Datenbank ist der Dienst „db“ (postgres:18-alpine) in compose.yaml.
+# Ohne „# syntax=“-Zeile: Es gilt das Dockerfile-Frontend der BuildKit-Fassung, die die CI über ihren Digest festhält.
 
 # Basis-Images über Digest festgehalten (Stand 20.12.2026; auffrischen mit node werkzeuge/basis-digests.mjs)
-FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS bau
+# Die Stufe „bau“ läuft auf der Plattform des Baus (auch für arm64 ohne Emulation): Sie erzeugt nur Dateien, die auf
+# jeder Plattform gleich sind (gebündelte App, Modell-Paket).
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS bau
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -31,8 +33,11 @@ COPY web/schrift ./web/schrift
 COPY katalog ./katalog
 COPY --from=bau /app/web/dist ./web/dist
 COPY --from=bau /app/web/3d ./web/3d
+# Lizenzhinweis (MIT) und Nennungen der fremden Teile gehören zu jeder Weitergabe, auch zum Image
+COPY LICENSE NENNUNGEN.md ./
 RUN chmod 755 server/befehl.js && ln -s /app/server/befehl.js /usr/local/bin/kellersthenic \
  && mkdir -p /sicherung && chown node:node /sicherung && chmod 700 /sicherung
+# Benutzer node hat die UID 1000; die Secret-Dateien der Compose-Datei müssen für diese UID lesbar sein
 USER node
 EXPOSE 8080
 VOLUME /sicherung

@@ -1,25 +1,37 @@
 // Katalog und 3D-Ansicht ohne Netz: Index (GET /api/v1/offline) und Übersicht liegen in IndexedDB, die Blöcke zu 50 und
 // die Dateien der Animationen im Cache des Browsers (der Service Worker liefert sie offline aus).
 import { api } from './api.js'
-import { metaLesen, metaSchreiben } from './speicher.js'
+import { metaLesen, metaSchreiben, offenFuer } from './speicher.js'
 
 const DATEN = 'ks-daten'
+// Index und Übersicht im Speicher stammen aus der Datenbank eines Kontos (fuer); nach einem Kontowechsel neu aus der
+// geöffneten lesen, sonst sähe das neue Konto Index, Orte und eigene Übungen des vorigen.
+let fuer = null
 let index = null
 let uebersicht = null
 const bloecke = new Map()
+const zurDatenbank = () => { const b = offenFuer(); if (b !== fuer) { fuer = b; index = null; uebersicht = null } return b }
 /** Meldet 'neu', sobald Index und Übersicht frisch abgelegt sind. */
 export const offlineEreignisse = new EventTarget()
 
-/** Online: Index, Übersicht und Begriffe holen und ablegen; veraltete Blöcke aus dem Cache räumen. */
+/**
+ * Online: Index, Übersicht und Begriffe holen und ablegen; veraltete Blöcke aus dem Cache räumen. Wechselt unterwegs das Konto,
+ * wird nichts abgelegt (Ergebnis null): Die Antworten gehören zum vorigen Konto.
+ */
 export async function vorbereiten() {
+  const b = zurDatenbank()
+  if (!b) return null
   const neu = await api('/offline')
   const begriffe = await api('/katalog/begriffe').catch(() => null)
+  if (zurDatenbank() !== b) return null
   if (begriffe) await metaSchreiben('begriffe', begriffe)
   if (!uebersicht || uebersicht.datei !== neu.katalog.uebersicht) {
     const u = await holenJson(neu.katalog.uebersicht)
+    if (zurDatenbank() !== b) return null
     uebersicht = { datei: neu.katalog.uebersicht, ...u }
     await metaSchreiben('uebersicht', uebersicht)
   }
+  if (zurDatenbank() !== b) return null
   index = neu
   await metaSchreiben('offline', neu)
   if ('caches' in self) {
@@ -34,8 +46,18 @@ export async function vorbereiten() {
   return neu
 }
 
-export async function indexLesen() { return (index ??= await metaLesen('offline')) || null }
-export async function uebersichtLesen() { return (uebersicht ??= await metaLesen('uebersicht')) || null }
+export async function indexLesen() {
+  const b = zurDatenbank()
+  if (index) return index
+  const w = await metaLesen('offline')
+  return zurDatenbank() === b ? (index ??= w) || null : null
+}
+export async function uebersichtLesen() {
+  const b = zurDatenbank()
+  if (uebersicht) return uebersicht
+  const w = await metaLesen('uebersicht')
+  return zurDatenbank() === b ? (uebersicht ??= w) || null : null
+}
 export async function begriffeLesen() { return (await metaLesen('begriffe')) || null }
 
 async function holenJson(url) {
@@ -45,7 +67,8 @@ async function holenJson(url) {
     if (!r) {
       r = await fetch(url, { credentials: 'same-origin' })
       if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status })
-      await c.put(url, r.clone())
+      // Cache voll: die Antwort trotzdem nutzen (sie fehlt dann nur ohne Netz)
+      await c.put(url, r.clone()).catch(() => {})
     }
     return r.json()
   }

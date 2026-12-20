@@ -8,8 +8,10 @@ import { zip, strToU8 } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Fehler } from '../hilfen.js'
+import { transaktion } from '../db.js'
+import { nacheinander } from '../anmeldeschutz.js'
 import { t } from '../sprache.js'
-import { ausgabe, TABELLEN } from './abgleich.js'
+import { ausgabe } from './abgleich.js'
 import { protokoll } from './sitzung.js'
 import { lokal, zoneGueltig } from '../../gemeinsam/coach/zeit.js'
 import { achse, KURVENFARBEN, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
@@ -23,14 +25,79 @@ const ABFRAGE = {
   }
 }
 
-/** Alle Zeilen eines Benutzers ohne Grabsteine in der Form der App ({tabelle: [{id, daten}]}). */
-async function zeilenLesen(db, id) {
+/** Tabellen, die CSV und PDF brauchen (nicht Geräteauswahl, Zustand und Entscheidungen des Coachs). */
+const TABELLEN_EXPORT = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'ziel', 'sporttag', 'test_ergebnis']
+/**
+ * Höchstens so viel liest ein Export am Stück (Prüfbericht S3): Zeilen und Byte in Text- und JSON-Feldern (Spalte groesse)
+ * über alle Tabellen und Personen, geprüft vor dem Lesen; darüber export.zu_gross. 50.000 Zeilen sind mehrere Jahre
+ * Training und brauchen im Speicher rund 60 MB; ein kürzerer Zeitraum hilft, weil Einheiten (mit Übungen, Sätzen und
+ * Rückmeldungen), Messwerte und Sporttage schon in der Datenbank nach dem Zeitraum gefiltert werden. Die Byte-Grenze liegt
+ * über dem, was die immer ganz gelesenen Tabellen höchstens haben (GRENZEN: 14 MB). seite: Zeilen je Abfrage.
+ */
+export const EXPORT_GRENZEN = { zeilen: 50_000, byte: 24 * 1024 * 1024, seite: 5000 }
+
+/**
+ * Vorfilter des Zeitraums in der Datenbank ab Parameter $n: Einheiten samt Übungen, Sätzen und Rückmeldungen nach dem
+ * Beginn der Einheit, Messwerte nach der Messzeit, Sporttage nach dem Datum. Die Zeitpunkte sind um zwei Tage erweitert,
+ * damit jede Zeitzone erfasst ist; genau filtern csvDateien und pdfBauen in Ortszeit. Tests (Rückblick „seit dem Start“),
+ * Ziele, Vorlagen, eigene Übungen und Profil liest der Export immer ganz.
+ */
+function vorfilter(tab, zr, n) {
+  if (!zr) return { bedingung: '', werte: [] }
+  const zeit = (spalte) => `AND ($${n}::timestamptz IS NULL OR ${spalte} >= $${n}) AND ($${n + 1}::timestamptz IS NULL OR ${spalte} < $${n + 1})`
+  const einheiten = `SELECT e.id FROM einheit e WHERE e.benutzer_id = $1 AND e.geloescht_am IS NULL ${zeit('e.begonnen_am')}`
+  const zeiten = { bedingung: '', werte: [zr.ab, zr.bisVor] }
+  if (tab === 'einheit') return { ...zeiten, bedingung: zeit('begonnen_am') }
+  if (tab === 'einheit_uebung') return { ...zeiten, bedingung: `AND einheit_id IN (${einheiten})` }
+  if (tab === 'satz') return { ...zeiten, bedingung: `AND einheit_uebung_id IN (SELECT u.id FROM einheit_uebung u WHERE u.einheit_id IN (${einheiten}))` }
+  if (tab === 'rueckmeldung') return { ...zeiten, bedingung: `AND id IN (SELECT u.id FROM einheit_uebung u WHERE u.einheit_id IN (${einheiten}))` }
+  if (tab === 'messwert') return { ...zeiten, bedingung: zeit('gemessen_am') }
+  if (tab === 'sporttag') return { bedingung: `AND ($${n}::date IS NULL OR datum >= $${n}) AND ($${n + 1}::date IS NULL OR datum <= $${n + 1})`, werte: [zr.von, zr.bis] }
+  return { bedingung: '', werte: [] }
+}
+
+/** Zählt vor dem Lesen, was ein Export liest (bisher: Menge der Personen davor); zu viel → export.zu_gross. */
+async function mengePruefen(db, id, zr, bisher = { zeilen: 0, byte: 0 }) {
+  let { zeilen, byte } = bisher
+  for (const tab of TABELLEN_EXPORT) {
+    const { bedingung, werte } = vorfilter(tab, zr, 2)
+    const { rows: [m] } = await db.query(`SELECT count(*)::int AS n, coalesce(sum(groesse), 0)::bigint AS b FROM ${tab}
+      WHERE benutzer_id = $1 AND geloescht_am IS NULL ${bedingung}`, [id, ...werte])
+    zeilen += m.n
+    byte += Number(m.b)
+  }
+  if (zeilen > EXPORT_GRENZEN.zeilen || byte > EXPORT_GRENZEN.byte) throw new Fehler(400, 'export.zu_gross')
+  return { zeilen, byte }
+}
+
+/** Zeilen eines Benutzers ohne Grabsteine in der Form der App ({tabelle: [{id, daten}]}), je Tabelle in Teilen gelesen. */
+async function zeilenLesen(db, id, zr) {
   const z = {}
-  for (const tab of Object.keys(TABELLEN)) {
-    const { rows } = await db.query(`SELECT * FROM ${tab} WHERE benutzer_id = $1 AND geloescht_am IS NULL ORDER BY aenderung_nr`, [id])
-    z[tab] = rows.map(r => { const a = ausgabe(tab, r); return { id: a.id, daten: a.daten } })
+  for (const tab of TABELLEN_EXPORT) {
+    const { bedingung, werte } = vorfilter(tab, zr, 3)
+    z[tab] = []
+    for (let nach = '0'; ;) {
+      const { rows } = await db.query(`SELECT * FROM ${tab} WHERE benutzer_id = $1 AND geloescht_am IS NULL AND aenderung_nr > $2 ${bedingung}
+        ORDER BY aenderung_nr LIMIT ${EXPORT_GRENZEN.seite}`, [id, nach, ...werte])
+      for (const r of rows) { const a = ausgabe(tab, r); z[tab].push({ id: a.id, daten: a.daten }) }
+      if (rows.length < EXPORT_GRENZEN.seite) break
+      nach = rows.at(-1).aenderung_nr
+    }
   }
   return z
+}
+
+/**
+ * Liest für einen Export in einer Transaktion mit einem Stand (REPEATABLE READ, nur lesen): erst die Menge aller Personen
+ * prüfen, dann je Person lesen und an fn geben (so sind die Zeilen einer Person frei, bevor die nächste kommt).
+ */
+function exportLesen(pool, personen, zr, fn) {
+  return transaktion(pool, async (c) => {
+    await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+    let menge
+    for (const b of personen) menge = await mengePruefen(c, b.id, zr, menge)
+    for (const b of personen) fn(b, await zeilenLesen(c, b.id, zr))
+  })
 }
 
 // ---------- CSV ----------
@@ -364,12 +431,22 @@ async function zielBenutzer(app, req) {
   }
   return [{ id: req.benutzer.id, name: req.benutzer.name }]
 }
+/** Millisekunden eines Kalendertags 'JJJJ-MM-TT' (0 Uhr UTC) oder null, wenn es den Tag nicht gibt. */
+function tagMs(tag) {
+  const ms = Date.parse(tag + 'T00:00:00Z')
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== tag ? null : ms
+}
+const TAG_MS = 86_400_000
 function optionen(req) {
   const q = req.query
   const zone = q.zone || 'Europe/Berlin'
   if (!zoneGueltig(zone)) throw new Fehler(400, 'fehler.eingabe')
+  if ((q.von && tagMs(q.von) === null) || (q.bis && tagMs(q.bis) === null)) throw new Fehler(400, 'fehler.eingabe')
   if (q.von && q.bis && q.von > q.bis) throw new Fehler(400, 'export.zeitraum')
-  return { von: q.von || null, bis: q.bis || null, zone, bereiche: q.bereiche ? q.bereiche.split(',') : BEREICHE, koerperdaten: q.koerperdaten === 'ja' }
+  const von = q.von || null, bis = q.bis || null
+  // Zeitraum für den Vorfilter in der Datenbank (vorfilter): Zeitpunkte um zwei Tage erweitert, Kalendertage genau
+  const zeitraum = von || bis ? { von, bis, ab: von ? new Date(tagMs(von) - 2 * TAG_MS).toISOString() : null, bisVor: bis ? new Date(tagMs(bis) + 3 * TAG_MS).toISOString() : null } : null
+  return { von, bis, zone, zeitraum, bereiche: q.bereiche ? q.bereiche.split(',') : BEREICHE, koerperdaten: q.koerperdaten === 'ja' }
 }
 /** Name im Dateinamen nur aus unkritischen Zeichen (Content-Disposition, Ordner im ZIP). */
 const dateiName = (n) => String(n).toLowerCase().replace(/[^a-z0-9._-]+/g, '_').replace(/^[._]+/, '').slice(0, 60) || 'person'
@@ -379,19 +456,22 @@ export default async function (app) {
   const { pool } = app
   const grenze = { rateLimit: { max: 10, timeWindow: '1 minute' } }
 
+  // Ein Export zur Zeit (Prüfbericht S3): Lesen, Bauen und Packen laufen nacheinander, damit nie mehrere große Exporte
+  // zugleich im Speicher liegen; je Person gilt die Menge aus EXPORT_GRENZEN.
   app.get('/export/csv', { config: grenze, schema: { querystring: ABFRAGE } }, async (req, reply) => {
     const o = optionen(req)
     const personen = await zielBenutzer(app, req)
-    const dateien = {}
-    for (const b of personen) {
-      const f = csvDateien(await zeilenLesen(pool, b.id), o)
-      for (const [n, inhalt] of Object.entries(f)) dateien[personen.length > 1 ? dateiName(b.name) + '/' + n : n] = inhalt
-      if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'csv', bereiche: o.bereiche })
-    }
+    const gepackt = await nacheinander('export', async () => {
+      const dateien = {}
+      await exportLesen(pool, personen, o.zeitraum, (b, z) => {
+        for (const [n, inhalt] of Object.entries(csvDateien(z, o))) dateien[personen.length > 1 ? dateiName(b.name) + '/' + n : n] = inhalt
+      })
+      // ZIP im Hintergrund packen (fflate nutzt dafür Worker), damit der Event-Loop für alle anderen frei bleibt (Audit M14)
+      return new Promise((ok, f) => zip(dateien, { level: 6, mtime: new Date() }, (err, d) => (err ? f(err) : ok(d))))
+    })
+    for (const b of personen) if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'csv', bereiche: o.bereiche })
     const name = `kellersthenic-${personen.length > 1 ? 'alle' : dateiName(personen[0].name)}-${heuteName(o.zone)}.zip`
     reply.header('Content-Disposition', `attachment; filename="${name}"`).header('Cache-Control', 'no-store').type('application/zip')
-    // ZIP im Hintergrund packen (fflate nutzt dafür Worker), damit der Event-Loop für alle anderen frei bleibt (Audit M14)
-    const gepackt = await new Promise((ok, f) => zip(dateien, { level: 6, mtime: new Date() }, (err, d) => (err ? f(err) : ok(d))))
     return reply.send(Buffer.from(gepackt))
   })
 
@@ -400,7 +480,11 @@ export default async function (app) {
     const o = optionen(req)
     const [b] = await zielBenutzer(app, req)
     const { rows: [k] } = await pool.query('SELECT anzeigename FROM benutzer WHERE id = $1', [b.id])
-    const pdf = await pdfBauen(await zeilenLesen(pool, b.id), { ...o, name: k.anzeigename })
+    const pdf = await nacheinander('export', async () => {
+      let z
+      await exportLesen(pool, [b], o.zeitraum, (_, zeilen) => { z = zeilen })
+      return pdfBauen(z, { ...o, name: k.anzeigename })
+    })
     if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'pdf', koerperdaten: o.koerperdaten })
     reply.header('Content-Disposition', `attachment; filename="kellersthenic-${dateiName(b.name)}-${heuteName(o.zone)}.pdf"`).header('Cache-Control', 'no-store').type('application/pdf')
     return reply.send(pdf)

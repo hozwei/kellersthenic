@@ -223,9 +223,14 @@ export default async function (app) {
       const fehler = regelVerletzt(req.body.neu, [b.name, b.anzeigename, b.email])
       if (fehler) throw new Fehler(400, fehler)
       if (req.body.neu === req.body.alt) throw new Fehler(400, 'passwort.gleich')
-      await pool.query('UPDATE benutzer SET passwort_hash = $2, passwort_aendern = false, einmal_bis = NULL WHERE id = $1', [b.id, await hashen(req.body.neu)])
-      // alle Sitzungen beenden, dann eine neue für dieses Gerät (gleiche Art wie die bisherige)
-      await alleBeenden(pool, b.id)
+      const hash = await hashen(req.body.neu)
+      // alle Sitzungen und offenen Anmeldeschritte (mit dem alten Passwort begonnen; Prüfbericht S6) beenden, wie beim
+      // Zurücksetzen durch einen Admin in einer Transaktion; dann eine neue Sitzung für dieses Gerät (gleiche Art wie bisher)
+      await transaktion(pool, async (c) => {
+        await c.query('UPDATE benutzer SET passwort_hash = $2, passwort_aendern = false, einmal_bis = NULL WHERE id = $1', [b.id, hash])
+        await c.query('DELETE FROM anmeldeschritt WHERE benutzer_id = $1', [b.id])
+        await alleBeenden(c, b.id)
+      })
       await anlegen(app, reply, b.id, req.headers['user-agent'], req.sitzungArt)
       await protokoll(pool, b.id, 'passwort.geaendert', b.id)
       req.log.info({ sicherheit: 'passwort.geaendert', benutzer: b.id }, 'Passwort geändert')

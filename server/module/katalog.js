@@ -139,7 +139,7 @@ export default async function (app) {
     }
     // Eigene Übungen (die eigenen und freigegebene) am Ende; sie haben keinen Bereich und keinen Gerätewert des Katalogs.
     if (!q.bereich && !q.geraet) {
-      for (const x of eigeneBewerten(await sichtbareEigene(pool, req.benutzer.id), req.benutzer.id, orte, je)) {
+      for (const x of eigeneBewerten(await sichtbareEigene(pool, req.benutzer.id, { kurz: true }), req.benutzer.id, orte, je)) {
         const u = x.uebersicht
         if (q.muskel && !(u.muskeln_primaer.includes(q.muskel) || (q.rolle !== 'primaer' && u.muskeln_sekundaer.includes(q.muskel)))) continue
         if (suche && !(u.name + ' ' + u.id).toLowerCase().includes(suche)) continue

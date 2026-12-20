@@ -42,8 +42,7 @@ class Dateien {
   constructor(pool, bestand) { this.pool = pool; this.bestand = bestand; this.stand = null; this.laeuft = null; this.inhalt = null }
 
   async aktuell() {
-    const zeilen = await this.bestand.liste()
-    const stand = this.bestand.stand
+    const { zeilen, stand } = await this.bestand.listeMitStand()
     if (this.inhalt && this.stand === stand) return this.inhalt
     if (!this.laeuft || this.laeuftStand !== stand) {
       const p = this.#bauen(zeilen, stand).finally(() => { if (this.laeuft === p) this.laeuft = null })
@@ -78,7 +77,10 @@ class Dateien {
       // nicht und würde ohne Netz sonst nicht freigegebene Ausführungen vorschlagen; so plant er gar nicht auf dem Gerät.
       merkmale: z.coach
     }))
-    const inhalt = { stand, dateien, bloecke, ids: new Set(sichtbar.map(z => z.id)), uebersicht: ablegen('uebersicht', { stand, bloecke, uebungen: uebersicht }) }
+    // Merkmale aller übrigen Ausführungen (ausgeblendet oder nicht mehr im Image): der Coach auf dem Gerät rechnet frühere
+    // Belastungen damit wie der Server (coachUebersicht); wählbar sind sie nicht.
+    const weitere = zeilen.filter(z => !(z.im_image && !z.ausgeblendet) && z.coach).map(z => ({ id: z.id, grund_id: z.grund_id, level: z.level, merkmale: z.coach }))
+    const inhalt = { stand, dateien, bloecke, ids: new Set(sichtbar.map(z => z.id)), uebersicht: ablegen('uebersicht', { stand, bloecke, uebungen: uebersicht, weitere }) }
     if (this.stand === null || Number(stand) >= Number(this.stand)) { this.inhalt = inhalt; this.stand = stand }
     return inhalt
   }

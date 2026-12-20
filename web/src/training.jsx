@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Feld, Meldung } from './teile.jsx'
-import { alle, ereignisse, metaLesen, metaSchreiben, speichern, uuid7 } from './speicher.js'
+import { Eingabe, Feld, Meldung } from './teile.jsx'
+import { aendern, alle, ereignisse, metaLesen, metaSchreiben, speichern, uuid7 } from './speicher.js'
 import { indexLesen, offlineEreignisse, uebersichtLesen, vorabLaden, vorbereiten } from './offline.js'
 import { vorlagePruefen } from '../../gemeinsam/coach/aktionen.js'
 import { eigeneZeilen, useEigene } from './eigene.jsx'
@@ -128,7 +128,7 @@ export function UebungWaehlen({ waehlen, schliessen }) {
 
 function SollFelder({ soll, setzen }) {
   const feld = (k, label, schritt = 1) => <Feld label={label} type="number" inputmode="decimal" step={schritt} min={k === 'last_kg' ? -500 : 0}
-    max={GRENZEN[k][1]} value={soll[k] ?? ''} onChange={e => { const v = begrenzt(k, zahl(e.currentTarget.value)); const n = { ...soll }; if (v === null) delete n[k]; else n[k] = v; setzen(n) }} />
+    max={GRENZEN[k][1]} wert={soll[k]} uebernehmen={text => { const v = begrenzt(k, zahl(text)); const n = { ...soll }; if (v === null) delete n[k]; else n[k] = v; setzen(n); return v === null ? '' : String(v) }} />
   return <div class="raster klein">
     {feld('saetze', t('training.saetze'))}{feld('wiederholungen', t('training.wdh'))}{feld('last_kg', t('training.last'), 0.25)}
     {feld('dauer_s', t('training.dauer'))}{feld('pause_s', t('training.pause'))}
@@ -142,6 +142,9 @@ export function VorlageBearbeiten({ id }) {
   const vorlagen = useZeilen('vorlage')
   const ix = useWert(indexLesen)
   const [w, setW] = useState(null)
+  // Stand der Zeile, auf dem das Formular aufbaut (beim Öffnen, nach dem eigenen Speichern): ändert ein anderes Gerät die
+  // Vorlage inzwischen, legt der Server dessen Fassung als Konflikt ab, statt sie still zu überschreiben.
+  const [basis, setBasis] = useState(null)
   const [waehlen, setWaehlen] = useState(false)
   const [ok, setOk] = useState(() => { const m = meldungNachWechsel; meldungNachWechsel = null; return m })
   const neu = id === 'neu'
@@ -149,6 +152,7 @@ export function VorlageBearbeiten({ id }) {
     if (w || !vorlagen) return
     const v = vorlagen.find(x => x.id === id)
     setW(v ? structuredClone(v.daten) : { name: '', art: 'einheit', ort_id: null, bloecke: [], entwurf: false, notiz: null })
+    setBasis(v ? { version: v.version, fremd: v.fremd || 0 } : null)
   }, [vorlagen])
   if (!w) return <p>{t('allgemein.laedt')}</p>
   if (!neu && vorlagen && !vorlagen.some(x => x.id === id)) return <><a href="#training">← {t('nav.training')}</a><p>{t('vorlage.unbekannt')}</p></>
@@ -159,7 +163,8 @@ export function VorlageBearbeiten({ id }) {
     ev.preventDefault()
     const daten = { ...w, name: w.name.trim() || t('vorlage.ohne_name'), notiz: w.notiz?.trim() || null }
     const vid = neu ? uuid7() : id
-    await speichern('vorlage', vid, daten)
+    const z = await speichern('vorlage', vid, daten, { basis: neu ? undefined : basis })
+    setBasis({ version: z.version, fremd: z.fremd || 0 })
     setOk(t('vorlage.gespeichert'))
     if (neu) { meldungNachWechsel = t('vorlage.gespeichert'); location.hash = '#vorlage/' + vid }
   }
@@ -200,7 +205,7 @@ export function VorlageBearbeiten({ id }) {
 
 function SatzZeile({ satz, nr, seite, soll, eu, offen }) {
   const d = satz?.daten
-  const setzen = (k, v) => speichern('satz', satz.id, { ...d, [k]: v })
+  const setzen = (k, v) => aendern('satz', satz.id, { [k]: v })
   const erfassen = () => speichern('satz', uuid7(), {
     einheit_uebung_id: eu.id, nr, seite: seite ?? null, wiederholungen: soll.wiederholungen ?? null, last_kg: soll.last_kg ?? null,
     dauer_s: soll.dauer_s ?? null, strecke_m: null, erledigt_am: jetzt()
@@ -208,9 +213,9 @@ function SatzZeile({ satz, nr, seite, soll, eu, offen }) {
   const marke = (s) => (s ? ' ' + t('einheit.' + s) : '')
   if (!satz) return <tr class="geplant"><td>{nr}{marke(seite)}</td><td colSpan={3} class="leise">{sollText({ ...soll, saetze: undefined, pause_s: undefined }) || '–'}</td>
     <td><button class="zweit" onClick={erfassen} disabled={!offen} aria-label={t('einheit.satz_erfassen', { nr })}>✓</button></td></tr>
-  const eingabe = (k, schritt, ganz) => <input type="number" inputmode="decimal" step={schritt} value={d[k] ?? ''} disabled={!offen} aria-label={t('einheit.' + k) + ' ' + nr}
-    min={GRENZEN[k][0]} max={GRENZEN[k][1]} onChange={e => { const v = begrenzt(k, zahl(e.currentTarget.value)); e.currentTarget.value = v ?? ''; setzen(k, v) }} />
-  return <tr class={satz.abgelehnt ? 'abgelehnt' : ''}><td>{nr}{marke(d.seite)}</td><td>{eingabe('wiederholungen', 1, true)}</td><td>{eingabe('last_kg', 0.25)}</td><td>{eingabe('dauer_s', 1, true)}</td>
+  const eingabe = (k, schritt) => <Eingabe type="number" inputmode="decimal" step={schritt} wert={d[k]} disabled={!offen} aria-label={t('einheit.' + k) + ' ' + nr}
+    min={GRENZEN[k][0]} max={GRENZEN[k][1]} uebernehmen={text => { const v = begrenzt(k, zahl(text)); setzen(k, v); return v === null ? '' : String(v) }} />
+  return <tr class={satz.abgelehnt ? 'abgelehnt' : ''}><td>{nr}{marke(d.seite)}</td><td>{eingabe('wiederholungen', 1)}</td><td>{eingabe('last_kg', 0.25)}</td><td>{eingabe('dauer_s', 1)}</td>
     <td>{offen && <button class="entfernen" onClick={() => speichern('satz', satz.id, null, { loeschen: true })} aria-label={t('einheit.satz_weg', { nr })}>×</button>}</td></tr>
 }
 
@@ -267,7 +272,7 @@ export function Einheit({ id }) {
   const katalogIds = eigene.filter(u => u.daten.uebung_quelle === 'katalog').map(u => u.daten.uebung_id)
   const schieben = (i, r) => {
     const neu = [...eigene]; const [x] = neu.splice(i, 1); neu.splice(i + r, 0, x)
-    neu.forEach((u, j) => { if (u.daten.reihenfolge !== j) speichern('einheit_uebung', u.id, { ...u.daten, reihenfolge: j }) })
+    neu.forEach((u, j) => { if (u.daten.reihenfolge !== j) aendern('einheit_uebung', u.id, { reihenfolge: j }) })
   }
   const hinzu = async (x) => {
     await speichern('einheit_uebung', uuid7(), { einheit_id: id, reihenfolge: eigene.length, uebung_quelle: x.uebung_quelle, uebung_id: x.uebung_id,
@@ -290,11 +295,11 @@ export function Einheit({ id }) {
     {waehlen && <UebungWaehlen waehlen={hinzu} schliessen={() => setWaehlen(false)} />}
     <section class="karte">
       <label class="feld"><span>{t('einheit.notiz')}</span>
-        <textarea rows={2} maxLength={2000} value={d.notiz || ''} onChange={ev => speichern('einheit', id, { ...d, notiz: ev.currentTarget.value.trim() || null })} /></label>
+        <Eingabe mehrzeilig rows={2} maxLength={2000} wert={d.notiz} uebernehmen={text => { aendern('einheit', id, { notiz: text.trim() || null }) }} /></label>
       <div class="aktionen">
-        {offen ? <button class="los" onClick={() => { speichern('einheit', id, { ...d, beendet_am: jetzt() }); location.hash = '#training' }}>{t('einheit.beenden')}</button>
-          : <button class="zweit" onClick={() => speichern('einheit', id, { ...d, beendet_am: null })}>{t('einheit.fortsetzen')}</button>}
-        <button class="entfernen" onClick={() => { if (confirm(t('einheit.loeschen_frage'))) { speichern('einheit', id, null, { loeschen: true }); location.hash = '#training' } }}>{t('einheit.loeschen')}</button>
+        {offen ? <button class="los" onClick={async () => { await aendern('einheit', id, { beendet_am: jetzt() }); location.hash = '#training' }}>{t('einheit.beenden')}</button>
+          : <button class="zweit" onClick={() => aendern('einheit', id, { beendet_am: null })}>{t('einheit.fortsetzen')}</button>}
+        <button class="entfernen" onClick={async () => { if (confirm(t('einheit.loeschen_frage'))) { await speichern('einheit', id, null, { loeschen: true }); location.hash = '#training' } }}>{t('einheit.loeschen')}</button>
       </div>
     </section>
   </article>

@@ -13,7 +13,7 @@ Der Container sichert die Datenbank selbst mit `pg_dump` (Format „custom“) i
 | `hand-…` | „Jetzt sichern“ in der App (Admins) oder `kellersthenic sichern` | 3 |
 | `vor-wiederherstellen-…` | vor jedem Zurückspielen (jetziger Stand) | 3 |
 
-Die Arten verdrängen sich nicht gegenseitig: Viele Handsicherungen löschen keine nächtliche. Admins sehen alle Sicherungen in der App unter **Sicherungen** und laden sie dort herunter (jeder Download steht im Protokoll).
+Die Arten verdrängen sich nicht gegenseitig: Viele Handsicherungen löschen keine nächtliche. Der Name einer Sicherung `vor-update-…` nennt die Nummer der letzten Datenbankanpassung vor dem Update und die des Ziels (`vor-update-0009-0011-…`). Bricht eine Anpassung mittendrin ab, startet Docker den Container immer wieder; diese Neustarts schreiben keine neue `vor-update`-Sicherung, die vom ersten Versuch bleibt der Rückweg. Admins sehen alle Sicherungen in der App unter **Sicherungen** und laden sie dort herunter (jeder Download steht im Protokoll).
 
 **Sicherung außer Haus:** Das Volume liegt auf demselben Rechner wie die Datenbank. Kopiere es regelmäßig an einen zweiten Ort, zum Beispiel mit der Sicherung deines NAS, mit `restic` oder `rsync`. Ohne Kopie schützt die Sicherung vor Fehlbedienung und missglückten Updates, nicht vor dem Ausfall des Rechners.
 
@@ -57,7 +57,7 @@ Eine Sicherung ersetzt den ganzen Inhalt der Datenbank durch ihren Stand. Alles,
 docker compose cp sicherung-….dump kellersthenic:/sicherung/   # Dienst muss dafür laufen
 ```
 
-**Zurück zu einer älteren Version** (Rückweg nach einem Update): Datenbank aus der Sicherung `vor-update-…` zurückspielen und in der Compose-Datei den alten Image-Tag eintragen. Ein älteres Image startet nicht mit einer neueren Datenbank; es bricht mit einem Hinweis ab, statt Daten zu beschädigen.
+**Zurück zu einer älteren Version** (Rückweg nach einem Update): Datenbank aus der Sicherung `vor-update-…` dieses Updates zurückspielen und in der Compose-Datei den alten Image-Tag eintragen. Ein älteres Image startet nicht mit einer neueren Datenbank; es bricht mit einem Hinweis ab, statt Daten zu beschädigen.
 
 ## Update
 
@@ -91,5 +91,5 @@ Aufruf: `docker compose exec kellersthenic kellersthenic <befehl>` bei laufendem
 ## Überwachung
 
 - `GET /api/v1/gesundheit` antwortet mit `200` und `{"ok":true}`, wenn Server und Datenbank laufen, sonst mit `503`. Docker nutzt das als Healthcheck.
-- Das Log (`docker compose logs kellersthenic`) enthält Start, Anpassungen der Datenbank, Sicherungen und Fehler; Cookies und Tokens werden darin geschwärzt.
+- Das Log (`docker compose logs kellersthenic`) enthält Start, Anpassungen der Datenbank, Sicherungen und Fehler; Cookies und Tokens werden darin geschwärzt. Docker behält es in höchstens 5 Dateien zu 10 MB je Dienst (`logging` in der Compose-Datei).
 - Die letzte nächtliche Sicherung steht in der App unter **Sicherungen**.

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { umgebung, anfrage, anmelden, adminCookie } from './hilfe.js'
+import { VERSION } from '../server/version.js'
 
 test('Anmeldung, Passwortpflicht, Sitzungen, Herkunft', async (t) => {
   const u = await umgebung()
@@ -69,7 +70,8 @@ test('Gesundheit, Kopfzeilen, App-Auslieferung', async (t) => {
   const u = await umgebung()
   t.after(() => u.ende())
   const g = await anfrage(u.app, 'GET', '/api/v1/gesundheit')
-  assert.deepEqual(g.json, { ok: true, version: '0.1.0' })
+  assert.deepEqual(g.json, { ok: true, version: VERSION })
+  assert.match(VERSION, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, 'Version aus package.json')
   assert.match(g.headers['content-security-policy'], /default-src 'self'/)
   assert.match(g.headers['content-security-policy'], /frame-ancestors 'none'/)
   assert.equal(g.headers['x-content-type-options'], 'nosniff')

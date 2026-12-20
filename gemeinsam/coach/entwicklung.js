@@ -26,8 +26,9 @@ export function steigerung(f) {
   return null
 }
 
-/** Vorgabe als Liste je Satz aus dem Soll einer Übung der Einheit. */
-export function vorgabeListe(soll = {}) {
+/** Vorgabe als Liste je Satz aus dem Soll einer Übung der Einheit (ohne Soll: null). */
+export function vorgabeListe(soll) {
+  if (!soll || typeof soll !== 'object') return null
   if (Array.isArray(soll.wdh_saetze) && soll.wdh_saetze.length) return [...soll.wdh_saetze]
   // Zeit- und Halteaufgaben: Dauer je Satz als Vorgabe (vergleichbar, aber keine Wiederholungssteigerung).
   const wert = soll.wiederholungen ?? soll.dauer_s
@@ -48,7 +49,12 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
   for (const x of termine) {
     // Ein Termin je lokalem Tag und Vorgabe: ein zweites Öffnen desselben Ergebnisses ist keine zweite Bestätigung.
     const vorher = t.at(-1)
-    if (vorher && vorher.tag === x.tag && gleicheVorgabe(vorgabeListe(vorher.soll), vorgabeListe(x.soll))) { t[t.length - 1] = { ...vorher, ...x }; continue }
+    // Dabei geht „Zu schwer“ vor, und ein späterer Termin ohne Rückmeldung oder ohne Angebot löscht die frühere Angabe nicht.
+    if (vorher && vorher.tag === x.tag && gleicheVorgabe(vorgabeListe(vorher.soll), vorgabeListe(x.soll))) {
+      const antwort = vorher.antwort === 'zu_schwer' || x.antwort === 'zu_schwer' ? 'zu_schwer' : (x.antwort ?? vorher.antwort)
+      t[t.length - 1] = { ...vorher, ...x, antwort, angebot: x.angebot ?? vorher.angebot }
+      continue
+    }
     t.push(x)
   }
   let letzteBestaetigt = null

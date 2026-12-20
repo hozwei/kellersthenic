@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
 import { Feld, Meldung } from './teile.jsx'
-import { ablegen, alle, korb, speichern, uuid7 } from './speicher.js'
+import { ablegen, aendern, alle, korb, speichern, uuid7 } from './speicher.js'
 import { indexLesen, uebersichtLesen, vorabLaden, begriffeLesen } from './offline.js'
 import { sollText, useWert, useZeilen } from './training.jsx'
 import { abgleichen } from './abgleich.js'
@@ -23,9 +23,10 @@ const zeitText = (iso) => new Date(iso).toLocaleString('de-DE', { weekday: 'shor
 const TABELLEN = ['profil', 'ziel', 'sporttag', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'coach_zustand', 'entscheidung']
 const MINUTEN = 'ks.coach.minuten'
 
+/** Zeilen wie im Server ({id, geaendert_geraet, daten}); die Gerätezeit der Rückmeldung begrenzt eine offene Einheit. */
 async function zeilenLesen() {
   const z = {}
-  for (const tab of TABELLEN) z[tab] = (await alle(tab)).map(r => ({ id: r.id, daten: r.daten }))
+  for (const tab of TABELLEN) z[tab] = (await alle(tab)).map(r => ({ id: r.id, geaendert_geraet: r.geaendert_geraet ?? null, daten: r.daten }))
   return z
 }
 
@@ -72,7 +73,9 @@ async function lokalPlanen(anfrage) {
   const verfuegbar = anfrage.ort_id && ix.verfuegbar_je_ort?.[anfrage.ort_id] ? ix.verfuegbar_je_ort[anfrage.ort_id] : ix.verfuegbar
   // Eigene Übungen nur als frühere Belastung (nie wählbar), wie im Server.
   // Merkmale ab Schritt 3e unter „merkmale“ (ältere App-Stände kennen das Feld nicht und planen dann nicht auf dem Gerät).
-  const uebungen = [...u.uebungen.filter(x => x.merkmale).map(({ merkmale, ...x }) => ({ ...x, coach: merkmale, waehlbar: (x.liste ?? 'Auswahl') === 'Auswahl' })), ...(await alleEigenen(ix))]
+  // Ausgeblendete und nicht mehr mitgelieferte Ausführungen nur als frühere Belastung, wie im Server (coachUebersicht).
+  const uebungen = [...u.uebungen.filter(x => x.merkmale).map(({ merkmale, ...x }) => ({ ...x, coach: merkmale, waehlbar: (x.liste ?? 'Auswahl') === 'Auswahl' })),
+    ...(u.weitere || []).filter(x => x.merkmale).map(({ merkmale, ...x }) => ({ ...x, coach: merkmale, waehlbar: false })), ...(await alleEigenen(ix))]
   const ort_fehlt = !anfrage.ort_id && (ix.orte?.length || 0) > 1
   return { ...entscheide(eingabeAusZeilen(z, { uebungen, verfuegbar, version: ix.katalog?.version ?? null, jetzt: jetztIso(), zone: zone(), anfrage: { ...anfrage, ort_fehlt } })),
     ort_id: anfrage.ort_id ?? null, ziel_id: anfrage.ziel_id ?? null, anfrage, offline: true }
@@ -106,7 +109,7 @@ async function vorschlagStarten(e, angenommen) {
     await speichern('einheit_uebung', uuid7(), { einheit_id: id, reihenfolge: i, uebung_quelle: 'katalog', uebung_id: b.uebung_id, uebung_version: null, name: b.name.slice(0, 120), soll, notiz: null })
   }
   const angebote = (d.angebote || []).map(a => ({ ...a, angenommen: !!angenommen[a.uebung_id] }))
-  await speichern('entscheidung', e.id, { ...e.daten, einheit_id: id, daten: { ...d, angebote } })
+  await aendern('entscheidung', e.id, { einheit_id: id, daten: { ...d, angebote } })
   if (navigator.onLine !== false) vorabLaden(d.einheit.uebungen.map(b => b.uebung_id)).catch(() => {})
   location.hash = '#einheit/' + id
   return true
@@ -249,7 +252,7 @@ export function Coach({ ich }) {
     const { id, ...daten } = r.daten
     await speichern('sporttag', r.id || uuid7(), { art: daten.art, name: daten.name ?? null, datum: daten.datum, beginn: daten.beginn ?? null, ende: daten.ende ?? null, status: daten.status, intensitaet: daten.intensitaet ?? null, gemeldet_am: daten.gemeldet_am, notiz: daten.notiz ?? null })
     const f = boulderMeldungFolgen({ entscheidungen: z.entscheidung.map(x => ({ id: x.id, ...x.daten })), einheiten: verlaufAusZeilen(z), jetzt: jetztIso(), zone: zone() })
-    for (const eid of f.zurueckziehen) { const x = z.entscheidung.find(y => y.id === eid); await speichern('entscheidung', eid, { ...x.daten, zurueckgezogen_am: jetztIso() }) }
+    for (const eid of f.zurueckziehen) await aendern('entscheidung', eid, { zurueckgezogen_am: jetztIso() })
     setOk(f.pausieren.length ? t('coach.gebouldert_pause', { n: f.erhalten }) : t('coach.gebouldert_ok'))
   }
   return <>
@@ -285,7 +288,8 @@ export function Ziele() {
   if (!ziele || !sporttage || !zustand) return <p>{t('allgemein.laedt')}</p>
   const aktiv = ziele.filter(z => z.daten.aktiv).sort((a, b) => a.daten.rang - b.daten.rang)
   const pausiert = ziele.filter(z => !z.daten.aktiv)
-  const rangSetzen = async (liste) => { for (const [i, z] of liste.entries()) if (z.daten.rang !== i + 1) await speichern('ziel', z.id, { ...z.daten, rang: i + 1 }) }
+  // Einzelne Felder auf dem Stand des Geräts ändern (aendern), nicht mit dem Stand der Seite überschreiben
+  const rangSetzen = async (liste) => { for (const [i, z] of liste.entries()) if (z.daten.rang !== i + 1) await aendern('ziel', z.id, { rang: i + 1 }) }
   const schieben = (i, r) => { const l = [...aktiv]; const [x] = l.splice(i, 1); l.splice(i + r, 0, x); rangSetzen(l) }
   const muskeln = begriffe?.muskeln || {}
   async function zielAnlegen(ev) {
@@ -316,12 +320,12 @@ export function Ziele() {
         <div class="aktionen">
           <button class="zweit" disabled={i === 0} onClick={() => schieben(i, -1)} aria-label={t('vorlage.hoch')}>↑</button>
           <button class="zweit" disabled={i === aktiv.length - 1} onClick={() => schieben(i, 1)} aria-label={t('vorlage.runter')}>↓</button>
-          <button class="zweit" onClick={async () => { await speichern('ziel', z.id, { ...z.daten, aktiv: false }); await rangSetzen(aktiv.filter(x => x.id !== z.id)) }}>{t('ziele.pausieren')}</button>
+          <button class="zweit" onClick={async () => { await aendern('ziel', z.id, { aktiv: false }); await rangSetzen(aktiv.filter(x => x.id !== z.id)) }}>{t('ziele.pausieren')}</button>
         </div></li>)}</ol>
       {!aktiv.length && <p>{t('ziele.keins')}</p>}
       {pausiert.length > 0 && <details><summary>{t('ziele.pausiert', { n: pausiert.length })}</summary>
         <ul>{pausiert.map(z => <li key={z.id}>{t('ziel.art.' + z.daten.art)}{z.daten.text ? ' · ' + z.daten.text : ''}
-          <button class="zweit klein" onClick={() => speichern('ziel', z.id, { ...z.daten, aktiv: true, rang: aktiv.length + 1 })}>{t('ziele.fortsetzen')}</button>
+          <button class="zweit klein" onClick={() => aendern('ziel', z.id, { aktiv: true, rang: aktiv.length + 1 })}>{t('ziele.fortsetzen')}</button>
           <button class="entfernen" onClick={() => confirm(t('ziele.loeschen_frage')) && speichern('ziel', z.id, null, { loeschen: true })}>{t('ziele.loeschen')}</button></li>)}</ul></details>}
       <form class="raster" onSubmit={zielAnlegen}>
         <label class="feld"><span>{t('ziele.art')}</span><select value={neu.art} onChange={e => setNeu({ ...neu, art: e.currentTarget.value })}>{ZIELARTEN.map(a => <option key={a} value={a}>{t('ziel.art.' + a)}</option>)}</select></label>
@@ -337,7 +341,7 @@ export function Ziele() {
       <p class="leise">{t('sporttage.hinweis')}</p>
       <ul class="liste kurz">{kommend.map(s => <li key={s.id}>
         <strong>{datumText(s.daten.datum)}</strong> · {t('sporttage.art.' + s.daten.art)}{s.daten.beginn ? ' · ' + new Date(s.daten.beginn).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''} · {t('sporttage.status.' + s.daten.status)}
-        {s.daten.status === 'geplant' && <button class="zweit klein" onClick={() => speichern('sporttag', s.id, { ...s.daten, status: 'ausgefallen' })}>{t('sporttage.absagen')}</button>}
+        {s.daten.status === 'geplant' && <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.absagen')}</button>}
         <button class="entfernen" onClick={() => speichern('sporttag', s.id, null, { loeschen: true })} aria-label={t('sporttage.loeschen')}>×</button></li>)}</ul>
       {!kommend.length && <p class="leise">{t('sporttage.keine')}</p>}
       <form class="raster" onSubmit={terminAnlegen}>
@@ -348,10 +352,10 @@ export function Ziele() {
         <button class="los">{t('sporttage.anlegen')}</button>
       </form>
       {vergangen.length > 0 && <details><summary>{t('sporttage.vergangen')}</summary><ul>{vergangen.map(s => <li key={s.id}>{datumText(s.daten.datum)} · {t('sporttage.art.' + s.daten.art)} · {t('sporttage.status.' + s.daten.status)}
-        {s.daten.art === 'bouldern' && s.daten.status === 'stattgefunden' && <select aria-label={t('sporttage.intensitaet')} value={s.daten.intensitaet || ''} onChange={e => speichern('sporttag', s.id, { ...s.daten, intensitaet: e.currentTarget.value || null })}>
+        {s.daten.art === 'bouldern' && s.daten.status === 'stattgefunden' && <select aria-label={t('sporttage.intensitaet')} value={s.daten.intensitaet || ''} onChange={e => aendern('sporttag', s.id, { intensitaet: e.currentTarget.value || null })}>
           <option value="">{t('sporttage.intensitaet_offen')}</option><option value="leicht">{t('sporttage.int.leicht')}</option><option value="regulaer">{t('sporttage.int.regulaer')}</option><option value="sehr_fordernd">{t('sporttage.int.sehr_fordernd')}</option></select>}
-        {s.daten.status === 'geplant' && <><button class="zweit klein" onClick={() => speichern('sporttag', s.id, { ...s.daten, status: 'stattgefunden' })}>{t('sporttage.war')}</button>
-          <button class="zweit klein" onClick={() => speichern('sporttag', s.id, { ...s.daten, status: 'ausgefallen' })}>{t('sporttage.war_nicht')}</button></>}</li>)}</ul></details>}
+        {s.daten.status === 'geplant' && <><button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'stattgefunden' })}>{t('sporttage.war')}</button>
+          <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.war_nicht')}</button></>}</li>)}</ul></details>}
     </section>
     <section class="karte">
       <h2>{t('ziele.tests')}</h2>

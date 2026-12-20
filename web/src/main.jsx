@@ -16,24 +16,30 @@ import { Auswertung } from './auswertung.jsx'
 import { Fachpruefung } from './fachpruefung.jsx'
 import { Verbindungen } from './verbindungen.jsx'
 import { CodeEingabe, Einrichten, KontoFaktor } from './zweiterfaktor.jsx'
-import { entfernen, korb, oeffnen, schliessen } from './speicher.js'
+import { entfernen, ereignisse, nurOffeneBehalten, oeffnen, schliessen, unuebertragen } from './speicher.js'
 import { anhalten, starten, status, zustand } from './abgleich.js'
 import { katalogVergessen, vorbereiten } from './offline.js'
 
 const ICH = 'ks.ich'
 const ichMerken = (ich) => { try { if (ich) localStorage.setItem(ICH, JSON.stringify(ich)); else localStorage.removeItem(ICH) } catch {} }
 const ichGemerkt = () => { try { return JSON.parse(localStorage.getItem(ICH)) } catch { return null } }
-// Abmelden ohne Netz: die Sitzung auf dem Server gilt noch. Vorgemerkt und vor jedem weiteren Schritt nachgeholt,
-// damit am geteilten Handy niemand mit dem alten Konto weiterarbeitet.
+// Abmelden ohne Netz oder bei einem Fehler des Servers: die Sitzung auf dem Server gilt noch. Vorgemerkt und vor jedem
+// weiteren Schritt nachgeholt, damit am geteilten Handy niemand mit dem alten Konto weiterarbeitet.
 const ABMELDEN = 'ks.abmelden'
 const abmeldenVorgemerkt = () => { try { return localStorage.getItem(ABMELDEN) === '1' } catch { return false } }
-async function abmeldungNachholen() {
-  if (!abmeldenVorgemerkt()) return true
-  try { await api('/abmeldung', { methode: 'POST', frist: 8000 }); localStorage.removeItem(ABMELDEN); return true } catch (e) {
-    if (e.status && e.status < 500) { localStorage.removeItem(ABMELDEN); return true }
+/** Sitzung auf dem Server beenden (alle Abmeldewege). Erledigt nur mit einer Antwort 2xx (/abmeldung ist öffentlich und
+ * antwortet nie mit 401); sonst bleibt es vorgemerkt. Ergebnis: true, wenn abgemeldet. */
+async function serverAbmelden() {
+  try {
+    await api('/abmeldung', { methode: 'POST', frist: 8000, trotzWechsel: true })
+    try { localStorage.removeItem(ABMELDEN) } catch {}
+    return true
+  } catch {
+    try { localStorage.setItem(ABMELDEN, '1') } catch {}
     return false
   }
 }
+const abmeldungNachholen = async () => !abmeldenVorgemerkt() || serverAbmelden()
 
 function Anmelden({ angemeldet }) {
   const [name, setName] = useState('')
@@ -52,6 +58,14 @@ function Anmelden({ angemeldet }) {
       if (r.zweiter_faktor) setZweiter(true); else angemeldet(r)
     } catch (e) { setFehler(e) }
   }
+  // Eine vorgemerkte Abmeldung vor dem Anmeldedienst nachholen: nach der Rückkehr träfe sie sonst die neue Sitzung.
+  async function oidc(ev) {
+    if (!abmeldenVorgemerkt()) return
+    ev.preventDefault(); setFehler(null)
+    const ziel = ev.currentTarget.href
+    if (await abmeldungNachholen()) location.href = ziel
+    else setFehler(new ApiFehler(0, { meldung: null }))
+  }
   return <main class="schmal">
     <h1 class="marke"><img src="/icon.svg" alt="" width="40" height="40" /> {t('app.titel')}</h1>
     {zweiter ? <CodeEingabe angemeldet={angemeldet} zurueck={(e) => { setZweiter(false); setFehler(e) }} /> : <form onSubmit={senden} class="karte">
@@ -64,7 +78,7 @@ function Anmelden({ angemeldet }) {
       <button class="los">{t('anmelden.los')}</button>
       {optionen?.oidc && <>
         <p class="oder">{t('anmelden.oder')}</p>
-        <a class="knopf zweit" href="/api/v1/oidc/start">{t('anmelden.oidc', { name: optionen.oidc.name })}</a>
+        <a class="knopf zweit" href="/api/v1/oidc/start" onClick={oidc}>{t('anmelden.oidc', { name: optionen.oidc.name })}</a>
       </>}
     </form>}
   </main>
@@ -226,6 +240,18 @@ function Sicherungen() {
   </>
 }
 
+/** Schreiben auf dem Gerät gescheitert (Speicher voll oder nicht verfügbar): sichtbar machen, bis gesehen. */
+function SpeicherFehler() {
+  const [fehler, setFehler] = useState(null)
+  useEffect(() => {
+    const f = (e) => setFehler(e.detail || true)
+    ereignisse.addEventListener('fehler', f)
+    return () => ereignisse.removeEventListener('fehler', f)
+  }, [])
+  if (!fehler) return null
+  return <p class="meldung fehler" role="alert">{t('allgemein.speichern_fehler')} <button class="zweit klein" onClick={() => setFehler(null)}>{t('abgleich.gesehen')}</button></p>
+}
+
 function Abgleichsanzeige() {
   const [z, setZ] = useState({ ...zustand })
   const [netz, setNetz] = useState(navigator.onLine !== false)
@@ -244,24 +270,27 @@ function Abgleichsanzeige() {
 function App() {
   const [ich, setIch] = useState(undefined)
   const [bereit, setBereit] = useState(false)
+  const [speicherFehlt, setSpeicherFehlt] = useState(false)
   const [hash, setHash] = useState(location.hash.slice(1) || 'start')
   const abgemeldet = () => { anhalten(); schliessen(); setBereit(false); setIch(null) }
   const laden = async () => {
     if (!(await abmeldungNachholen())) return abgemeldet()
-    return api('/ich', { frist: 8000 }).then(i => {
+    return api('/ich', { frist: 8000, trotzWechsel: true }).then(i => {
       ichMerken(i)
-      setIch(alt => { if (alt && alt.id !== i.id) { anhalten(); schliessen(); setBereit(false) } return i })
+      // Anderes Konto (z. B. in einem anderen Tab angemeldet): Daten und Katalogstand des vorigen nicht weiter nutzen
+      setIch(alt => { if (alt && alt.id !== i.id) { anhalten(); schliessen(); setBereit(false); katalogVergessen().catch(() => {}) } return i })
     }).catch(async e => {
       // Ohne Netz (oder zu langsam) mit dem zuletzt bekannten Konto weiter, die Daten liegen auf dem Gerät; abgelehnt (401) heißt abmelden.
       if (e.status === 0 && ichGemerkt()) return setIch({ ...ichGemerkt(), offline: true })
       if (e.status === 401) {
-        // Sitzung auf dem Server beendet (abgelaufen, abgemeldet, deaktiviert): Daten auf dem Gerät löschen, außer es
-        // liegen noch nicht übertragene Änderungen im Korb (die gehen nach der nächsten Anmeldung hinaus). ASVS 14.3.1.
+        // Sitzung auf dem Server beendet (abgelaufen, abgemeldet, deaktiviert): Daten auf dem Gerät löschen, außer noch nicht
+        // übertragenen Änderungen (Korb, abgelehnte Zeilen; sie gehen nach der nächsten Anmeldung hinaus). ASVS 14.3.1.
         const alt = ichGemerkt()
         ichMerken(null)
         if (alt?.id) {
-          try { await oeffnen(alt.id); if (!(await korb()).length) { await entfernen(alt.id); await katalogVergessen() } } catch {}
+          try { await oeffnen(alt.id); if (await nurOffeneBehalten()) await entfernen(alt.id) } catch {}
         }
+        await katalogVergessen().catch(() => {})
       }
       abgemeldet()
     })
@@ -270,12 +299,15 @@ function App() {
   useEffect(() => {
     if (!ich || ich.passwort_aendern || ich.totp_einrichten) return
     let aktiv = true
+    setSpeicherFehlt(false)
     oeffnen(ich.id).then(() => {
       if (!aktiv) return
       setBereit(true)
       starten()
       if (!ich.offline) vorbereiten().catch(() => {})
-    }).catch(() => setBereit(true))
+      // Daten auf dem Gerät vor dem Aufräumen des Browsers schützen (offene Änderungen ohne Netz)
+      navigator.storage?.persisted?.().then(ja => ja || navigator.storage.persist()).catch(() => {})
+    }).catch(() => { if (aktiv) { setSpeicherFehlt(true); setBereit(true) } })
     return () => { aktiv = false }
   }, [ich?.id, ich?.passwort_aendern, ich?.totp_einrichten])
   useEffect(() => {
@@ -294,7 +326,7 @@ function App() {
   const [seite, arg] = hash.split('/')
   if (ich === undefined) return <p class="schmal">{t('allgemein.laedt')}</p>
   if (!ich) return <Anmelden angemeldet={() => { history.replaceState(null, '', '/'); laden() }} />
-  const pflichtAbmelden = <p class="aktionen"><button class="zweit" onClick={async () => { await api('/abmeldung', { methode: 'POST', frist: 8000 }).catch(() => {}); ichMerken(null); setIch(null) }}>{t('nav.abmelden')}</button></p>
+  const pflichtAbmelden = <p class="aktionen"><button class="zweit" onClick={async () => { await serverAbmelden(); ichMerken(null); setIch(null) }}>{t('nav.abmelden')}</button></p>
   if (ich.passwort_aendern) return <main class="schmal"><Passwort ich={ich} fertig={laden} />{pflichtAbmelden}</main>
   if (ich.totp_einrichten) return <main class="schmal"><Einrichten ich={ich} pflicht fertig={laden} />{pflichtAbmelden}</main>
   const admin = ich.rolle === 'admin'
@@ -314,9 +346,9 @@ function App() {
   const aktiv = einzel || eigene ? 'uebungen' : einheit || vorlage ? 'training' : test ? 'ziele' : seiten[seite] ? seite : 'start'
   const ohneTitel = einzel || einheit || vorlage || test || eigene
   async function abmelden() {
-    const offen = (await korb().catch(() => [])).length
+    const offen = await unuebertragen().catch(() => 0)
     if (offen && !confirm(t('abgleich.abmelden_frage', { n: offen }))) return
-    try { await api('/abmeldung', { methode: 'POST', frist: 8000 }) } catch (e) { if (e.status === 0) localStorage.setItem(ABMELDEN, '1') }
+    await serverAbmelden()
     anhalten()
     await entfernen(ich.id)
     await katalogVergessen().catch(() => {})
@@ -347,7 +379,8 @@ function App() {
     <main class={'inhalt' + (einzel ? ' breit' : '')}>
       {ich.offline && <p class="meldung hinweis-admin">{t('abgleich.offline_start')}</p>}
       {!ohneTitel && <h1>{aktiv === 'start' ? t('start.gruss', { name: ich.anzeigename }) : t(seiten[aktiv])}</h1>}
-      {!bereit ? <p>{t('allgemein.laedt')}</p> : <>
+      <SpeicherFehler />
+      {!bereit ? <p>{t('allgemein.laedt')}</p> : speicherFehlt ? <p class="meldung fehler" role="alert">{t('allgemein.speicher_fehlt')}</p> : <>
         {aktiv === 'start' && <><Coach ich={ich} /><p class="aktionen"><a class="knopf zweit" href="#training">{t('start.zu_training')}</a><a class="knopf zweit" href="#uebungen">{t('start.zu_uebungen')}</a></p></>}
         {aktiv === 'ziele' && !test && <Ziele />}
         {test && <Grundtest />}

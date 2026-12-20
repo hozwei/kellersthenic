@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { chmod, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { lesen, EinstellungsFehler } from '../server/einstellungen.js'
 
 test('KS_URL ist Pflicht und ohne Pfad', () => {
@@ -30,4 +33,13 @@ test('OIDC braucht alle Angaben', () => {
   const e = lesen({ KS_URL: 'https://a.de', KS_OIDC_AUSSTELLER: 'https://c', KS_OIDC_CLIENT_ID: 'id', KS_OIDC_CLIENT_SECRET: 's', KS_OIDC_GRUPPE: 'sport' })
   assert.equal(e.oidc.gruppenClaim, 'groups')
   assert.equal(e.oidc.name, 'Nextcloud')
+})
+
+test('Secret-Datei ohne Leserecht: Abbruch mit der UID des Dienstes', { skip: process.getuid?.() === 0 && 'als root ist jede Datei lesbar' }, async () => {
+  const datei = join(await mkdtemp(join(tmpdir(), 'ks-geheim-')), 'db_passwort')
+  await writeFile(datei, 'geheim\n')
+  assert.equal(lesen({ KS_URL: 'https://a.de', KS_DB_PASSWORT_DATEI: datei }).db.password, 'geheim')
+  await chmod(datei, 0o000)
+  assert.throws(() => lesen({ KS_URL: 'https://a.de', KS_DB_PASSWORT_DATEI: datei }), (err) => err instanceof EinstellungsFehler
+    && err.message.includes(`nicht lesbar (EACCES; der Dienst läuft als UID ${process.getuid()}`))
 })

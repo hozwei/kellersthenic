@@ -1,7 +1,11 @@
-# Kellersthenic: eine Compose-Datei mit Webapp/Server und PostgreSQL.
-# Vor dem ersten Start: Dateien db_passwort.txt und totp_schluessel.txt mit je einem langen Zufallswert anlegen
-# (openssl rand -base64 32 > db_passwort.txt; openssl rand -base64 32 > totp_schluessel.txt; chmod 600 *.txt),
-# KS_URL, KS_ADMIN_NAME und KS_PROXY anpassen. Das einmalige Admin-Passwort (gilt 72 Stunden) steht danach im Log:
+# Kellersthenic: eine Compose-Datei mit Webapp/Server und PostgreSQL (Docker Compose ab 2.23.1).
+# Vor dem ersten Start: Dateien db_passwort.txt und totp_schluessel.txt mit je einem langen Zufallswert anlegen. Compose
+# hängt sie mit Besitzer und Rechten vom Rechner ein, der Dienst kellersthenic liest sie als UID 1000:
+#   openssl rand -base64 32 > db_passwort.txt
+#   openssl rand -base64 32 > totp_schluessel.txt
+#   chmod 400 db_passwort.txt totp_schluessel.txt
+#   sudo chown 1000:1000 db_passwort.txt totp_schluessel.txt
+# Dann KS_URL, KS_ADMIN_NAME und KS_PROXY anpassen. Das einmalige Admin-Passwort (gilt 72 Stunden) steht danach im Log:
 # docker compose logs kellersthenic
 name: kellersthenic
 
@@ -14,7 +18,8 @@ services:
         condition: service_healthy
     ports:
       # Nur für den Reverse Proxy auf diesem Rechner. Läuft der Proxy auf einem anderen Rechner: "8080:8080" und eine
-      # Firewall, die nur den Proxy durchlässt; KS_PROXY nimmt dann ohnehin nur Anfragen vom Proxy an.
+      # Firewall, die nur den Proxy durchlässt; KS_PROXY nimmt dann ohnehin nur Anfragen vom Proxy an. Läuft der Proxy
+      # selbst als Container: gemeinsames Netz statt Port (docs/de/installation.md, „Proxy als Container“).
       - "127.0.0.1:8080:8080"
     environment:
       KS_URL: https://sport.example.org          # öffentliche Adresse (HTTPS über einen Reverse Proxy)
@@ -35,6 +40,7 @@ services:
     secrets:
       - db_passwort
       - totp_schluessel
+      # - oidc_secret                            # mit OIDC (und unten bei secrets: oidc_secret einkommentieren)
     volumes:
       - sicherung:/sicherung
     networks:
@@ -49,6 +55,12 @@ services:
       - no-new-privileges:true
     mem_limit: 1g
     pids_limit: 256
+    # Log begrenzen (das einmalige Admin-Passwort steht darin, bis es herausrotiert)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   db:
     image: postgres:18-alpine
@@ -73,6 +85,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 networks:
   intern:
@@ -83,9 +100,12 @@ configs:
   db_rolle:
     content: |
       #!/bin/sh
-      # Läuft nur beim ersten Start der Datenbank (leeres Volume).
+      # Läuft nur beim ersten Start der Datenbank (leeres Volume), als Benutzer postgres (UID 70). Das Passwort hat der
+      # Einstieg des Image vorher als root aus POSTGRES_PASSWORD_FILE gelesen und als POSTGRES_PASSWORD weitergegeben;
+      # die Secret-Datei selbst darf für postgres unlesbar sein.
       set -e
-      psql -v ON_ERROR_STOP=1 --username postgres --dbname kellersthenic -v pw="$$(cat /run/secrets/db_passwort)" <<'SQL'
+      if [ -z "$$POSTGRES_PASSWORD" ]; then echo "10-rolle.sh: POSTGRES_PASSWORD ist leer" >&2; exit 1; fi
+      psql -v ON_ERROR_STOP=1 --username postgres --dbname kellersthenic -v pw="$$POSTGRES_PASSWORD" <<'SQL'
       CREATE ROLE kellersthenic LOGIN PASSWORD :'pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
       ALTER DATABASE kellersthenic OWNER TO kellersthenic;
       ALTER SCHEMA public OWNER TO kellersthenic;
@@ -97,6 +117,8 @@ secrets:
     file: ./db_passwort.txt
   totp_schluessel:
     file: ./totp_schluessel.txt
+  # oidc_secret:
+  #   file: ./oidc_secret.txt
 
 volumes:
   db-daten:

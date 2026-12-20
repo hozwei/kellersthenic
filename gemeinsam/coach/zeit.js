@@ -6,14 +6,20 @@
 export const ms = (z) => (typeof z === 'number' ? z : z instanceof Date ? z.getTime() : new Date(z).getTime())
 export const STUNDE = 3600 * 1000
 
+// Formate je kanonischem Namen der Zone, dazu die Schreibweisen, unter denen sie angefragt wurden. Beide Speicher sind begrenzt:
+// Intl nimmt beliebige Groß- und Kleinschreibung und Versatzangaben (+01:00) an, die Zone kommt im Server aus der Anfrage.
 const formate = new Map()
+const namen = new Map()
+const HOECHSTENS = 256
+const merken = (m, k, v) => { if (m.size >= HOECHSTENS) m.delete(m.keys().next().value); m.set(k, v) }
 function format(zone) {
-  let f = formate.get(zone)
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short' })
-    formate.set(zone, f)
-  }
-  return f
+  const vorhanden = formate.get(namen.get(zone))
+  if (vorhanden) return vorhanden
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short' })
+  const kanonisch = f.resolvedOptions().timeZone
+  if (!formate.has(kanonisch)) merken(formate, kanonisch, f)
+  merken(namen, zone, kanonisch)
+  return formate.get(kanonisch) || f
 }
 
 /** Gültige IANA-Zeitzone? */

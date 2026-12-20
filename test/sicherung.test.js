@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import { readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { readdir, writeFile, utimes } from 'node:fs/promises'
+import { copyFile, mkdtemp, readdir, writeFile, utimes } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { umgebung, anfrage, adminCookie } from './hilfe.js'
+import { umgebung, anfrage, adminCookie, frischeDb, einstellungen } from './hilfe.js'
 import * as sicherung from '../server/sicherung.js'
 import { pool as neuerPool } from '../server/db.js'
+import { migrieren } from '../server/migration.js'
 
 test('Sicherung, Aufbewahrung, Download, Wiederherstellen', async (t) => {
   const u = await umgebung({ KS_SICHERUNG_ANZAHL: '2' })
@@ -56,4 +58,28 @@ test('Zeitplan rechnet bis zur nächsten Uhrzeit', () => {
   const jetzt = new Date(2026, 11, 20, 3, 0, 0)
   assert.equal(sicherung.bisNaechste('03:15', jetzt), 15 * 60_000)
   assert.equal(sicherung.bisNaechste('02:00', jetzt), 23 * 3600_000)
+})
+
+test('Abgebrochenes Update: die Sicherung vor dem ersten Versuch bleibt, Neustarts sichern nicht neu', async (t) => {
+  const db = await frischeDb()
+  const e = await einstellungen(db.name)
+  const pool = neuerPool(e.db)
+  t.after(async () => { await pool.end(); await db.loeschen() })
+  const ordner = await mkdtemp(join(tmpdir(), 'ks-mig-'))
+  await copyFile(new URL('../server/migrationen/0001_grundgeruest.sql', import.meta.url), join(ordner, '0001_grundgeruest.sql'))
+  await migrieren(pool, { ordner })
+  // Neues Image: 0002 gelingt, 0003 scheitert; der Container startet danach immer wieder (restart: unless-stopped).
+  await writeFile(join(ordner, '0002_dazu.sql'), 'CREATE TABLE dazu (x int);')
+  await writeFile(join(ordner, '0003_kaputt.sql'), 'SELECT gibtsnicht();')
+  const start = () => migrieren(pool, { ordner, vorher: (offen, stand) => sicherung.vorUpdateSichern(e, offen, stand) })
+  for (let i = 0; i < 5; i++) await assert.rejects(start(), /0003_kaputt.*fehlgeschlagen/)
+  const vorUpdate = async () => (await readdir(e.sicherung.ordner)).filter(n => n.startsWith('vor-update-')).sort()
+  const erste = await vorUpdate()
+  assert.equal(erste.length, 1, 'eine Sicherung je Update, nicht je Neustart')
+  assert.match(erste[0], /^vor-update-0001-0003-/, 'Stand vor dem ersten Versuch (Rückweg zum alten Image)')
+  assert.deepEqual(await sicherung.vorUpdateSichern(e, ['0003_kaputt.sql'], '0002_dazu.sql'), { name: erste[0], neu: false })
+  // Nach dem Rückweg (Stand wieder 0001) sichert ein neuer Versuch desselben Updates den jetzigen Stand
+  await pool.query(`DROP TABLE dazu; DELETE FROM schema_migration WHERE name = '0002_dazu.sql'`)
+  await assert.rejects(start(), /0003_kaputt/)
+  assert.equal((await vorUpdate()).length, 2)
 })

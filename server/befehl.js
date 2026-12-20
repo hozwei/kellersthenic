@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Befehle im Container:
 //   kellersthenic migrieren                   Datenbank anpassen (macht auch der Start)
-//   kellersthenic sichern                     Sicherung jetzt schreiben
+//   kellersthenic sichern                     Handsicherung jetzt schreiben (Art hand, wie „Jetzt sichern“ in der App)
 //   kellersthenic sicherungen                 vorhandene Sicherungen auflisten
 //   kellersthenic wiederherstellen <datei>    Sicherung zurückspielen (Dienst vorher stoppen)
 //   kellersthenic admin-passwort <name>       neues Einmalpasswort (72 Stunden) für ein lokales Konto
@@ -23,8 +23,9 @@ async function main() {
   try {
     switch (befehl) {
       case 'migrieren':
-        log((await migrieren(pool, { log, vorher: async (o, s) => log(`gesichert: ${await sicherung.sichern(e, 'vor-update', `${s.slice(0, 4)}-${o.at(-1).slice(0, 4)}`)}`) })).length ? 'fertig' : 'nichts zu tun'); break
-      case 'sichern': log(await sicherung.sichern(e)); break
+        log((await migrieren(pool, { log, vorher: async (o, s) => { const v = await sicherung.vorUpdateSichern(e, o, s); log(`${v.neu ? 'gesichert' : 'Sicherung besteht schon'}: ${v.name}`) } })).length ? 'fertig' : 'nichts zu tun'); break
+      // Handsicherung wie „Jetzt sichern“ in der App: zählt nicht zu den nächtlichen (eigene Aufbewahrung)
+      case 'sichern': log(await sicherung.sichern(e, 'hand')); break
       case 'sicherungen': for (const s of await sicherung.liste(e)) log(`${s.zeit}  ${(s.groesse / 1024).toFixed(0).padStart(8)} KB  ${s.name}`); break
       case 'wiederherstellen': {
         if (!arg) throw new Error('Datei angeben: kellersthenic wiederherstellen <name oder pfad>')

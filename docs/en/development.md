@@ -20,7 +20,7 @@
 | `werkzeuge/` | build the model package (`modelle-paket.mjs`), write OpenAPI (`openapi.mjs`), browser checks with Playwright (`*test.cjs`) |
 | `docs/` | this documentation (`de/` is the leading version, `en/` follows) and `openapi.json` |
 | `Dockerfile`, `compose.yaml` | Image (two stages, user `node`) and Compose file with PostgreSQL |
-| `.github/workflows/` | CI: tests, `npm audit`, CodeQL, build for amd64 and arm64, scan with Trivy, SBOM, signature with cosign; nightly scan of `latest` |
+| `.github/workflows/` | CI: tests, `npm audit`, CodeQL, build for amd64 and arm64, scan with Trivy, test start with `compose.yaml`, SBOM, signature with cosign; nightly scan of `latest` |
 
 Guidelines of the code: few, widespread dependencies; whatever Node.js can do itself, without a package; plain SQL over `pg` without an ORM; one language (JavaScript with JSDoc types) for server, app, coach and model building; all texts in language files. Identifiers in the code are German.
 
@@ -98,13 +98,19 @@ node ../werkzeuge/modelle-paket.mjs <target> <output> --uebungen=<uebungen.js> -
 
 ## Building your own image
 
-In your fork, the CI (`.github/workflows/ci.yml`) builds the image to `ghcr.io/<your-account>/kellersthenic` on every push to `main` and on tags `v*.*.*`, scans it and signs it. Locally:
+In your fork, the CI (`.github/workflows/ci.yml`) builds the image to `ghcr.io/<your-account>/kellersthenic` on every push to `main` and on tags `vX.Y.Z` (also pre-releases such as `v1.5.0-rc.1`), scans it, starts it once with `compose.yaml`, signs it and only then sets the tags. Locally:
 
 ```sh
 docker build -t kellersthenic:dev .
 ```
 
-The version number is in `package.json` and `server/version.js`.
+The version number is only in `package.json`; `server/version.js` reads it from there. A new version:
+
+1. `npm version 1.4.2 --no-git-tag-version` raises the version in `package.json` and `package-lock.json`.
+2. Run `node werkzeuge/openapi.mjs` (the version is also in `docs/openapi.json`; a test compares both).
+3. Commit to `main`, then set the tag `v1.4.2` and push it.
+
+If the tag does not match the version in `package.json`, the CI aborts before the build. Only the highest version without a suffix gets `latest`; a later tag of an older series (e.g. `v1.3.9` after `v1.4.2`) sets only `1.3.9` and `1.3`.
 
 ## Adding a language
 

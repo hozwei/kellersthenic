@@ -11,7 +11,11 @@ function geheim(env, name) {
   const datei = env[name + '_DATEI']
   if (datei) {
     try { return readFileSync(datei, 'utf8').replace(/\r?\n$/, '') }
-    catch (e) { throw new EinstellungsFehler(`${name}_DATEI: Datei ${datei} nicht lesbar (${e.code})`) }
+    catch (e) {
+      // Compose hängt Secret-Dateien mit Besitzer und Rechten vom Rechner ein; ohne Leserecht für diese UID bricht der Start ab
+      const uid = e.code === 'EACCES' && process.getuid ? `; der Dienst läuft als UID ${process.getuid()} und braucht Leserecht auf die Datei` : ''
+      throw new EinstellungsFehler(`${name}_DATEI: Datei ${datei} nicht lesbar (${e.code}${uid})`)
+    }
   }
   return env[name] || undefined
 }

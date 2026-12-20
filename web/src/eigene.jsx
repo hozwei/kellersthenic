@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Feld, Meldung, StatusMarke } from './teile.jsx'
+import { Eingabe, Feld, Meldung, StatusMarke } from './teile.jsx'
 import { speichern, uuid7 } from './speicher.js'
 import { indexLesen, vorbereiten, begriffeLesen } from './offline.js'
 import { abgleichen } from './abgleich.js'
@@ -51,7 +51,7 @@ export function EigeneFormular({ wert, setzen, gesperrt }) {
   const setD = (k, v) => { const n = { ...d }; if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete n[k]; else n[k] = v; setzen({ ...wert, daten: n }) }
   const muskeln = useMemo(() => (b ? Object.entries(b.muskeln).sort((x, y) => x[1].localeCompare(y[1], 'de')) : []), [b])
   const liste = (k) => <label class="feld"><span>{t('eigene.feld.' + k)}</span>
-    <textarea rows={3} disabled={gesperrt} value={(d[k] || []).join('\n')} placeholder={t('eigene.eine_je_zeile')} onChange={e => setD(k, zeilen(e.currentTarget.value))} /></label>
+    <Eingabe mehrzeilig rows={3} disabled={gesperrt} wert={(d[k] || []).join('\n')} placeholder={t('eigene.eine_je_zeile')} uebernehmen={text => { setD(k, zeilen(text)) }} /></label>
   const text = (k, max, rows = 2) => <label class="feld"><span>{t('eigene.feld.' + k)}</span>
     <textarea rows={rows} maxLength={max} disabled={gesperrt} value={d[k] || ''} onInput={e => setD(k, e.currentTarget.value.trim() ? e.currentTarget.value : null)} /></label>
   const muskelWahl = (k) => <details class="wahl">
@@ -64,8 +64,8 @@ export function EigeneFormular({ wert, setzen, gesperrt }) {
   const setPhase = (i, k, v) => setD('phasen', phasen.map((p, j) => { if (j !== i) return p; const n = { ...p }; if (v) n[k] = v; else delete n[k]; return n }))
   const training = d.training || {}
   const setT = (k, v) => { const n = { ...training }; if (v === null || v === '' || Number.isNaN(v)) delete n[k]; else n[k] = v; setD('training', Object.keys(n).length ? n : null) }
-  const zahlFeld = (k, max) => <Feld label={t('eigene.training.' + k)} type="number" inputmode="numeric" min={k === 'saetze' ? 1 : 0} max={max} disabled={gesperrt} value={training[k] ?? ''}
-    onChange={e => { const v = e.currentTarget.value === '' ? null : Math.min(max, Math.max(k === 'saetze' ? 1 : 0, Math.round(Number(e.currentTarget.value)))); setT(k, v) }} />
+  const zahlFeld = (k, max) => <Feld label={t('eigene.training.' + k)} type="number" inputmode="numeric" min={k === 'saetze' ? 1 : 0} max={max} disabled={gesperrt} wert={training[k]}
+    uebernehmen={text => { const v = text === '' ? null : Math.min(max, Math.max(k === 'saetze' ? 1 : 0, Math.round(Number(text)))); setT(k, v); return v === null || Number.isNaN(v) ? '' : String(v) }} />
   return <fieldset class="eigene-formular" disabled={gesperrt}>
     <Feld label={t('eigene.feld.name')} value={wert.name} maxLength={120} required onInput={e => setzen({ ...wert, name: e.currentTarget.value })} />
     <div class="raster">
@@ -140,25 +140,30 @@ export function EigeneBearbeiten({ id }) {
   // Prüfstand beim Öffnen: Entscheidet ein Admin inzwischen (Abgleich bringt eine neue Prüfzeit oder einen neuen Status),
   // wird nicht mehr mit dem alten Formular gespeichert, damit seine Entscheidung und Änderungen nicht still verloren gehen.
   const [offen, setOffen] = useState(null)
-  useEffect(() => { if (!w && meine) { setW(zeile ? structuredClone(zeile.daten) : structuredClone(LEER)); setOffen(zeile ? { status: zeile.daten.status, geprueft: zeile.daten.geprueft_am } : null) } }, [meine])
+  // Dazu die Version, auf der das Formular aufbaut: ändert ein anderes Gerät die Übung inzwischen, legt der Server dessen Fassung
+  // als Konflikt ab, statt sie still zu überschreiben.
+  const stand = (z) => ({ status: z.daten.status, geprueft: z.daten.geprueft_am, version: z.version, fremd: z.fremd || 0 })
+  useEffect(() => { if (!w && meine) { setW(zeile ? structuredClone(zeile.daten) : structuredClone(LEER)); setOffen(zeile ? stand(zeile) : null) } }, [meine])
   if (!w) return <p>{t('allgemein.laedt')}</p>
   if (!neu && !zeile) return <><a class="zurueck" href="#eigene">‹ {t('eigene.zurueck')}</a><p>{t('eigene.unbekannt')}</p></>
   const status = zeile?.daten.status || 'privat'
   // Eine neue Entscheidung hat eine neue Prüfzeit; eigenes Einreichen oder Zurückziehen leert sie nur (dann nicht veraltet).
   const veraltet = !!offen && !!zeile && !!zeile.daten.geprueft_am && zeile.daten.geprueft_am !== offen.geprueft
   const gesperrt = status === 'freigegeben' || veraltet
-  const neuLaden = () => { setW(structuredClone(zeile.daten)); setOffen({ status: zeile.daten.status, geprueft: zeile.daten.geprueft_am }); setOk(null) }
+  const neuLaden = () => { setW(structuredClone(zeile.daten)); setOffen(stand(zeile)); setOk(null) }
+  const basis = offen ? { version: offen.version, fremd: offen.fremd } : undefined
+  const gespeichert = (z) => setOffen(o => (o ? { ...o, version: z.version, fremd: z.fremd || 0 } : o))
   async function sichern(einreichen) {
     setFehler(null)
     if (einreichen && !w.muskeln_primaer.length) return setFehler({ status: 400, message: t('eigene.muskeln_fehlen') })
     const ziel = einreichen ? 'eingereicht' : status === 'abgelehnt' ? 'abgelehnt' : status === 'eingereicht' ? 'eingereicht' : 'privat'
     const vid = neu ? uuid7() : id
-    await speichern('eigene_uebung', vid, { ...lesefelder(zeile), ...bereinigt(w, ziel) })
+    gespeichert(await speichern('eigene_uebung', vid, { ...lesefelder(zeile), ...bereinigt(w, ziel) }, { basis }))
     nachSpeichern()
     setOk(t(einreichen ? 'eigene.eingereicht_ok' : 'eigene.gespeichert'))
     if (neu) { meldungNachWechsel = t(einreichen ? 'eigene.eingereicht_ok' : 'eigene.gespeichert'); location.hash = '#eigene/' + vid }
   }
-  async function zurueckziehen() { await speichern('eigene_uebung', id, { ...lesefelder(zeile), ...bereinigt(w, 'privat') }); nachSpeichern(); setOk(t('eigene.zurueckgezogen')) }
+  async function zurueckziehen() { gespeichert(await speichern('eigene_uebung', id, { ...lesefelder(zeile), ...bereinigt(w, 'privat') }, { basis })); nachSpeichern(); setOk(t('eigene.zurueckgezogen')) }
   return <>
     <a class="zurueck" href={neu ? '#eigene' : '#eigene/' + id}>‹ {t(neu ? 'eigene.zurueck' : 'eigene.zur_ansicht')}</a>
     <h2 class="titel">{neu ? t('eigene.neu') : t('eigene.bearbeiten')}</h2>
@@ -238,7 +243,7 @@ export function EigeneAnsicht({ id, ich }) {
     </div>
     <MeinVerlauf quelle="eigene" uebungId={id} />
     {x?.mein && <p class="aktionen"><a class="knopf zweit" href={'#eigene/' + id + '/bearbeiten'}>{t(status === 'freigegeben' ? 'eigene.ansehen_felder' : 'eigene.bearbeiten')}</a>
-      {status !== 'freigegeben' && <button class="entfernen" onClick={() => { if (confirm(t('eigene.loeschen_frage', { name: u.name }))) { speichern('eigene_uebung', id, null, { loeschen: true }); location.hash = '#eigene' } }}>{t('eigene.loeschen')}</button>}</p>}
+      {status !== 'freigegeben' && <button class="entfernen" onClick={async () => { if (confirm(t('eigene.loeschen_frage', { name: u.name }))) { await speichern('eigene_uebung', id, null, { loeschen: true }); location.hash = '#eigene' } }}>{t('eigene.loeschen')}</button>}</p>}
     {ich?.rolle === 'admin' && <p><a href={'#pruefung/' + id}>{t('pruefung.oeffnen')}</a></p>}
   </article>
 }

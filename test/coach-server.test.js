@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { umgebung, anfrage, anmelden, adminCookie, geprueft } from './hilfe.js'
 import { importieren } from '../server/katalog/import.js'
+import { COACH_GRENZEN } from '../server/module/coach.js'
 
 const uuid = () => crypto.randomUUID()
 const eintrag = (id, grund, primaer, extra = {}) => geprueft({
@@ -136,5 +137,26 @@ test('Coach im Server', async (t) => {
     const { rows: [k] } = await pool.query(`SELECT im_image FROM katalog_uebung WHERE id = 'UEB-000003'`)
     assert.equal(k.im_image, false)
     assert.equal((await pool.query(`SELECT count(*)::int AS n FROM coach_zustand WHERE schluessel = 'ausblenden:UEB-000003'`)).rows[0].n, 1)
+  })
+
+  await t.test('Review C4: die Offline-Übersicht trägt die Merkmale nicht mehr mitgelieferter Ausführungen (wie der Katalog des Servers)', async () => {
+    const o = await anfrage(app, 'GET', '/api/v1/offline', { cookie: anna.cookie })
+    const ue = (await anfrage(app, 'GET', o.json.katalog.uebersicht, { cookie: anna.cookie })).json
+    assert.ok(!ue.uebungen.some(x => x.id === 'UEB-000003'), 'nicht in der Liste')
+    const w = ue.weitere.find(x => x.id === 'UEB-000003')
+    assert.equal(w?.grund_id, 'GRU-002'); assert.deepEqual(w.merkmale.bereiche, ['beine'])
+    assert.ok(!ue.weitere.some(x => x.id === 'UEB-000001'), 'sichtbare Ausführungen nur in der Liste')
+  })
+
+  await t.test('Review S3: zu viel Verlauf in den letzten Tagen: der Server plant nicht und füllt den Speicher nicht', async () => {
+    const vorher = { ...COACH_GRENZEN }
+    try {
+      for (const k of ['uebungen', 'saetze']) {
+        Object.assign(COACH_GRENZEN, vorher, { [k]: -1 })
+        const r = await vorschlag(anna, { minuten: 20 })
+        assert.equal(r.status, 400, k); assert.equal(r.json.fehler, 'coach.zu_viel_verlauf'); assert.match(r.json.meldung, /zu umfangreich/)
+      }
+    } finally { Object.assign(COACH_GRENZEN, vorher) }
+    assert.equal((await vorschlag(anna, { minuten: 20 })).status, 200)
   })
 })
