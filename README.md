@@ -6,10 +6,12 @@ Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause
 
 - **Übungskatalog mit über 1.200 Ausführungen**, gefiltert nach den Geräten, die du wählst. Jede Ausführung trägt eine fachliche Prüfung mit Belegen, Dosierung je Stufe und Sicherheitshinweise.
 - **3D-Ansicht** für ausgewählte Übungen mit zwei Figuren, Geräten im gleichen Maßstab und Hinweisen zum Ein- und Ausatmen in jeder Phase.
-- **Coach**, der aus deinen Zielen, Sporttagen (Voreinstellung: Bouldern), Geräten und deinem Verlauf die Einheit für heute vorschlägt.
+- **Coach**, der aus deinen Zielen, Sporttagen (Voreinstellung: Bouldern), Geräten und deinem Verlauf die Einheit für heute vorschlägt. „Heute frei“, „Heute ist etwas anders“, Wunschtage, persönliche Erholungsabstände und freiwillige nächste Schritte gehören dazu.
+- **Eigene Einheiten** mit Vorschau (Geräte, Bereiche, Dauer), Fassungen und derselben Prüfung wie beim Vorschlag des Coachs; in der Einheit heute tauschen, auslassen oder ausblenden.
+- **Tests:** Grundtest, Zusatztests nach Zielen und Geräten, geführter Zugkrafttest und eine Auswertung über Termine.
 - **Training ohne Netz** am Handy: Einheit vorher laden, im Keller ohne Empfang erfassen, später abgleichen.
 - **Grifftraining mit Timer:** eigene Halte- und Intervallfolgen fürs Fingerboard, große Anzeige, unterscheidbare Signaltöne, hält bei Unterbrechungen sicher an; erst deine Rückmeldung schreibt in den Verlauf.
-- **Freiwilliges Profil** mit Messwerten, Verlaufskurven und Rückblick.
+- **Freiwilliges Profil** mit Messwerten (ab Werk verborgen), Verlaufskurven und Jahresrückblick.
 - **Eigene Übungen** anlegen und einem Admin zur Freigabe für alle schicken.
 - **Export** deiner Daten als CSV (öffnet direkt in Excel) und als PDF-Bericht.
 - **Anmeldung** mit lokalen Konten oder über Nextcloud bzw. jeden anderen OpenID-Connect-Anbieter. Es gibt kein Registrierungsformular; Konten legt der Admin an.

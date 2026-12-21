@@ -95,6 +95,9 @@ const pruefen = (b, text) => { if (!b) throw Error('Prüfung fehlgeschlagen: ' +
     await a.goto(basis + '/#profil')
     await a.waitForSelector('[data-meine-verbindungen]')
     pruefen((await a.textContent('[data-meine-verbindungen]')).includes('Ernährung'), 'Hinweis im Profil')
+    // Körperdaten sind ab Werk verborgen (Paket E2): erst der Hinweis, nach dem Einschalten der Wert
+    await a.waitForFunction(() => /gespeicherte Einträge sind verborgen/.test(document.body.textContent), null, { timeout: 30000 })
+    await a.check('input[data-messgruppe=gewicht]')
     await a.waitForFunction(() => document.body.textContent.includes('71,4'), null, { timeout: 30000 })
     await a.screenshot({ path: bild('profil'), fullPage: false })
     schritt('Anna sieht Verbindung und Messwert 71,4 kg')

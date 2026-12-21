@@ -200,7 +200,9 @@ export async function serverUebernehmen({ seit, gesendet, revs, ergebnisse, aend
         continue
       }
       // Hat sich die gesendete Fassung durchgesetzt (übernommen, oder im Konflikt mit der späteren Gerätezeit gewonnen)?
-      const eigen = r.status === 'ok' || (!!r.zeile && r.zeile.geaendert_geraet === g.geaendert_geraet)
+      // Der Server nennt den Gewinner (L11); bei gleicher Millisekunde gewinnt er, obwohl die Gerätezeiten gleich sind.
+      // Ohne Angabe (älterer Server) wie bisher an der Gerätezeit erkennen.
+      const eigen = r.status === 'ok' || (r.gewinner ? r.gewinner === 'geraet' : !!r.zeile && r.zeile.geaendert_geraet === g.geaendert_geraet)
       if (!unveraendert) {
         // Inzwischen erneut geändert: Korb bleibt. Hat sich die gesendete Fassung durchgesetzt, baut die neue auf deren Version
         // auf. Hat der Server gewonnen, baut sie auf der unterlegenen Fassung auf: alte Version behalten, damit der Server beim

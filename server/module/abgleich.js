@@ -22,7 +22,10 @@ const SOLL = {
     // Schritt 3e: Dosierstufe aus dem Katalog (bestimmt die Belastungsklasse je Bereich) und Intervall (Hänge mit Entlastung)
     stufe: { enum: ['leicht', 'regulaer', 'hoch'] },
     intervall: { type: 'object', additionalProperties: false, required: ['haenge', 'entlastung_s'], properties: {
-      haenge: { type: 'integer', minimum: 1, maximum: 50 }, entlastung_s: { type: 'integer', minimum: 0, maximum: 600 } } }
+      haenge: { type: 'integer', minimum: 1, maximum: 50 }, entlastung_s: { type: 'integer', minimum: 0, maximum: 600 } } },
+    // Paket A (0011): Aufbau am Drehboard (06_Grifftraining „Aufbau“): Seite des MonkeyTail, Griff dieser Seite, Neigung in Grad
+    board_seite: { type: 'integer', minimum: 1, maximum: 4 }, griff: { type: 'string', pattern: '^[a-z0-9_]{1,40}$' },
+    neigung_grad: { type: 'integer', minimum: 0, maximum: 90 }
   }
 }
 const DATUM = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', format: 'date' }
@@ -33,11 +36,15 @@ const UUID_MUSTER = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /** Übung einer Einheit oder Vorlage: Katalog-ID oder ID einer eigenen Übung. */
 const UEBUNG_ID = '^(UEB-[0-9]{6}(-A[0-9]+)?|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'
 const QUELLE_PASST = { katalog: new RegExp(KATALOG_ID), eigene: new RegExp(UUID_MUSTER) }
+/** Gruppen der Körperdaten im Profil (Paket E2, 07_Entwicklung §4): Gewicht, Umfänge, weitere (Körperfett, Ruhepuls). */
+export const MESSGRUPPEN = ['gewicht', 'umfang', 'weitere']
 const LISTE_TEXT = (n, max) => ({ type: 'array', maxItems: n, items: { type: 'string', minLength: 1, maxLength: max, pattern: '\\S' } })
 /** Felder einer eigenen Übung wie im Katalog (A9); Muskeln, Geräte und Orte stehen in eigenen Spalten. */
 export const EIGENE_DATEN = {
   type: 'object', additionalProperties: false, properties: {
     art: { enum: Object.keys(ARTEN) }, seite: { enum: Object.keys(SEITEN) },
+    // Sprache der Texte (Anforderung „Sprache der App“, Paket E2); fehlt sie, setzt der Server de
+    sprache: { type: 'string', pattern: '^[a-z]{2,3}(-[A-Z]{2})?$' },
     level: { type: 'integer', minimum: 1, maximum: 5 }, technik: { type: 'integer', minimum: 1, maximum: 5 },
     aliase: LISTE_TEXT(10, 120), voraussetzung: { type: 'string', maxLength: 1000 }, start: { type: 'string', maxLength: 2000 },
     phasen: { type: 'array', maxItems: 12, items: { type: 'object', required: ['nr', 'phase'], additionalProperties: false, properties: {
@@ -68,7 +75,7 @@ export const TABELLEN = {
   profil: {
     festeId: 'benutzer',
     // Seit Migration 0006: ältere App-Stände senden diese Felder nicht; dann bleibt der Wert auf dem Server (neu: leer).
-    optional: { beschwerden: [], auflagen: [] },
+    optional: { beschwerden: [], auflagen: [], messwerte: [], hoehepunkte: {} },
     // Bei gleichzeitiger Änderung zweier Geräte gehen Beschwerden (Sicherheitsfilter des Coachs) nie verloren: vereinigen.
     vereinigen: ['beschwerden'],
     spalten: {
@@ -80,13 +87,26 @@ export const TABELLEN = {
       // Schritt 3e: Beschwerdebegriffe des Katalogs und einmal bestätigte Auflagen der fachlichen Prüfung (Migration 0006)
       beschwerden: ['liste', { type: 'array', maxItems: 40, uniqueItems: true, items: { type: 'string', pattern: '^B-[A-Z]{1,3}$' } }],
       auflagen: ['liste', { type: 'array', maxItems: 20, uniqueItems: true, items: { type: 'string', pattern: '^A-[A-Z]{2,20}$' } }],
-      notiz: ['text', TEXT(2000)]
+      notiz: ['text', TEXT(2000)],
+      // Paket E2 (Migration 0013): sichtbare Gruppen der Körperdaten (ab Werk keine) und eigener Höhepunkt je Kalenderjahr
+      messwerte: ['liste', { type: 'array', maxItems: 3, uniqueItems: true, items: { enum: MESSGRUPPEN } }],
+      hoehepunkte: ['json', { type: 'object', maxProperties: 100, propertyNames: { pattern: '^[0-9]{4}$' }, additionalProperties: {
+        // Gespeichert sind Art und Bezug; den Text erzeugt die Anzeige jedes Mal neu (gemeinsam/auswertung.js, hoehepunktAufloesen).
+        // Nur der eigene Höhepunkt trägt Text.
+        type: 'object', required: ['art'], additionalProperties: false, properties: {
+          art: { enum: ['ziel', 'test', 'uebung', 'wiedereinstieg', 'eigener'] }, ref: { type: 'string', minLength: 1, maxLength: 200 },
+          text: { type: 'string', minLength: 1, maxLength: 300, pattern: '\\S' } },
+        if: { properties: { art: { const: 'eigener' } } }, then: { required: ['text'] }, else: { required: ['ref'] } } }]
     }
   },
   messwert: {
+    // Paket E2 (Migration 0013): ältere App-Stände und verbundene Apps senden Stelle, Seite, Bedingung und Ausblenden nicht.
+    optional: { stelle: null, seite: null, bedingung: null, ausgeblendet: false },
     spalten: {
       art: ['text', { type: 'string', pattern: '^[a-z_]{1,40}$' }], wert: ['zahl', { type: 'number', minimum: 0, maximum: 99999 }],
-      einheit: ['text', { type: 'string', pattern: '^[a-z%/]{1,10}$' }], gemessen_am: ['zeit', ZEIT], notiz: ['text', TEXT(500)]
+      einheit: ['text', { type: 'string', pattern: '^[a-z%/]{1,10}$' }], gemessen_am: ['zeit', ZEIT], notiz: ['text', TEXT(500)],
+      stelle: ['text', n({ type: 'string', minLength: 1, maxLength: 60, pattern: '\\S' })], seite: ['text', { enum: ['links', 'rechts', null] }],
+      bedingung: ['text', TEXT(120)], ausgeblendet: ['bool', { type: 'boolean' }]
     }
   },
   // Etappe 5 (Migration 0005): eigene Übung. Die App setzt nur privat oder eingereicht; freigegeben und abgelehnt, die
@@ -104,12 +124,39 @@ export const TABELLEN = {
     zusatz: (alt, daten) => (daten.status === 'eingereicht' && alt?.status !== 'eingereicht' ? { eingereicht_am: new Date(), begruendung: null, geprueft_von: null, geprueft_am: null }
       : daten.status === 'privat' && alt && alt.status !== 'privat' ? { begruendung: null, geprueft_von: null, geprueft_am: null } : {})
   },
+  // Etappe 4: Coach (Migration 0004). Steht vor vorlage, damit ein neues Ziel und eine Vorlage mit Bezug darauf im selben
+  // Abgleich ankommen, ohne dass der weiche Bezug verloren geht (Review A R2).
+  ziel: {
+    // Paket E1 (0012): Ausgangswert, Erfolge, „Andere Vorbereitung“; ältere App-Stände senden sie nicht (Wert bleibt erhalten).
+    optional: { ausgangswert: null, erfolge: [], vorbereitung_ab: null },
+    spalten: {
+      art: ['text', { enum: ['kraft', 'gewicht', 'schwaeche', 'ausdauer', 'beweglichkeit', 'gleichgewicht', 'bouldern', 'eigenes'] }],
+      text: ['text', TEXT(500)], beobachtung: ['text', TEXT(500)], fokus: ['liste', MUSKELN],
+      rang: ['int', { type: 'integer', minimum: 1, maximum: 100 }], aktiv: ['bool', { type: 'boolean' }], abschluss: ['zeit', n(ZEIT)],
+      ausgangswert: ['text', TEXT(500)],
+      erfolge: ['json', { type: 'array', maxItems: 20, items: { type: 'object', required: ['am'], additionalProperties: false, properties: {
+        am: ZEIT, kriterium: n({ type: 'string', maxLength: 500 }), ausgangswert: n({ type: 'string', maxLength: 500 }) } } }],
+      vorbereitung_ab: ['zeit', n(ZEIT)]
+    }
+  },
   vorlage: {
-    bezug: { ort_id: 'ort' },
+    // Paket A (0011): Fassung und Ziel. Ältere App-Stände senden beides nicht; dann bleibt der Wert auf dem Server.
+    bezug: { ort_id: 'ort', ziel_id: 'ziel' }, weich: ['ziel_id'],
+    optional: { fassung: 1, ziel_id: null },
     spalten: {
       name: ['text', { type: 'string', minLength: 1, maxLength: 80, pattern: '\\S' }], art: ['text', { enum: ['einheit', 'grifftraining'] }],
       ort_id: ['text', n(UUID)], bloecke: ['json', { type: 'array', maxItems: 60, items: BLOCK }],
-      entwurf: ['bool', { type: 'boolean' }], notiz: ['text', TEXT(2000)]
+      entwurf: ['bool', { type: 'boolean' }], notiz: ['text', TEXT(2000)],
+      fassung: ['int', { type: 'integer', minimum: 1, maximum: 1000000 }], ziel_id: ['text', n(UUID)]
+    },
+    // Die Fassung steigt mit jeder Änderung der Blöcke und fällt nie (06_Eigene_Einheiten Schritt 6): Die App zählt selbst
+    // hoch (ohne Netz sichtbar); hat sie einen älteren Stand oder zählt sie nicht (älterer App-Stand), setzt der Server nach.
+    // Die Spalte gehört zu den Daten (kein weiterer Zusatz), deshalb wird der Wert dort gesetzt.
+    zusatz: (alt, daten) => {
+      const vorher = alt?.fassung ?? 1
+      const geaendert = !!alt && kanon('json', alt.bloecke) !== kanon('json', daten.bloecke)
+      daten.fassung = Math.min(1000000, Math.max(daten.fassung ?? 1, vorher + (geaendert ? 1 : 0)))
+      return {}
     }
   },
   einheit: {
@@ -129,8 +176,13 @@ export const TABELLEN = {
       einheit_id: ['text', UUID], reihenfolge: ['int', { type: 'integer', minimum: 0, maximum: 1000 }],
       uebung_quelle: ['text', { enum: ['katalog', 'eigene', 'frei'] }], uebung_id: ['text', n({ type: 'string', pattern: UEBUNG_ID })],
       uebung_version: ['text', TEXT(20)], name: ['text', { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' }],
-      soll: ['json', SOLL], notiz: ['text', TEXT(1000)]
-    }
+      soll: ['json', SOLL], notiz: ['text', TEXT(1000)],
+      // Paket A (0011): Stand für heute: Block der Vorlage (Index), heute ausgelassen, für heute verworfene Ausführungen (Tausch)
+      heute: ['json', { type: 'object', additionalProperties: false, properties: {
+        block: { type: ['integer', 'null'], minimum: 0, maximum: 59 }, ausgelassen: { type: 'boolean' },
+        verworfen: { type: 'array', maxItems: 20, uniqueItems: true, items: { type: 'string', pattern: UEBUNG_ID } } } }]
+    },
+    optional: { heute: {} }
   },
   satz: {
     bezug: { einheit_uebung_id: 'einheit_uebung' },
@@ -149,43 +201,59 @@ export const TABELLEN = {
     schluessel: 'ausfuehrung_id',
     spalten: { ausfuehrung_id: ['text', UUID], gewaehlt: ['bool', { type: 'boolean' }] }
   },
-  // Etappe 4: Coach (Migration 0004)
-  ziel: {
-    spalten: {
-      art: ['text', { enum: ['kraft', 'gewicht', 'schwaeche', 'ausdauer', 'beweglichkeit', 'gleichgewicht', 'bouldern', 'eigenes'] }],
-      text: ['text', TEXT(500)], beobachtung: ['text', TEXT(500)], fokus: ['liste', MUSKELN],
-      rang: ['int', { type: 'integer', minimum: 1, maximum: 100 }], aktiv: ['bool', { type: 'boolean' }], abschluss: ['zeit', n(ZEIT)]
-    }
-  },
   sporttag: {
+    optional: { bereiche: [] },
     spalten: {
       art: ['text', { enum: ['bouldern', 'andere'] }], name: ['text', TEXT(80)], datum: ['datum', DATUM], beginn: ['zeit', n(ZEIT)], ende: ['zeit', n(ZEIT)],
       status: ['text', { enum: ['geplant', 'stattgefunden', 'ausgefallen'] }], intensitaet: ['text', { enum: ['leicht', 'regulaer', 'sehr_fordernd', null] }],
-      gemeldet_am: ['zeit', n(ZEIT)], notiz: ['text', TEXT(500)]
+      gemeldet_am: ['zeit', n(ZEIT)], notiz: ['text', TEXT(500)],
+      bereiche: ['liste', { type: 'array', maxItems: 8, uniqueItems: true, items: { enum: ['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf', 'nacken'] } }]
     }
   },
   test_ergebnis: {
     bezug: { einheit_uebung_id: 'einheit_uebung' }, weich: ['einheit_uebung_id'],
     spalten: {
-      durchgang_id: ['text', n(UUID)], test: ['text', { type: 'string', pattern: '^(knie_wand|wandliegestuetz|aufstehen_30s|zusatz_[AB][0-9])$' }],
+      durchgang_id: ['text', n(UUID)], test: ['text', { type: 'string', pattern: '^(knie_wand|wandliegestuetz|aufstehen_30s|zusatz_[AB][1-7]|einschaetzung)$' }],
       seite: ['text', { enum: ['links', 'rechts', null] }], wert: ['zahl', n({ type: 'number', minimum: 0, maximum: 99999 })],
       einheit: ['text', n({ type: 'string', pattern: '^[a-z%/]{1,10}$' })],
       status: ['text', { enum: ['abgeschlossen', 'teilweise', 'unsicher', 'ausgelassen', 'abgebrochen'] }],
-      bedingungen: ['json', { type: 'object', maxProperties: 12, additionalProperties: false, properties: {
+      // Paket F (4b): Bedingungen der Zusatzkarten, A2, Herkunft und Entscheidung zum Seitenbefund (gemeinsam/coach/tests.js)
+      bedingungen: ['json', { type: 'object', maxProperties: 24, additionalProperties: false, properties: {
         fussabstand_cm: { type: 'number', minimum: 0, maximum: 500 }, sitzhoehe_cm: { type: 'number', minimum: 0, maximum: 200 },
         zaehlweise: { enum: ['selbst', 'zweite_person'] }, anstrengung: { enum: ['leicht', 'mittel', 'schwer', 'unsicher'] },
         gleich_wie_letztes: { enum: ['ja', 'anders', 'weiss_nicht'] }, abbruchgrund: { type: 'string', maxLength: 200 },
-        teilwert: { type: 'number', minimum: 0, maximum: 100000 }, sekunden: { type: 'integer', minimum: 0, maximum: 3600 } } }],
+        teilwert: { type: 'number', minimum: 0, maximum: 100000 }, sekunden: { type: 'integer', minimum: 0, maximum: 3600 },
+        quelle: { enum: ['test', 'training', 'selbst'] }, variante: { type: 'string', pattern: '^[a-z0-9_]{1,40}$' },
+        geraet: { type: 'string', maxLength: 80 }, griff: { type: 'string', maxLength: 80 }, sitz: { type: 'string', maxLength: 80 },
+        unterstuetzung: { type: 'string', maxLength: 80 }, armwinkel: { type: 'string', maxLength: 40 }, griffart: { type: 'string', maxLength: 40 },
+        passage: { type: 'string', maxLength: 80 }, probe: { type: 'boolean' }, last_kg: { type: 'number', minimum: 0, maximum: 1000 }, wdh: { type: 'integer', minimum: 0, maximum: 1000 },
+        ausfuehrung: { enum: ['wie_vereinbart', 'veraendert', 'unsicher'] }, endregel: { enum: ['geplant', 'offen'] },
+        stoppgrund: { enum: ['unsicher_naechste', 'geplant', 'griff_muede', 'unterbrochen', 'beschwerden', 'anderer'] },
+        ergebnis: { type: 'string', pattern: '^[a-z_]{1,30}$' }, ergebnis2: { type: 'string', pattern: '^[a-z_]{1,30}$' },
+        strecke_m: { type: 'number', minimum: 0, maximum: 100000 }, pausen: { type: 'integer', minimum: 0, maximum: 100 },
+        stufe: { type: 'number', minimum: 0, maximum: 100 }, frequenz: { type: 'number', minimum: 0, maximum: 300 },
+        zeitgrenze_s: { type: 'integer', minimum: 1, maximum: 600 }, schritte: { type: 'integer', minimum: 0, maximum: 20 },
+        tiefe_mm: { type: 'number', minimum: 0, maximum: 200 }, soll: { type: 'integer', minimum: 1, maximum: 50 },
+        halte_s: { type: 'integer', minimum: 1, maximum: 600 }, pause_s: { type: 'integer', minimum: 0, maximum: 1800 },
+        einschaetzung: { enum: ['regelmaessig', 'gelegentlich', 'kaum', 'weiss_nicht'] },
+        hinweis: { enum: ['uebernommen', 'spaeter', 'nicht'] }, nebenziel_id: UUID } }],
       gemessen_am: ['zeit', ZEIT], einheit_uebung_id: ['text', n(UUID)], notiz: ['text', TEXT(500)]
     }
   },
   coach_zustand: {
     schluessel: 'schluessel',
     spalten: {
-      schluessel: ['text', { type: 'string', pattern: `^(ausblenden:${UEB}|abstand:${UEB}|abschnitt|test_hinweis)$` }],
+      // Paket E1: heute (frei, Geräte), wunsch (Tage, Zeitfenster, Häufigkeit), rueckfrage:<Sporttag> (Antwort „Unklar“),
+      // neubewertung:<Ausführung> (ab). Paket A: ausblenden:GRU-… (Familie).
+      schluessel: ['text', { type: 'string', pattern: `^(ausblenden:${UEB}|ausblenden:GRU-[0-9]{3,6}|abstand:${UEB}|neubewertung:${UEB}|rueckfrage:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|abschnitt|test_hinweis|heute|wunsch)$` }],
       daten: ['json', { type: 'object', maxProperties: 10, additionalProperties: false, properties: {
         aus: { type: 'boolean' }, angenommen: { type: 'boolean' }, grenze_h: { type: 'integer', minimum: 0, maximum: 400 },
-        vorbelastung: { enum: ['bouldern', 'training'] }, ab: ZEIT, gezeigt: ZEIT, grund: { type: 'string', maxLength: 200 } } }]
+        vorbelastung: { enum: ['bouldern', 'training'] }, ab: ZEIT, gezeigt: ZEIT, grund: { type: 'string', maxLength: 200 },
+        frei: { type: 'boolean' }, geraete: { type: 'array', maxItems: 60, uniqueItems: true, items: UUID },
+        tage: { type: 'array', maxItems: 7, uniqueItems: true, items: { type: 'integer', minimum: 0, maximum: 6 } },
+        fenster: { type: 'array', maxItems: 14, items: { type: 'object', required: ['tag', 'von', 'bis'], additionalProperties: false, properties: {
+          tag: { type: 'integer', minimum: 0, maximum: 6 }, von: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }, bis: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' } } } },
+        haeufigkeit: n({ type: 'integer', minimum: 1, maximum: 7 }), antwort: { enum: ['unklar'] } } }]
     }
   },
   entscheidung: {
@@ -207,9 +275,13 @@ for (const d of Object.values(TABELLEN)) {
   const namen = Object.keys(d.spalten)
   d.schema = { type: 'object', additionalProperties: false, required: namen.filter(k => !(k in (d.optional || {}))), properties: Object.fromEntries(namen.map(k => [k, d.spalten[k][1]])) }
 }
-const MESSARTEN = ['gewicht', 'umfang_taille', 'umfang_huefte', 'umfang_brust', 'umfang_oberarm', 'umfang_oberschenkel', 'koerperfett', 'ruhepuls']
+const MESSARTEN = ['gewicht', 'umfang', 'koerperfett', 'ruhepuls']
 const MESSEINHEIT = { gewicht: 'kg', koerperfett: '%', ruhepuls: 'bpm' }
 export const MESSWERTE = Object.fromEntries(MESSARTEN.map(a => [a, MESSEINHEIT[a] || 'cm']))
+/** Feste Umfangsarten bis 0.10 (Migration 0013 wandelt sie): von verbundenen Apps weiter angenommen, als art umfang mit Stelle. */
+export const ALTE_UMFAENGE = { umfang_taille: 'Taille', umfang_huefte: 'Hüfte', umfang_brust: 'Brust', umfang_oberarm: 'Oberarm', umfang_oberschenkel: 'Oberschenkel' }
+/** Messart → Gruppe der Körperdaten (profil.messwerte). */
+export const messGruppe = (art) => (art === 'gewicht' ? 'gewicht' : art === 'umfang' ? 'umfang' : 'weitere')
 
 /** Kanonische Form eines Werts für den Vergleich (Zahlen aus numeric, Zeiten, JSON mit sortierten Schlüsseln). */
 function kanon(typ, v) {
@@ -319,8 +391,9 @@ async function kinderWiederherstellen(c, tabelle, id, zeit) {
 
 const MB = 1024 * 1024
 /**
- * Grenzen je Person (ASVS 2.4.1; Audit M14, Prüfbericht S3). Je Tabelle höchstens `zeilen` Zeilen (Grabsteine zählen mit)
- * und `byte` Byte in Text- und JSON-Feldern (Spalte groesse, Migration 0010). Ist eine Grenze erreicht, legt der Abgleich
+ * Grenzen je Person (ASVS 2.4.1; Audit M14, Prüfbericht S3). Je Tabelle höchstens `zeilen` Zeilen (Grabsteine zählen mit,
+ * bei eigenen Übungen nur die der letzten `grabsteine.tage` Tage, siehe gezaehlt) und `byte` Byte in Text- und JSON-Feldern
+ * (Spalte groesse, Migration 0010). Ist eine Grenze erreicht, legt der Abgleich
  * dort nichts Neues an und lässt vorhandene Zeilen nicht weiter wachsen; ändern, kürzen und löschen gehen weiter.
  * `zeilen` ist die Obergrenze für alle Tabellen, `tabellen` setzt niedrigere Werte, wo der Bedarf klein oder die Zeile
  * groß sein kann. Bemessen am Bedarf vieler Jahre Training mit Reserve (Begründung je Tabelle unten).
@@ -331,8 +404,11 @@ export const GRENZEN = {
   tabellen: {
     // 5 Messungen am Tag über 10 Jahre; Text je Messwert rund 15 Byte (Art, Einheit), Notizen selten
     messwert: { zeilen: 20_000, byte: 2 * MB },
-    // üblich einige Dutzend zu 2–5 KB; erlaubt sind je Übung 60 KB (Grabsteine bleiben, aufbewahrung.js)
-    eigene_uebung: { zeilen: 500, byte: 4 * MB },
+    // üblich einige Dutzend zu 2–5 KB; erlaubt sind je Übung 60 KB. Grabsteine zählen 30 Tage als Zeile mit (so lange behalten
+    // sie ihren Inhalt); danach entfernt sie aufbewahrung.js oder verschlankt sie, wenn der Coach sie für den Verlauf braucht
+    // (rund 0,1–1 KB), auf höchstens grabsteine.zeilen je Person. Ihre Byte zählen immer gegen die 4 MB. Löschen und neu
+    // anlegen schafft so nie mehr als 500 Zeilen in 30 Tagen, und der Speicher bleibt begrenzt (Abgleich L13).
+    eigene_uebung: { zeilen: 500, byte: 4 * MB, grabsteine: { tage: 30, zeilen: 2000 } },
     // üblich einige Dutzend zu 1–2 KB; eine Vorlage kann bis rund 180 KB haben (60 Blöcke mit Text)
     vorlage: { zeilen: 500, byte: 4 * MB },
     // 2 Einheiten am Tag über 27 Jahre; Text je Einheit rund 50 Byte, Notiz bis 2.000 Zeichen
@@ -350,6 +426,20 @@ export const GRENZEN = {
     // je Entscheidung rund 2 KB (gemessen 1,9–2,3 KB): 32 MB reichen für rund 15.000 Entscheidungen
     entscheidung: { zeilen: 20_000, byte: 32 * MB }
   }
+}
+/**
+ * Zählt die Zeile gegen die Zeilengrenze ihrer Tabelle? Alte Grabsteine eigener Übungen nicht (GRENZEN, Abgleich L13); ihre
+ * Byte zählen immer (sonst ließe sich ein alter Grabstein unbegrenzt füllen). jetzt: Zeit der Datenbank in ms (korbSchreiben),
+ * die Frist in Stunden wie in gezaehltSql (ohne Sprung bei der Sommerzeit).
+ */
+export function gezaehlt(tabelle, zeile, jetzt = Date.now()) {
+  const g = GRENZEN.tabellen[tabelle]?.grabsteine
+  return !(g && zeile.geloescht_am && jetzt - new Date(zeile.geloescht_am).getTime() > g.tage * 86_400_000)
+}
+/** Bedingung in SQL wie gezaehlt (für die Zahl der Zeilen je Person). */
+function gezaehltSql(tabelle) {
+  const g = GRENZEN.tabellen[tabelle]?.grabsteine
+  return g ? `geloescht_am IS NULL OR geloescht_am >= now() - make_interval(hours => ${Number(g.tage) * 24})` : 'true'
 }
 /** Wirksame Grenzen einer Tabelle. */
 export function grenzeFuer(tabelle) {
@@ -406,10 +496,15 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   let alt = (await c.query(`SELECT * FROM ${e.tabelle} WHERE id = $1 FOR UPDATE`, [id])).rows[0]
   if (alt && alt.benutzer_id !== ich) throw new Abgelehnt('abgleich.fremd')
   /** Grenzen der Tabelle nach dem Schreiben (Prüfbericht S3): Wächst die Größe darüber, wird der Eintrag abgelehnt. */
+  // Zeilen zählt nur, was gezaehlt() zählt: Wird ein alter Grabstein einer eigenen Übung wiederhergestellt, ist das eine neue
+  // Zeile. Byte zählen immer.
   const buchen = (vorher, z) => {
+    const jetzt = menge?.jetzt ?? Date.now()
+    const war = !!vorher && gezaehlt(e.tabelle, vorher, jetzt), ist = gezaehlt(e.tabelle, z, jetzt)
     const byte = (z.groesse ?? 0) - (vorher?.groesse ?? 0)
+    if (menge && vorher && ist && !war && menge.zeilen >= menge.grenze.zeilen) throw new Abgelehnt('abgleich.grenze')
     if (menge && byte > 0 && menge.byte + byte > menge.grenze.byte) throw new Abgelehnt('abgleich.grenze')
-    Object.assign(buchung, { neu: !vorher, byte })
+    Object.assign(buchung, { neu: ist && !war, byte })
     return z
   }
 
@@ -426,7 +521,13 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   } else if (!e.geloescht) throw new Abgelehnt('abgleich.schema')
   if (daten && e.tabelle === 'einheit_uebung' && (daten.uebung_quelle === 'frei') !== (daten.uebung_id === null)) throw new Abgelehnt('abgleich.schema')
   if (daten && e.tabelle === 'einheit_uebung' && daten.uebung_quelle !== 'frei' && !QUELLE_PASST[daten.uebung_quelle].test(daten.uebung_id)) throw new Abgelehnt('abgleich.schema')
-  if (daten && e.tabelle === 'messwert' && MESSWERTE[daten.art] !== daten.einheit) throw new Abgelehnt('abgleich.schema')
+  if (daten && e.tabelle === 'messwert') {
+    if (Object.hasOwn(ALTE_UMFAENGE, daten.art)) { daten.stelle ??= ALTE_UMFAENGE[daten.art]; daten.art = 'umfang' }
+    if (typeof daten.stelle === 'string') daten.stelle = daten.stelle.replace(/\s+/g, ' ').trim() || null
+    if (MESSWERTE[daten.art] !== daten.einheit || (daten.art === 'umfang') !== (daten.stelle != null) || (daten.seite && daten.art !== 'umfang')) throw new Abgelehnt('abgleich.schema')
+  }
+  // Sprache der Texte einer eigenen Übung (Paket E2): Voreinstellung de, auch für ältere App-Stände
+  if (daten && e.tabelle === 'eigene_uebung' && !daten.daten.sprache) daten.daten = { ...daten.daten, sprache: 'de' }
   if (daten && e.tabelle === 'einheit' && daten.beendet_am && new Date(daten.beendet_am) < new Date(daten.begonnen_am)) throw new Abgelehnt('abgleich.schema')
 
   // Feste IDs: Profil = eigener Benutzer, Rückmeldung = eigene Übung einer Einheit.
@@ -507,7 +608,7 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   if (geraet && (!alt.geaendert_geraet || geraet > alt.geaendert_geraet)) {
     if (daten) for (const k of d.vereinigen || []) daten[k] = vereint(k)
     await konfliktMerken(c, ich, e.tabelle, id, 'geraet', altDaten, !!alt.geloescht_am, alt.geaendert_geraet)
-    return { status: 'konflikt', zeile: await schreiben() }
+    return { status: 'konflikt', gewinner: 'geraet', zeile: await schreiben() }
   }
   await konfliktMerken(c, ich, e.tabelle, id, 'server', daten ?? altDaten, loeschen, geraet)
   // Der Server gewinnt (Prüfbericht S1): Einträge, die nur das Gerät in diesen Listen hatte, kommen in die Zeile des Servers,
@@ -517,9 +618,9 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   if (neu.length) {
     const { rows: [z] } = await c.query(`UPDATE ${e.tabelle} SET herkunft = $2${neu.map((k, i) => `, ${k} = $${i + 3}`).join('')} WHERE id = $1 RETURNING *`,
       [id, herkunft, ...neu.map(vereint)])
-    return { status: 'konflikt', zeile: buchen(alt, z) }
+    return { status: 'konflikt', gewinner: 'server', zeile: buchen(alt, z) }
   }
-  return { status: 'konflikt', zeile: alt }
+  return { status: 'konflikt', gewinner: 'server', zeile: alt }
 }
 
 /**
@@ -529,12 +630,13 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
 export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') {
   const reihe = aenderungen.map((e, i) => ({ e, i })).sort((a, b) => NAMEN.indexOf(a.e.tabelle) - NAMEN.indexOf(b.e.tabelle) || a.i - b.i)
   const ergebnisse = new Array(aenderungen.length)
-  // Menge je Tabelle (Zeilen und Byte der Person, Grabsteine zählen mit), fortgeschrieben mit jedem Eintrag dieser Anfrage:
+  // Menge je Tabelle (Zeilen und Byte der Person, Grabsteine zählen mit, siehe gezaehlt), fortgeschrieben mit jedem Eintrag dieser Anfrage:
   // An der Grenze nur noch vorhandene Zeilen ändern, keine neuen und kein Wachstum (GRENZEN).
   const mengen = new Map()
+  const { rows: [{ ms }] } = await c.query(`SELECT (extract(epoch FROM now()) * 1000)::float8 AS ms`)
   for (const t of new Set(aenderungen.map(e => e.tabelle))) {
-    const { rows: [m] } = await c.query(`SELECT count(*)::int AS zeilen, coalesce(sum(groesse), 0)::bigint AS byte FROM ${t} WHERE benutzer_id = $1`, [ich])
-    mengen.set(t, { zeilen: m.zeilen, byte: Number(m.byte), grenze: grenzeFuer(t) })
+    const { rows: [m] } = await c.query(`SELECT (count(*) FILTER (WHERE ${gezaehltSql(t)}))::int AS zeilen, coalesce(sum(groesse), 0)::bigint AS byte FROM ${t} WHERE benutzer_id = $1`, [ich])
+    mengen.set(t, { zeilen: m.zeilen, byte: Number(m.byte), grenze: grenzeFuer(t), jetzt: ms })
   }
   for (const { e, i } of reihe) {
     const menge = mengen.get(e.tabelle), buchung = { neu: false, byte: 0 }
@@ -544,7 +646,9 @@ export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') 
       await c.query('RELEASE SAVEPOINT eintrag')
       menge.zeilen += buchung.neu ? 1 : 0
       menge.byte += buchung.byte
-      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: r.status, zeile: r.zeile ? ausgabe(e.tabelle, r.zeile) : null }
+      // gewinner (L11): welche Fassung im Konflikt gilt; die App erkennt ihren Sieg sonst nur an der Gerätezeit, die bei
+      // gleicher Millisekunde auf beiden Seiten gleich ist (Gleichstand: Server).
+      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: r.status, ...(r.gewinner ? { gewinner: r.gewinner } : {}), zeile: r.zeile ? ausgabe(e.tabelle, r.zeile) : null }
     } catch (err) {
       await c.query('ROLLBACK TO SAVEPOINT eintrag')
       // Verstöße gegen Regeln der Datenbank (CHECK, Fremdschlüssel, NOT NULL) und Datenfehler (SQLSTATE-Klasse 22, etwa NUL in
@@ -554,7 +658,7 @@ export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') 
       if (!schluessel) throw err
       if (err instanceof Abgelehnt && err.konflikt?.daten && err.zeile)
         await konfliktMerken(c, ich, e.tabelle, e.id, 'server', err.konflikt.daten, err.konflikt.geloescht, e.geaendert_geraet ? new Date(e.geaendert_geraet) : null)
-      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: 'abgelehnt', fehler: schluessel, zeile: err instanceof Abgelehnt && err.zeile ? ausgabe(e.tabelle, err.zeile) : null }
+      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: 'abgelehnt', fehler: schluessel, ...(err instanceof Abgelehnt && err.zeile ? { gewinner: 'server' } : {}), zeile: err instanceof Abgelehnt && err.zeile ? ausgabe(e.tabelle, err.zeile) : null }
     }
   }
   return ergebnisse
@@ -619,7 +723,7 @@ export default async function (app) {
           daten: { type: ['object', 'null'] }, geaendert_geraet: { ...ZEIT, type: ['string', 'null'] }, geloescht: { type: 'boolean' } } } } } },
       response: { 200: { type: 'object', properties: {
         ergebnisse: { type: 'array', items: { type: 'object', properties: {
-          tabelle: { type: 'string' }, id: { type: 'string' }, status: { type: 'string' }, fehler: { type: 'string' }, zeile: { ...ZEILE, type: ['object', 'null'] } } } },
+          tabelle: { type: 'string' }, id: { type: 'string' }, status: { type: 'string' }, fehler: { type: 'string' }, gewinner: { enum: ['geraet', 'server'] }, zeile: { ...ZEILE, type: ['object', 'null'] } } } },
         aenderungen: { type: 'array', items: ZEILE }, stand: { type: 'integer' }, mehr: { type: 'boolean' }, voll: { type: 'boolean' }, bereinigt: { type: 'integer' }, konflikte: { type: 'integer' } } } }
     }
   }, async (req) => {

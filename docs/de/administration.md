@@ -2,7 +2,7 @@
 
 [Übersicht](../../README.md) · [Installation](installation.md) · [Betrieb](betrieb.md) · Administration · [Handbuch](handbuch.md) · [Schnittstelle](schnittstelle.md) · [Entwickeln](entwickeln.md)
 
-Admins finden ihre Bereiche in der App unter **Mehr** (am Handy unten rechts „⋯“, am großen Bildschirm in der Kopfzeile): Eingereichte Übungen, Gerätebestand, Katalog, Benutzer, Verbindungen, Sicherungen.
+Admins finden ihre Bereiche in der App unter **Mehr** (am Handy unten rechts „⋯“, am großen Bildschirm in der Kopfzeile): Eingereichte Übungen, Gerätebestand, Katalog, Benutzer, Verbindungen, Sicherungen. Die Seite **Lizenzen und Nennungen** steht dort für alle Personen; sie kommt mit dem Image und braucht keine Pflege.
 
 ## Rollen
 
@@ -32,7 +32,7 @@ Der Admin pflegt, was es in der Installation gibt; jede Person wählt daraus, wo
 1. **Orte anlegen:** z. B. „Keller“ (drinnen) und „Garten“ (draußen). Ein Ort kann den Ortsstatus des Katalogs übernehmen (`Keller` oder `Garten`); dann gelten die Angaben des Katalogs, ob eine Übung dort grundsätzlich möglich ist.
 2. **Geräte eintragen:** Art des Geräts (z. B. Kurzhanteln, Kraftstation, Sprossenwand, Turnringe, Griffbrett, Widerstandsbänder), Name, Hersteller, Modell, Link zum Produkt (nur `https://`) und Beschreibung. Hersteller, Modell und Link sehen alle; so kann sich jemand dasselbe Gerät besorgen.
 3. **Funktionen:** Ein Gerät hat eine oder mehrere Funktionen, z. B. hat eine Kraftstation geführte Stange, Butterfly, oberen und unteren Kabelzug, Klimmzugrahmen und Bank. Jede Person wählt Funktionen einzeln. Neue Geräte sind für alle zuerst abgewählt.
-4. **Sperren:** Ein Gerät oder eine Funktion lässt sich für alle sperren (z. B. defekt), mit einem Grund, den nur Admins sehen.
+4. **Sperren:** Ein Gerät oder eine Funktion lässt sich für alle sperren (z. B. defekt), mit einem Grund, den nur Admins sehen. Ist ein Gerät nur heute für eine Person nicht nutzbar, stellt sie das selbst ein (**Heute nicht verfügbar**, gilt nur für sie und nur bis Tagesende).
 
 Wird ein Ort oder Gerät gelöscht, bleiben Einheiten und Vorlagen erhalten; der Bezug wird leer.
 

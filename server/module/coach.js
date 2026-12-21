@@ -8,6 +8,7 @@ import { bewertungLesen, statusJeOrt } from './katalog.js'
 import { entscheide, eingabeAusZeilen, lokal, zoneGueltig, VERLAUF_TAGE } from '../../gemeinsam/coach/index.js'
 import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
 import { KURZ as EIGENE_KURZ } from './eigene.js'
+import { heuteZustand, ohneGeraete, vereinigt } from '../../gemeinsam/coach/alltag.js'
 
 const UUID = { type: 'string', format: 'uuid' }
 // Einen Tag mehr als der Coach liest: eingabeAusZeilen schneidet in App und Server gleich auf VERLAUF_TAGE zu.
@@ -51,6 +52,45 @@ export function coachUebersicht(katalog) {
     muskeln_sekundaer: u.muskeln_sekundaer, animation: u.animation, coach: u.coach, waehlbar: u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' }))
 }
 
+/**
+ * Bedarf an Geräten je Ort für „Heute nicht verfügbar“ (02_Geraeteprofil; Paket E1): die heute gewählten, nicht gesperrten
+ * Geräte je Funktion und je verfügbarer Ausführung die Alternativen, die damit gehen (wie bewerten in katalog/regeln.js mit der
+ * Bank als Zusatz außer im Garten). Server und App filtern damit gleich (alltag.js: ohneGeraete); die App bekommt ihn mit /offline.
+ * Ergebnis {geraete: [{id, name, ort_id}], je: {ort_id: {anbieter, alternativen, uebungen}}}
+ */
+export async function bedarfJeOrt(db, ich, katalog, orte) {
+  const { rows } = await db.query(`SELECT g.id, g.name, g.ort_id, a.funktion FROM geraet g JOIN geraet_ausfuehrung a ON a.geraet_id = g.id
+      JOIN geraeteauswahl w ON w.ausfuehrung_id = a.id AND w.benutzer_id = $1 AND w.geloescht_am IS NULL AND w.gewaehlt
+     WHERE NOT g.gesperrt ORDER BY g.name, g.id`, [ich])
+  const geraete = new Map(), anbieter = {}
+  for (const r of rows) {
+    geraete.set(r.id, { id: r.id, name: r.name, ort_id: r.ort_id })
+    const an = (anbieter[r.ort_id] ??= {})
+    ;(an[r.funktion] ??= []).push(r.id)
+  }
+  const je = {}
+  for (const o of orte) {
+    if (!o.id) continue
+    const an = anbieter[o.id] || {}
+    const alternativen = [], index = new Map(), uebungen = {}
+    for (const u of katalog) {
+      if (!(u.im_image && !u.ausgeblendet && u.liste === 'Auswahl') || !u.alternativen) continue
+      const zusatz = o.katalog_ort === 'garten' ? [] : (u.bank_zusatz || [])
+      const alts = []
+      for (const a of u.alternativen) {
+        const noetig = [...new Set([...a, ...zusatz])].sort()
+        if (!noetig.every(f => an[f]?.length)) continue
+        const k = noetig.join(',')
+        if (!index.has(k)) { index.set(k, alternativen.length); alternativen.push(noetig) }
+        alts.push(index.get(k))
+      }
+      if (alts.length) uebungen[u.id] = [...new Set(alts)]
+    }
+    je[o.id] = { anbieter: an, alternativen, uebungen }
+  }
+  return { geraete: [...geraete.values()], je }
+}
+
 export default async function (app) {
   const { pool } = app
 
@@ -62,6 +102,7 @@ export default async function (app) {
         ort_id: { ...UUID, type: ['string', 'null'] }, ziel_id: { ...UUID, type: ['string', 'null'] }, zone: { type: 'string', maxLength: 64 },
         heute: { type: 'object', additionalProperties: false, properties: {
           frei: { type: 'boolean' }, akute_beschwerden: { type: 'boolean' }, ausnahme: { enum: ['training_heute', 'test_heute'] },
+          notiz: { type: 'string', maxLength: 300, pattern: '^[^\\u0000]*$' },
           muede: { type: 'array', maxItems: 8, uniqueItems: true, items: { enum: ['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf', 'allgemein'] } } } } } },
       response: { 200: { type: 'object', properties: { entscheidung: { type: 'object', additionalProperties: true } } } }
     }
@@ -77,8 +118,17 @@ export default async function (app) {
     // Wie auf dem Gerät: die eigenen auch gelöscht (sie stehen im Verlauf), fremde nur freigegeben und nicht gelöscht.
     // Nur die Felder, die Übersicht und Merkmale brauchen (KURZ), nicht den Inhalt der Übung (bis 60 KB je Übung).
     const { rows: eigene } = await pool.query(`SELECT ${EIGENE_KURZ} FROM eigene_uebung WHERE benutzer_id = $1 OR (status = 'freigegeben' AND geloescht_am IS NULL)`, [ich])
-    const uebungen = [...coachUebersicht(katalog), ...eigene.map(r => ({ ...eigeneUebersicht(r), waehlbar: false }))], verfuegbar = []
+    const uebungen = [...coachUebersicht(katalog), ...eigene.map(r => ({ ...eigeneUebersicht(r), waehlbar: false }))]
+    let verfuegbar = []
     for (const u of katalog) if (u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' && statusJeOrt(u, ort, je).best.status === 'verfuegbar') verfuegbar.push(u.id)
+    // Heute nicht verfügbare Geräte (nur für heute und nur für mich): je Ort ohne diese Geräte, wie auf dem Gerät.
+    const { rows: [hz] } = await pool.query(`SELECT daten FROM coach_zustand WHERE benutzer_id = $1 AND schluessel = 'heute' AND geloescht_am IS NULL`, [ich])
+    const ohne = heuteZustand(hz?.daten, { jetzt: new Date().toISOString(), zone: b.zone }).geraete
+    if (ohne.length && ort.some(o => o.id)) {
+      const jeOrt = {}
+      for (const o of ort) if (o.id) jeOrt[o.id] = katalog.filter(u => u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' && statusJeOrt(u, [o], je).best.status === 'verfuegbar').map(u => u.id)
+      verfuegbar = vereinigt(ohneGeraete(jeOrt, (await bedarfJeOrt(pool, ich, katalog, ort)).je, ohne))
+    }
     // Mehrere Orte und keiner gewählt: erst den Ort erfragen, damit eine Einheit nicht Keller und Garten mischt (08).
     const ortFehlt = !b.ort_id && orte.filter(o => o.id).length > 1
     const { rows: [k] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)

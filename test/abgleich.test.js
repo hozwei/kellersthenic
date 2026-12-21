@@ -80,7 +80,7 @@ test('Abgleich: schreiben, doppelt senden, Konflikte, fremde Daten, Löschen', a
     const s = r.json.aenderungen.find(a => a.tabelle === 'satz')
     assert.equal(s.daten.last_kg, 12.5)
     assert.equal(s.version, 1)
-    assert.deepEqual(r.json.aenderungen.find(a => a.tabelle === 'profil').daten, profil)
+    assert.deepEqual(r.json.aenderungen.find(a => a.tabelle === 'profil').daten, { ...profil, messwerte: [], hoehepunkte: {} }, 'Felder aus 0013 mit Voreinstellung')
     stand = r.json.stand
     assert.ok(stand > 0)
   })

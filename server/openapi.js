@@ -81,7 +81,7 @@ export function dokument(routen, version) {
         token: { type: 'http', scheme: 'bearer', description: 'Token einer Verbindung (ksv_…), angelegt von einem Admin unter Verbindungen.' }
       },
       schemas: {
-        Messwert: { ...sauber(DATEN_SCHEMAS.messwert), description: 'Feld daten eines Messwerts (Tabelle messwert). Die Einheit muss zur Messart passen, siehe messarten in GET /verbindung/ich.' },
+        Messwert: { ...sauber(DATEN_SCHEMAS.messwert), description: 'Feld daten eines Messwerts (Tabelle messwert). Die Einheit muss zur Messart passen, siehe messarten in GET /verbindung/ich. Ein Umfang (art umfang) braucht eine Messstelle (stelle), optional eine Seite; die früheren festen Arten umfang_* nimmt der Server weiter an und wandelt sie in umfang mit Messstelle. Körperdaten sind in der App ab Werk verborgen; die Verbindung liest und schreibt sie trotzdem.' },
         Sporttag: { ...sauber(DATEN_SCHEMAS.sporttag), description: 'Feld daten eines Sporttags (Tabelle sporttag): gemachter oder geplanter Sport an einem lokalen Tag.' },
         Fehler: { type: 'object', required: ['fehler', 'meldung'], properties: { fehler: { type: 'string', description: 'Sprachschlüssel, z. B. fehler.eingabe' }, meldung: { type: 'string' } } } }
     }

@@ -160,6 +160,7 @@ const schritt = (s, t0, extra = {}) => { erg.schritte.push({ schritt: s, s: +((D
     // Verlaufskurve der Messwerte (zwei Werte), Hinweis beim Zeigen, Tabelle
     t0 = Date.now()
     await chef.zu('profil')
+    await page.check('input[data-messgruppe=gewicht]') // Körperdaten sind ab Werk verborgen (Paket E2)
     for (const [w, tag] of [['74,5', '2026-11-01'], ['73,2', '2026-12-01']]) {
       await page.fill('label:has-text("Wert") input', w)
       await page.fill('label:has-text("Tag") input[type=date]', tag)

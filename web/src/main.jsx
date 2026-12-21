@@ -9,12 +9,15 @@ import { Uebung, Uebungen } from './uebungen.jsx'
 import { Bestand, MeineGeraete } from './geraete.jsx'
 import { KatalogVerwaltung } from './katalog.jsx'
 import { Einheit, Training, VorlageBearbeiten } from './training.jsx'
+import { Ausgeblendet } from './ausgeblendet.jsx'
 import { Profil } from './profil.jsx'
-import { Coach, Grundtest, Ziele } from './coach.jsx'
+import { Coach, Ziele } from './coach.jsx'
+import { Tests, TestEinstieg } from './tests.jsx'
 import { EigeneAnsicht, EigeneBearbeiten, EigeneListe, Pruefung } from './eigene.jsx'
 import { Auswertung } from './auswertung.jsx'
 import { Fachpruefung } from './fachpruefung.jsx'
 import { Verbindungen } from './verbindungen.jsx'
+import { Lizenzen } from './lizenzen.jsx'
 import { CodeEingabe, Einrichten, KontoFaktor } from './zweiterfaktor.jsx'
 import { entfernen, ereignisse, nurOffeneBehalten, oeffnen, schliessen, unuebertragen } from './speicher.js'
 import { anhalten, starten, status, zustand } from './abgleich.js'
@@ -331,7 +334,7 @@ function App() {
   if (ich.totp_einrichten) return <main class="schmal"><Einrichten ich={ich} pflicht fertig={laden} />{pflichtAbmelden}</main>
   const admin = ich.rolle === 'admin'
   const haupt = { start: 'nav.start', training: 'nav.training', ziele: 'nav.ziele', uebungen: 'nav.uebungen', geraete: 'nav.geraete', profil: 'nav.profil' }
-  const menue = { auswertung: 'nav.auswertung', konto: 'nav.konto', ...(admin ? { pruefung: 'nav.pruefung', bestand: 'nav.bestand', katalog: 'nav.katalog', benutzer: 'nav.benutzer', verbindungen: 'nav.verbindungen', sicherungen: 'nav.sicherungen' } : {}) }
+  const menue = { auswertung: 'nav.auswertung', ausgeblendet: 'nav.ausgeblendet', konto: 'nav.konto', lizenzen: 'nav.lizenzen', ...(admin ? { pruefung: 'nav.pruefung', bestand: 'nav.bestand', katalog: 'nav.katalog', benutzer: 'nav.benutzer', verbindungen: 'nav.verbindungen', sicherungen: 'nav.sicherungen' } : {}) }
   const seiten = { ...haupt, ...menue, fachpruefung: 'nav.fachpruefung' }
   const einzel = seite === 'uebung' && /^UEB-\d{6}(-A\d+)?$/.test(arg || '')
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -381,9 +384,9 @@ function App() {
       {!ohneTitel && <h1>{aktiv === 'start' ? t('start.gruss', { name: ich.anzeigename }) : t(seiten[aktiv])}</h1>}
       <SpeicherFehler />
       {!bereit ? <p>{t('allgemein.laedt')}</p> : speicherFehlt ? <p class="meldung fehler" role="alert">{t('allgemein.speicher_fehlt')}</p> : <>
-        {aktiv === 'start' && <><Coach ich={ich} /><p class="aktionen"><a class="knopf zweit" href="#training">{t('start.zu_training')}</a><a class="knopf zweit" href="#uebungen">{t('start.zu_uebungen')}</a></p></>}
+        {aktiv === 'start' && <><TestEinstieg /><Coach ich={ich} /><p class="aktionen"><a class="knopf zweit" href="#training">{t('start.zu_training')}</a><a class="knopf zweit" href="#uebungen">{t('start.zu_uebungen')}</a></p></>}
         {aktiv === 'ziele' && !test && <Ziele />}
-        {test && <Grundtest />}
+        {test && <Tests teile={teile.slice(1)} />}
         {einzel && <Uebung id={arg} ich={ich} />}
         {aktiv === 'uebungen' && !einzel && !eigene && <Uebungen />}
         {eigene && (eigeneBearbeiten ? <EigeneBearbeiten key={arg} id={arg} /> : arg ? <EigeneAnsicht key={arg} id={arg} ich={ich} /> : <EigeneListe />)}
@@ -394,12 +397,14 @@ function App() {
         {einheit && <Einheit id={arg} />}
         {vorlage && <VorlageBearbeiten key={arg} id={arg} />}
         {aktiv === 'profil' && <Profil ich={ich} />}
+        {aktiv === 'ausgeblendet' && <Ausgeblendet />}
         {aktiv === 'geraete' && <MeineGeraete />}
         {aktiv === 'bestand' && <Bestand />}
         {aktiv === 'katalog' && <KatalogVerwaltung />}
         {aktiv === 'konto' && <Konto ich={ich} neuLaden={laden} />}
         {aktiv === 'benutzer' && <Benutzer ich={ich} />}
         {aktiv === 'verbindungen' && admin && <Verbindungen />}
+        {aktiv === 'lizenzen' && <Lizenzen />}
         {aktiv === 'sicherungen' && <Sicherungen />}
       </>}
     </main>

@@ -2,7 +2,7 @@
 
 [Overview](../../README.en.md) · [Installation](installation.md) · [Operations](operations.md) · Administration · [User guide](user-guide.md) · [API](api.md) · [Development](development.md)
 
-Admins find their areas in the app under **Mehr** ("More"; on the phone at the bottom right "⋯", on a large screen in the header): **Eingereichte Übungen** ("Submitted exercises"), **Gerätebestand** ("Equipment inventory"), **Katalog** ("Catalog"), **Benutzer** ("Users"), **Verbindungen** ("Connections"), **Sicherungen** ("Backups").
+Admins find their areas in the app under **Mehr** ("More"; on the phone at the bottom right "⋯", on a large screen in the header): **Eingereichte Übungen** ("Submitted exercises"), **Gerätebestand** ("Equipment inventory"), **Katalog** ("Catalog"), **Benutzer** ("Users"), **Verbindungen** ("Connections"), **Sicherungen** ("Backups"). The page **Lizenzen und Nennungen** ("Licenses and credits") is also there, for everyone; it comes with the image and needs no maintenance.
 
 ## Roles
 
@@ -32,7 +32,7 @@ The admin maintains what exists in the installation; each person chooses from it
 1. **Create places:** e.g. "Keller" (basement, indoors) and "Garten" (garden, outdoors). A place can adopt the catalog's place status (`Keller` or `Garten`); then the catalog's statements apply as to whether an exercise is possible there in principle.
 2. **Enter equipment:** type of equipment (e.g. dumbbells, power station, wall bars, gymnastic rings, hangboard, resistance bands), name, manufacturer, model, link to the product (`https://` only) and description. Manufacturer, model and link are visible to everyone, so anyone can get the same equipment.
 3. **Functions:** A piece of equipment has one or more functions; for example, a power station has a guided bar, butterfly, upper and lower cable pull, pull-up frame and bench. Each person selects functions individually. New equipment is deselected for everyone at first.
-4. **Blocking:** A piece of equipment or a function can be blocked for everyone (e.g. when broken), with a reason that only admins see.
+4. **Blocking:** A piece of equipment or a function can be blocked for everyone (e.g. when broken), with a reason that only admins see. If a piece of equipment is unusable only today for one person, they set that themselves (**Heute nicht verfügbar**, "Not available today"; applies only to them and only until the end of the day).
 
 If a place or piece of equipment is deleted, sessions and templates are kept; the reference becomes empty.
 

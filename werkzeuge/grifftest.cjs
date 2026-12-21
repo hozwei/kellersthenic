@@ -85,7 +85,10 @@ const WACH = () => {
     schritt('Vorlage Grifftraining angelegt', { liste: (await karte.innerText()).replace(/\s+/g, ' ').slice(0, 120) })
 
     // 2. Starten (Wiederholen = Vorlage starten), Timer öffnen, Signaltest vor dem Einstieg
-    await karte.getByRole('button', { name: 'Starten' }).click()
+    // Seit Paket A: „Heute verwenden“ mit Tagesprüfung, dann Starten
+    await karte.getByRole('link', { name: 'Heute verwenden' }).click()
+    await page.waitForSelector('.vorlage-start [data-pruefung]:not([data-pruefung="laeuft"])')
+    await page.locator('.vorlage-start').getByRole('button', { name: 'Starten', exact: true }).click()
     await page.waitForSelector('.einheit-uebung')
     pruefe((await page.locator('.einheit-uebung th').nth(1).innerText()) === 'Hänge', 'Spalte Hänge bei Intervallen')
     await page.locator('.einheit-uebung').getByRole('button', { name: 'Timer' }).click()
@@ -227,9 +230,10 @@ const WACH = () => {
     schritt('ohne Netz, Neuladen hält an, Verwerfen schreibt nichts')
 
     // 10. Grundtest: sein Kästchen mit 30 s ist kein Vollbild (eigene Klassen des Timers)
-    await page.evaluate(() => { location.hash = '#test' })
-    await page.waitForSelector('.timer[role="timer"]')
-    const pos = await page.$eval('.timer[role="timer"]', el => getComputedStyle(el).position)
+    await page.evaluate(() => { location.hash = '#test/lauf/aufstehen_30s' })
+    await page.click('button:has-text("Bereit")')
+    await page.waitForSelector('.testuhr[role="timer"]')
+    const pos = await page.$eval('.testuhr[role="timer"]', el => getComputedStyle(el).position)
     pruefe(pos !== 'fixed', 'Grundtest-Kästchen nicht als Vollbild: ' + pos)
     schritt('Grundtest unberührt', { position: pos })
 

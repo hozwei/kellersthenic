@@ -40,7 +40,7 @@ Immer nur für die Personen, die der Admin der Verbindung zugeordnet hat, und nu
    ```json
    { "id": "0193…", "name": "Ernährung", "richtung": "beide",
      "benutzer": [{ "id": "0193…", "name": "anna", "anzeigename": "Anna" }],
-     "messarten": { "gewicht": "kg", "umfang_taille": "cm", "koerperfett": "%", "ruhepuls": "bpm", "…": "…" },
+     "messarten": { "gewicht": "kg", "umfang": "cm", "koerperfett": "%", "ruhepuls": "bpm" },
      "lesen": ["profil", "messwert", "sporttag", "einheit"], "schreiben": ["messwert", "sporttag"] }
    ```
 
@@ -79,14 +79,14 @@ Immer nur für die Personen, die der Admin der Verbindung zugeordnet hat, und nu
              "gemeldet_am": "2026-12-19T17:05:00Z", "notiz": null } } ] }'
    ```
 
-   Die Antwort hat je Eintrag ein Ergebnis in derselben Reihenfolge (`ok`, `konflikt` oder `abgelehnt` mit `fehler`, z. B. `abgleich.schema`) und die Zeile, wie sie jetzt auf dem Server steht. Mit `seit` kommen danach alle Änderungen seit dieser Nummer wie beim Lesen.
+   Die Antwort hat je Eintrag ein Ergebnis in derselben Reihenfolge (`ok`, `konflikt` oder `abgelehnt` mit `fehler`, z. B. `abgleich.schema`) und die Zeile, wie sie jetzt auf dem Server steht. Bei einer gleichzeitigen Änderung sagt `gewinner`, welche Fassung gilt (`geraet` = deine gesendete, `server` = die gespeicherte). Mit `seit` kommen danach alle Änderungen seit dieser Nummer wie beim Lesen.
 
 **Regeln beim Schreiben:**
 
 - **Gleiche Änderung zweimal senden ändert nichts.** Geht eine Antwort verloren, schick denselben Korb einfach noch einmal.
 - **Gleichzeitige Änderung:** Hat sich die Zeile seit `version_basis` geändert, gewinnt die spätere `geaendert_geraet` (bei Gleichstand der Server). Eine `geaendert_geraet` mehr als 5 Minuten in der Zukunft gilt als jetzt. Die unterlegene Fassung geht nicht verloren: Die Person sieht sie in der App. `status: "konflikt"` und `zeile` sagen dir, welche Fassung gilt.
-- **Messwerte:** `art` aus den Messarten, `einheit` muss zur Art passen (Gewicht `kg`, Umfänge `cm`, Körperfett `%`, Ruhepuls `bpm`).
-- **Sporttage:** `datum` ist der lokale Tag (`JJJJ-MM-TT`). `art: "bouldern"` zählt für den Coach als Bouldertag (Schutz von Fingern, Zug und Schultern); alles andere als `andere` mit eigenem `name`. `status`: `geplant`, `stattgefunden` oder `ausgefallen`.
+- **Messwerte:** `art` aus den Messarten, `einheit` muss zur Art passen (Gewicht `kg`, Umfang `cm`, Körperfett `%`, Ruhepuls `bpm`). Ein Umfang (`art: "umfang"`) braucht eine Messstelle `stelle` (freier Text, z. B. „Taille“), optional `seite` (`links`, `rechts`) und `bedingung`. Die früheren Arten `umfang_taille`, `umfang_huefte` usw. nimmt der Server weiter an und wandelt sie in `umfang` mit Messstelle. Beim Lesen kommen Umfänge seit Version 0.11.0 nur noch als `umfang` mit `stelle`; `messarten` nennt die alten Arten nicht mehr. In der App sind Körperdaten ab Werk verborgen; die Verbindung liest und schreibt sie trotzdem, auch ausgeblendete Werte (`ausgeblendet: true`).
+- **Sporttage:** `datum` ist der lokale Tag (`JJJJ-MM-TT`). `art: "bouldern"` zählt für den Coach als Bouldertag (Schutz von Fingern, Zug und Schultern); alles andere als `andere` mit eigenem `name`, optional mit `bereiche` (belastete Bereiche, z. B. `beine`, `rumpf`), damit der Coach sie als Belastung einrechnet. `status`: `geplant`, `stattgefunden` oder `ausgefallen`.
 - **Fremde Zeilen:** Eine ID, die einer anderen Person gehört, wird abgelehnt (`abgleich.fremd`).
 
 ### Ein einfacher Abgleich

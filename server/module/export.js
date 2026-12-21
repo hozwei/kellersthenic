@@ -11,10 +11,10 @@ import { Fehler } from '../hilfen.js'
 import { transaktion } from '../db.js'
 import { nacheinander } from '../anmeldeschutz.js'
 import { t } from '../sprache.js'
-import { ausgabe } from './abgleich.js'
+import { ausgabe, MESSGRUPPEN } from './abgleich.js'
 import { protokoll } from './sitzung.js'
 import { lokal, zoneGueltig } from '../../gemeinsam/coach/zeit.js'
-import { achse, KURVENFARBEN, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
+import { achse, fortschrittWorte, hoehepunktAufloesen, hoehepunktFuer, KURVENFARBEN, messGruppe, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
 
 const BEREICHE = ['profil', 'training', 'fortschritt', 'tests', 'ziele', 'eigene']
 const DATUM = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', format: 'date' }
@@ -26,7 +26,7 @@ const ABFRAGE = {
 }
 
 /** Tabellen, die CSV und PDF brauchen (nicht Geräteauswahl, Zustand und Entscheidungen des Coachs). */
-const TABELLEN_EXPORT = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'ziel', 'sporttag', 'test_ergebnis']
+const TABELLEN_EXPORT = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'ziel', 'sporttag', 'test_ergebnis', 'coach_zustand']
 /**
  * Höchstens so viel liest ein Export am Stück (Prüfbericht S3): Zeilen und Byte in Text- und JSON-Feldern (Spalte groesse)
  * über alle Tabellen und Personen, geprüft vor dem Lesen; darüber export.zu_gross. 50.000 Zeilen sind mehrere Jahre
@@ -43,6 +43,8 @@ export const EXPORT_GRENZEN = { zeilen: 50_000, byte: 24 * 1024 * 1024, seite: 5
  * Ziele, Vorlagen, eigene Übungen und Profil liest der Export immer ganz.
  */
 function vorfilter(tab, zr, n) {
+  // Vom Zustand des Coachs nur der Beginn nach einer Pause (Wiedereinstieg im Rückblick, Paket E2)
+  if (tab === 'coach_zustand') return { bedingung: `AND schluessel = 'abschnitt'`, werte: [] }
   if (!zr) return { bedingung: '', werte: [] }
   const zeit = (spalte) => `AND ($${n}::timestamptz IS NULL OR ${spalte} >= $${n}) AND ($${n + 1}::timestamptz IS NULL OR ${spalte} < $${n + 1})`
   const einheiten = `SELECT e.id FROM einheit e WHERE e.benutzer_id = $1 AND e.geloescht_am IS NULL ${zeit('e.begonnen_am')}`
@@ -138,24 +140,27 @@ export function csvDateien(z, { bereiche, von, bis, zone }) {
   const rm = new Map(z.rueckmeldung.map(r => [r.id, r.daten.wert]))
   if (bereiche.includes('profil')) {
     const p = z.profil[0]?.daten || {}
-    f['profil.csv'] = csv(['geburtsjahr', 'groesse_cm', 'erfahrung', 'bouldern', 'einschraenkungen', 'beschwerden', 'auflagen', 'notiz'],
-      z.profil.length ? [[p.geburtsjahr, p.groesse_cm, p.erfahrung ? t('export.erfahrung.' + p.erfahrung) : null, p.bouldern, p.einschraenkungen, p.beschwerden, p.auflagen, p.notiz]] : [])
-    f['messwerte.csv'] = csv(['gemessen_am', 'art', 'wert', 'einheit', 'notiz'],
+    f['profil.csv'] = csv(['geburtsjahr', 'groesse_cm', 'erfahrung', 'bouldern', 'einschraenkungen', 'beschwerden', 'auflagen', 'notiz', 'messwerte', 'hoehepunkte'],
+      z.profil.length ? [[p.geburtsjahr, p.groesse_cm, p.erfahrung ? t('export.erfahrung.' + p.erfahrung) : null, p.bouldern, p.einschraenkungen, p.beschwerden, p.auflagen, p.notiz,
+        MESSGRUPPEN.filter(g => (p.messwerte || []).includes(g)).map(g => t('export.messgruppe.' + g)), Object.entries(p.hoehepunkte || {}).sort().map(([j, h]) => `${j}: ${h.text || t('export.hoehepunkt_art.' + h.art)}`).join(' | ')]] : [])
+    // Alle eigenen Messwerte, auch ausgeblendete (Spalte) und solche ausgeschalteter Gruppen: der Export gehört der Person.
+    f['messwerte.csv'] = csv(['gemessen_am', 'art', 'wert', 'einheit', 'stelle', 'seite', 'bedingung', 'ausgeblendet', 'notiz'],
       z.messwert.filter(m => im(m.daten.gemessen_am)).sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? -1 : 1))
-        .map(({ daten: m }) => [zeitText(m.gemessen_am, zone), t('export.messart.' + m.art), m.wert, m.einheit, m.notiz]))
+        .map(({ daten: m }) => [zeitText(m.gemessen_am, zone), t('export.messart.' + m.art), m.wert, m.einheit, m.stelle, m.seite ? t('export.seite.' + m.seite) : null, m.bedingung, !!m.ausgeblendet, m.notiz]))
   }
   if (bereiche.includes('training')) {
-    f['einheiten.csv'] = csv(['einheit_id', 'begonnen_am', 'beendet_am', 'name', 'quelle', 'ort', 'katalogstand', 'notiz'],
+    f['einheiten.csv'] = csv(['einheit_id', 'begonnen_am', 'beendet_am', 'name', 'quelle', 'vorlage_version', 'ort', 'katalogstand', 'notiz'],
       einheiten.sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? -1 : 1)).map(({ id, daten: e }) =>
-        [id, zeitText(e.begonnen_am, zone), zeitText(e.beendet_am, zone), e.name, t('export.quelle.' + e.quelle), e.ort_id, e.katalogstand, e.notiz]))
-    f['uebungen.csv'] = csv(['uebung_eintrag_id', 'einheit_id', 'begonnen_am', 'reihenfolge', 'name', 'uebung_quelle', 'uebung_id', 'soll', 'rueckmeldung', 'notiz'],
+        [id, zeitText(e.begonnen_am, zone), zeitText(e.beendet_am, zone), e.name, t('export.quelle.' + e.quelle), e.vorlage_version ?? null, e.ort_id, e.katalogstand, e.notiz]))
+    f['uebungen.csv'] = csv(['uebung_eintrag_id', 'einheit_id', 'begonnen_am', 'reihenfolge', 'name', 'uebung_quelle', 'uebung_id', 'soll', 'rueckmeldung', 'ausgelassen', 'notiz'],
       uebungen.map(({ id, daten: u }) => [id, u.einheit_id, zeitText(eMap.get(u.einheit_id).begonnen_am, zone), u.reihenfolge, u.name, t('export.uebung_quelle.' + u.uebung_quelle),
-        u.uebung_id, u.soll, rm.has(id) ? t('export.rm.' + rm.get(id)) : null, u.notiz]))
+        u.uebung_id, u.soll, rm.has(id) ? t('export.rm.' + rm.get(id)) : null, !!u.heute?.ausgelassen, u.notiz]))
     f['saetze.csv'] = csv(['uebung_eintrag_id', 'uebung', 'nr', 'seite', 'wiederholungen', 'last_kg', 'dauer_s', 'strecke_m', 'erledigt_am'],
       z.satz.filter(s => uMap.has(s.daten.einheit_uebung_id)).map(({ daten: s }) =>
         [s.einheit_uebung_id, uMap.get(s.einheit_uebung_id).name, s.nr, s.seite ? t('export.seite.' + s.seite) : null, s.wiederholungen, s.last_kg, s.dauer_s, s.strecke_m, zeitText(s.erledigt_am, zone)]))
-    f['vorlagen.csv'] = csv(['name', 'art', 'entwurf', 'uebungen', 'notiz'],
-      z.vorlage.map(({ daten: v }) => [v.name, v.art, v.entwurf, v.bloecke.filter(b => b.art === 'uebung').map(b => b.name), v.notiz]))
+    const zielName = new Map(z.ziel.map(({ id, daten: x }) => [id, x.text || t('export.zielart.' + x.art)]))
+    f['vorlagen.csv'] = csv(['name', 'art', 'fassung', 'ziel', 'entwurf', 'uebungen', 'notiz'],
+      z.vorlage.map(({ daten: v }) => [v.name, v.art, v.fassung ?? 1, v.ziel_id ? zielName.get(v.ziel_id) ?? null : null, v.entwurf, v.bloecke.filter(b => b.art === 'uebung').map(b => b.name), v.notiz]))
   }
   if (bereiche.includes('fortschritt')) {
     f['fortschritt.csv'] = csv(['uebung', 'uebung_quelle', 'uebung_id', 'termine', 'erster_tag', 'erste_wdh', 'erste_last', 'letzter_tag', 'letzte_wdh', 'letzte_last', 'zu_einfach', 'zu_schwer'],
@@ -172,16 +177,18 @@ export function csvDateien(z, { bereiche, von, bis, zone }) {
           t('export.teststatus.' + x.status), x.bedingungen, x.notiz]))
   }
   if (bereiche.includes('ziele')) {
-    f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss'],
-      z.ziel.map(({ daten: x }) => [t('export.zielart.' + x.art), x.text, x.beobachtung, x.fokus, x.rang, x.aktiv, zeitText(x.abschluss, zone)]))
-    f['sporttage.csv'] = csv(['datum', 'art', 'name', 'beginn', 'ende', 'status', 'intensitaet', 'notiz'],
+    // Paket E1 (0012): Ausgangswert, Erfolge (Datum, Kriterium, Ausgangswert) und Beginn von „Andere Vorbereitung“
+    f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss', 'ausgangswert', 'erfolge', 'vorbereitung_ab'],
+      z.ziel.map(({ daten: x }) => [t('export.zielart.' + x.art), x.text, x.beobachtung, x.fokus, x.rang, x.aktiv, zeitText(x.abschluss, zone), x.ausgangswert ?? null,
+        (x.erfolge || []).map(e => [zeitText(e.am, zone), e.kriterium, e.ausgangswert].filter(Boolean).join(' – ')).join(' | ') || null, zeitText(x.vorbereitung_ab ?? null, zone)]))
+    f['sporttage.csv'] = csv(['datum', 'art', 'name', 'beginn', 'ende', 'status', 'intensitaet', 'notiz', 'bereiche'],
       z.sporttag.filter(s => imTag(s.daten.datum)).sort((a, b) => (a.daten.datum < b.daten.datum ? -1 : 1)).map(({ daten: s }) =>
-        [tagText(s.datum), s.art, s.name, zeitText(s.beginn, zone), zeitText(s.ende, zone), s.status, s.intensitaet, s.notiz]))
+        [tagText(s.datum), s.art, s.name, zeitText(s.beginn, zone), zeitText(s.ende, zone), s.status, s.intensitaet, s.notiz, s.bereiche || []]))
   }
   if (bereiche.includes('eigene')) {
-    f['eigene_uebungen.csv'] = csv(['uebung_id', 'name', 'status', 'muskeln_primaer', 'muskeln_sekundaer', 'funktionen', 'orte', 'art', 'stufe', 'start', 'phasen', 'begruendung'],
+    f['eigene_uebungen.csv'] = csv(['uebung_id', 'name', 'status', 'muskeln_primaer', 'muskeln_sekundaer', 'funktionen', 'orte', 'art', 'stufe', 'start', 'phasen', 'begruendung', 'sprache'],
       z.eigene_uebung.map(({ id, daten: e }) => [id, e.name, t('export.status.' + e.status), e.muskeln_primaer, e.muskeln_sekundaer, e.funktionen, e.orte, e.daten.art, e.daten.level,
-        e.daten.start, (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.bewegung ? ': ' + p.bewegung : ''}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join(' | '), e.begruendung]))
+        e.daten.start, (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.bewegung ? ': ' + p.bewegung : ''}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join(' | '), e.begruendung, e.daten.sprache || 'de']))
   }
   return f
 }
@@ -301,10 +308,12 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   doc.font('normal').fontSize(10).fillColor('#E4DDFB').text(t('export.pdf.unterzeile', {
     name, von: von ? tagText(von) : t('export.pdf.anfang'), bis: tagText(bis || heute), heute: tagText(heute) }), 50, 58)
   doc.y = 116
-  const r = rueckblickDaten(z, { zone, von, bis })
-  // Übersicht als Kacheln
+  // Einheiten liest der Export nur ab dem Zeitraum (vorfilter): ein Wiedereinstieg nach einer früheren Pause bleibt offen.
+  const r = rueckblickDaten(z, { zone, von, bis, vollstaendig: !von })
+  // Übersicht als Kacheln; ohne Boulderbezug keine Boulderkachel (07_Jahresrueckblick)
   const kacheln = [['einheiten', r.einheiten], ['trainingstage', r.trainingstage], ['uebungen', r.uebungen_bestaetigt], ['saetze', r.saetze], ['bouldertage', r.bouldertage]]
-  const kb = (breite - 4 * 8) / 5
+    .filter(([k]) => k !== 'bouldertage' || r.boulderbezug)
+  const kb = (breite - (kacheln.length - 1) * 8) / kacheln.length
   const ky = doc.y
   if (hat('training')) kacheln.forEach(([k, v], i) => {
     const x = 50 + i * (kb + 8)
@@ -316,6 +325,27 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   doc.x = 50
   // Rückblick (07_Jahresrueckblick); jeder Teil nur, wenn sein Bereich gewählt ist
   if (hat('training') || hat('ziele') || hat('tests')) abschnitt(doc, t('export.pdf.rueckblick'))
+  const einheitText = (f) => (f.mass === 'wdh' ? t('export.fortschritt.wdh') : 's')
+  /** Fortschritt in Worten mit Werten und Daten (07_Jahresrueckblick), wie in der App. */
+  const fortschrittZeile = (f) => {
+    const w = fortschrittWorte(f)
+    const s = fortschrittWorte(f, 'seit_start')
+    const teile = [w && t('export.fortschritt.mit_werten', { text: t('export.fortschritt.' + w.schluessel, w.werte), a: zahlDe(f.erster.wert), am_a: tagText(f.erster.tag), b: zahlDe(f.letzter.wert), am_b: tagText(f.letzter.tag), einheit: einheitText(f) }),
+      s && t('export.fortschritt.seit_start', { text: t('export.fortschritt.' + s.schluessel, s.werte), am: tagText(f.start.tag), a: zahlDe(f.start.wert), einheit: einheitText(f) })].filter(Boolean)
+    return teile.length ? t('export.fortschritt.zeile', { name: f.name, text: teile.join('; '),
+      bedingung: f.last_kg !== null ? t('export.fortschritt.mit_last', { kg: zahlDe(f.last_kg), saetze: f.saetze }) : t('export.fortschritt.ohne_last', { saetze: f.saetze }) }) : null
+  }
+  // Höhepunkt: Text bei jeder Anzeige aus dem aktuellen Stand; ohne Bezug (korrigiert, gelöscht) entfällt er
+  const hp = hoehepunktFuer(z, { von, bis, heute })
+  const hpa = hoehepunktAufloesen(hp, r)
+  const hpText = !hpa ? null : hpa.art === 'eigener' ? hpa.text : hpa.art === 'ziel' ? t('export.fortschritt.ziel_erreicht', { ziel: hpa.ziel.text || t('export.zielart.' + hpa.ziel.art), am: tagText(lokal(hpa.ziel.am, zone).datum) })
+    : hpa.art === 'test' ? `${testTitel(hpa.test)}: ${testWert(hpa.test, hpa.test.erster.wert)} → ${testWert(hpa.test, hpa.test.letzter.wert)}`
+      : hpa.art === 'uebung' ? fortschrittZeile(hpa.fortschritt) : t('export.fortschritt.wiedereinstieg', { am: tagText(hpa.wiedereinstieg.tag) })
+  if (hpText && (hat('training') || hat('ziele') || hat('tests'))) {
+    doc.font('fett').fontSize(10).fillColor(INDIGO).text(t('export.fortschritt.hoehepunkt', { jahr: hp.jahr }))
+    doc.font('normal').fontSize(9.5).fillColor(TEXT).text(hpText)
+    doc.moveDown(0.5)
+  }
   if (hat('ziele')) {
     doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.gelungen'))
     doc.font('normal').fontSize(9.5).fillColor(TEXT)
@@ -323,15 +353,22 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
     else doc.fillColor(LEISE).text(t('export.pdf.kein_ziel'))
     doc.moveDown(0.5)
   }
+  // Fortschritt in Worten (07_Jahresrueckblick, „Was besser geworden ist“): bestätigte, vergleichbare Termine derselben Übung
+  if ((hat('training') || hat('fortschritt')) && r.fortschritt.length) {
+    doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.fortschritt.besser'), 50)
+    doc.font('normal').fontSize(9.5).fillColor(TEXT)
+    for (const f of r.fortschritt.slice(0, 12)) { const x = fortschrittZeile(f); if (x) doc.text('• ' + x) }
+    doc.moveDown(0.5)
+  }
   if (hat('tests')) doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.veraendert'))
   if (hat('tests') && r.tests.length) {
     doc.moveDown(0.2)
     tabelle(doc, [[t('export.spalte.test'), 150], [t('export.pdf.erster'), 90, true], [t('export.pdf.letzter'), 90, true], [t('export.pdf.veraenderung'), 80, true], [t('export.pdf.seit_start'), 85, true]],
       r.tests.map(x => {
-        const e = x.einheit ? ' ' + x.einheit : ''
-        const w = (p) => (p ? `${zahlDe(p.wert)}${e} (${tagText(p.tag)})` : '–')
+        const e = testEinheit(x)
+        const w = (p) => (p ? `${testWert(x, p.wert)} (${tagText(p.tag)})` : '–')
         const d = (v) => (v === null ? '–' : (v > 0 ? '+' : '') + zahlDe(v) + e)
-        return [testName(x.test) + (x.seite ? ' ' + t('export.seite.' + x.seite) : ''), w(x.erster), w(x.letzter), d(x.veraenderung), d(x.seit_start)]
+        return [testTitel(x), w(x.erster), w(x.letzter), d(x.veraenderung), d(x.seit_start)]
       }))
   } else if (hat('tests')) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.keine_tests'))
   doc.moveDown(0.5)
@@ -339,27 +376,33 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
     doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.drangeblieben'), 50)
     doc.font('normal').fontSize(9.5).text(t('export.pdf.drangeblieben_text', { tage: r.trainingstage, einheiten: r.einheiten, uebungen: r.uebungen_bestaetigt,
       erledigt: r.rueckmeldungen.erledigt, zu_einfach: r.rueckmeldungen.zu_einfach, zu_schwer: r.rueckmeldungen.zu_schwer }))
+    if (r.wiedereinstieg) doc.text(t('export.fortschritt.wiedereinstieg', { am: tagText(r.wiedereinstieg.tag) }))
     doc.moveDown(0.5)
   }
   if (hat('ziele')) {
     doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.weiter'), 50)
     doc.font('normal').fontSize(9.5)
-    if (r.aktive_ziele.length) for (const g of r.aktive_ziele) doc.text(`${g.rang}. ${g.text || t('export.zielart.' + g.art)}`)
+    if (r.aktive_ziele.length) for (const g of r.aktive_ziele) doc.text([`${g.rang}. ${g.text || t('export.zielart.' + g.art)}`, g.kriterium && t('export.fortschritt.kriterium', { k: g.kriterium }), g.ausgangswert && t('export.fortschritt.ausgang_ziel', { w: g.ausgangswert }),
+      g.stand ? t('export.fortschritt.stand', { am: tagText(g.stand.am) }) : t('export.fortschritt.stand_offen')].filter(Boolean).join(' · '))
     else doc.fillColor(LEISE).text(t('export.pdf.keine_ziele'))
   }
   // Verlaufskurven: Tests (beide Seiten in einer Kurve), Wiederholungen der häufigsten Übungen, Körperdaten nur auf Wunsch
   const kurven = []
   const tests = testReihen(z, { zone, von, bis })
   const jeTest = new Map()
-  for (const x of tests) { if (!jeTest.has(x.test)) jeTest.set(x.test, []); jeTest.get(x.test).push(x) }
-  if (hat('tests')) for (const [test, liste] of jeTest) if (liste.some(x => x.punkte.length > 1)) kurven.push({ titel: testName(test), einheit: liste[0].einheit, reihen: liste.slice(0, 2).map(x => ({ name: x.seite ? t('export.seite.' + x.seite) : testName(test), punkte: x.punkte })) })
+  // Eine Kurve je Aufgabe, Variante und Einheit; verschiedene Varianten nie in einer Kurve (Review F, Befund 2)
+  for (const x of tests) { const k = [x.test, JSON.stringify(x.merkmale || []), x.einheit || ''].join('|'); if (!jeTest.has(k)) jeTest.set(k, []); jeTest.get(k).push(x) }
+  if (hat('tests')) for (const liste of jeTest.values()) if (liste.some(x => x.punkte.length > 1)) kurven.push({ titel: testTitel({ ...liste[0], seite: null }), einheit: testEinheit(liste[0]).trim(), reihen: liste.slice(0, 2).map(x => ({ name: x.seite ? t('export.seite.' + x.seite) : testName(x.test), punkte: x.punkte })) })
   for (const u of (hat('training') || hat('fortschritt') ? uebungsReihen(z, { zone, von, bis }) : []).filter(u => u.punkte.length > 1).slice(0, 6)) {
     const wdh = u.punkte.filter(p => p.wdh !== null)
     const reihe = wdh.length > 1 ? { einheit: t('export.pdf.wdh'), punkte: wdh.map(p => ({ zeit: p.zeit, wert: p.wdh })) }
       : { einheit: 's', punkte: u.punkte.filter(p => p.dauer_s !== null).map(p => ({ zeit: p.zeit, wert: p.dauer_s })) }
     if (reihe.punkte.length > 1) kurven.push({ titel: t('export.pdf.kurve_uebung', { name: u.name }), einheit: reihe.einheit, reihen: [{ name: u.name, punkte: reihe.punkte }] })
   }
-  if (koerper) for (const m of messReihen(z, { zone, von, bis }).filter(m => m.punkte.length > 1)) kurven.push({ titel: t('export.messart.' + m.art), einheit: m.einheit, reihen: [{ name: m.art, punkte: m.punkte }] })
+  // Körperdaten nur auf Wunsch, nur eingeschaltete Gruppen, ohne ausgeblendete Werte, je Messstelle und Seite (07_Entwicklung §4)
+  const gruppen = z.profil[0]?.daten?.messwerte || []
+  const messName = (m) => [t('export.messart.' + m.art), m.stelle, m.seite ? t('export.seite.' + m.seite) : null].filter(Boolean).join(' · ')
+  if (koerper) for (const m of messReihen(z, { zone, von, bis, gruppen, vollstaendig: !von }).filter(m => m.punkte.length > 1)) kurven.push({ titel: messName(m), einheit: m.einheit, reihen: [{ name: messName(m), punkte: m.punkte }] })
   if (hat('training') || hat('fortschritt') || hat('tests') || koerper) abschnitt(doc, t('export.pdf.kurven'))
   if (!kurven.length && (hat('training') || hat('fortschritt') || hat('tests') || koerper)) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.keine_kurven'))
   const kb2 = (breite - 16) / 2, kh = 130
@@ -398,12 +441,18 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
         (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join('\n') || '–']))
   }
   if (koerper) {
-    const m = z.messwert.filter(x => { const d = lokal(x.daten.gemessen_am, zone).datum; return (!von || d >= von) && (!bis || d <= bis) })
+    const m = z.messwert.filter(x => { const d = lokal(x.daten.gemessen_am, zone).datum; return !x.daten.ausgeblendet && gruppen.includes(messGruppe(x.daten.art)) && (!von || d >= von) && (!bis || d <= bis) })
     if (m.length) {
       abschnitt(doc, t('export.pdf.messwerte'))
-      tabelle(doc, [[t('export.spalte.gemessen_am'), 110], [t('export.spalte.art'), 200], [t('export.spalte.wert'), 90, true]],
-        m.sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? 1 : -1)).map(x => [zeitText(x.daten.gemessen_am, zone), t('export.messart.' + x.daten.art), zahlDe(x.daten.wert) + ' ' + x.daten.einheit]))
-    }
+      tabelle(doc, [[t('export.spalte.gemessen_am'), 95], [t('export.spalte.art'), 170], [t('export.spalte.wert'), 70, true], [t('export.spalte.bedingung'), 160]],
+        m.sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? 1 : -1)).map(x => [zeitText(x.daten.gemessen_am, zone), messName(x.daten), zahlDe(x.daten.wert) + ' ' + x.daten.einheit, x.daten.bedingung || '–']))
+      // Einzelmessung je Stelle: nur Ausgangswert (07_Entwicklung §4)
+      // Einzelmessung je Stelle: Ausgangswert nur, wenn es überhaupt nur diese gibt (ganzer Verlauf gelesen); sonst Stand
+      const einzeln = messReihen(z, { zone, von, bis, gruppen, vollstaendig: !von }).filter(x => x.punkte.length === 1)
+      const ausgang = einzeln.filter(x => x.ausgangswert), stand = einzeln.filter(x => !x.ausgangswert)
+      if (ausgang.length) doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.ausgangswert', { liste: ausgang.map(messName).join(', ') }), 50)
+      if (stand.length) doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.stand_jahr', { liste: stand.map(messName).join(', ') }), 50)
+    } else if (!gruppen.length) { doc.moveDown(1); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.koerper_aus'), 50) }
   } else if (hat('profil')) { doc.moveDown(1); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.pdf.ohne_koerperdaten'), 50) }
   // Fußzeile auf jeder Seite
   const seiten = doc.bufferedPageRange()
@@ -416,6 +465,13 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   return fertig
 }
 const testName = (test) => t('export.test.' + test.replace(/^zusatz_.*/, 'zusatz'), { karte: test.slice(7) })
+/** Name einer Testreihe mit Seite und Variante; Einheit in Worten; A2 mit 0 kg heißt „ohne Zusatzscheiben“. */
+const MERK_AUSWAHL = ['zaehlweise', 'endregel']
+const merkWert = (k, v) => (typeof v === 'number' ? zahlDe(v) : MERK_AUSWAHL.includes(k) ? t('export.wert.' + k + '.' + v) : String(v))
+const merkText = (x) => (x.merkmale || []).filter(([k]) => k !== 'variante').map(([k, v]) => t('export.feld.' + k) + ' ' + merkWert(k, v)).join(', ')
+const testTitel = (x) => testName(x.test) + (x.seite ? ' ' + t('export.seite.' + x.seite) : '') + (x.variante ? ' · ' + t('export.var.' + x.variante) : '') + (merkText(x) ? ' · ' + merkText(x) : '')
+const testEinheit = (x) => (x.einheit ? ' ' + t('export.einheit.' + x.einheit) : '')
+const testWert = (x, w) => (x.test === 'zusatz_A2' && x.einheit === 'kg' && Number(w) === 0 ? t('export.a2_ohne_scheiben') : zahlDe(w) + testEinheit(x))
 
 // ---------- Routen ----------
 

@@ -11,6 +11,8 @@ RUN npm ci --no-audit --no-fund
 COPY web ./web
 # Coach und Gerätezuordnung: derselbe Code in App und Server
 COPY gemeinsam ./gemeinsam
+# Lizenzhinweis und Nennungen zeigt die App auf der Seite „Lizenzen und Nennungen“ (beim Bau als Text eingebunden)
+COPY LICENSE NENNUNGEN.md ./
 RUN node web/bau.mjs
 # Modell-Paket der 3D-Ansicht (Release-Paket, nicht in Git): Prüfsumme aus modelle.lock, Abbruch bei Abweichung
 COPY modelle.lock ./

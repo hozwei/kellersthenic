@@ -6,10 +6,12 @@ Kellersthenic is a web app for training with the equipment you have at home: in 
 
 - **Exercise catalog with over 1,200 variants**, filtered by the equipment you choose. Every variant carries a technical review with evidence, dosage per level and safety notes.
 - **3D view** for selected exercises with two figures, equipment at the same scale and breathing cues (in or out) for every phase.
-- **Coach** that proposes today's session from your goals, sport days (default: bouldering), equipment and history.
+- **Coach** that proposes today's session from your goals, sport days (default: bouldering), equipment and history. „Heute frei“ ("Free today"), „Heute ist etwas anders“ ("Today is different"), preferred days, personal recovery intervals and optional next steps are part of it.
+- **Own sessions** with preview (equipment, areas, duration), versions and the same check as for the coach's suggestion; in the session you can swap, skip or hide exercises for today.
+- **Tests:** baseline test, additional tests by goals and equipment, a guided pulling-strength test and an evaluation across dates.
 - **Training without a network** on your phone: load the session beforehand, record it in the basement without reception, sync later.
 - **Grip training with timer:** your own hang and interval sequences for the fingerboard, large display, distinct signal tones, stops safely on interruptions; only your feedback writes to the history.
-- **Optional profile** with measurements, progress curves and a look back.
+- **Optional profile** with measurements (hidden by default), progress curves and a yearly look back.
 - **Custom exercises:** create your own and send them to an admin for approval for everyone.
 - **Export** of your data as CSV (opens directly in Excel) and as a PDF report.
 - **Sign-in** with local accounts or through Nextcloud or any other OpenID Connect provider. There is no registration form; the admin creates accounts.

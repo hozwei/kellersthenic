@@ -78,13 +78,15 @@ const GEPRUEFT = 'UEB-000296'
     pruefe('Kein Prüfhinweis im Vorschlag', (await page.locator('.vorschlag .meldung', { hasText: 'Fachperson' }).count()) === 0)
     await page.waitForSelector('.auflagen-frage input[data-auflage]')
     const auflagen1 = await page.$$eval('.auflagen-frage input[data-auflage]', l => l.map(x => x.dataset.auflage))
-    pruefe('Frage nach Auflagen mit Texten', auflagen1.length > 0 && (await page.locator('.auflagen-frage', { hasText: 'zweite Person' }).count()) + (await page.locator('.auflagen-frage', { hasText: 'Nur' }).count()) > 0, auflagen1)
+    pruefe('Frage nach Auflagen mit Texten', auflagen1.length > 0 && !auflagen1.includes('A-HILFE') && (await page.locator('.auflagen-frage label').first().innerText()).length > 20, auflagen1)
+    // L17: A-HILFE ist nur Sicherheitshinweis, ohne Bestätigung (Hinweis am Block, falls ein solcher Block vorgeschlagen wird)
+    pruefe('A-HILFE ohne Bestätigungsfrage', !auflagen1.includes('A-HILFE'))
     await page.locator('.vorschlag').screenshot({ path: bild('1-vorschlag') })
     schritt('Vorschlag mit Auflagenfrage', t0, { auflagen: auflagen1 })
 
     // Eine Auflage bestätigen: neuer Vorschlag, diese Auflage wird nicht mehr gefragt
     t0 = Date.now()
-    const wahl = auflagen1.includes('A-HILFE') ? 'A-HILFE' : auflagen1[0]
+    const wahl = auflagen1[0]
     await page.check(`.auflagen-frage input[data-auflage="${wahl}"]`)
     await page.click('button:has-text("Bestätigen und neu vorschlagen")')
     // Neue Fassung abwarten: die Frage nach genau dieser Auflage verschwindet (höchstens 20 s), danach steht die Anzeige still

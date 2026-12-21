@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kellersthenic",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Schnittstelle von Kellersthenic, der offenen Plattform für den Sport zuhause. Die App benutzt sie mit einer Sitzung (Cookie). Verbundene Apps (z. B. eine Ernährungs- und Gesundheits-App) benutzen nur die Pfade unter /verbindung mit einem Token. Doku: docs/de/schnittstelle.md",
     "license": {
       "name": "MIT",
@@ -138,13 +138,13 @@
                             "profil",
                             "messwert",
                             "eigene_uebung",
+                            "ziel",
                             "vorlage",
                             "einheit",
                             "einheit_uebung",
                             "satz",
                             "rueckmeldung",
                             "geraeteauswahl",
-                            "ziel",
                             "sporttag",
                             "test_ergebnis",
                             "coach_zustand",
@@ -211,6 +211,12 @@
                           },
                           "fehler": {
                             "type": "string"
+                          },
+                          "gewinner": {
+                            "enum": [
+                              "geraet",
+                              "server"
+                            ]
                           },
                           "zeile": {
                             "type": [
@@ -1393,6 +1399,11 @@
                           "test_heute"
                         ]
                       },
+                      "notiz": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^[^\\u0000]*$"
+                      },
                       "muede": {
                         "type": "array",
                         "maxItems": 8,
@@ -1916,6 +1927,10 @@
                               "beidseitig",
                               "je_seite"
                             ]
+                          },
+                          "sprache": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
                           },
                           "level": {
                             "type": "integer",
@@ -5330,6 +5345,66 @@
                         "type": "string"
                       }
                     },
+                    "heute_geraete": {
+                      "type": "object",
+                      "properties": {
+                        "geraete": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "ort_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "je": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "anbieter": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "alternativen": {
+                                "type": "array",
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "uebungen": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
                     "dreid": {
                       "type": [
                         "object",
@@ -6227,6 +6302,13 @@
                           },
                           "fehler": {
                             "type": "string"
+                          },
+                          "gewinner": {
+                            "enum": [
+                              "geraet",
+                              "server"
+                            ],
+                            "description": "Bei gleichzeitiger Änderung: welche Fassung gilt (geraet = die gesendete, server = die gespeicherte)."
                           },
                           "zeile": {
                             "type": [
@@ -7207,9 +7289,35 @@
               "null"
             ],
             "maxLength": 500
+          },
+          "stelle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "\\S"
+          },
+          "seite": {
+            "enum": [
+              "links",
+              "rechts",
+              null
+            ]
+          },
+          "bedingung": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "ausgeblendet": {
+            "type": "boolean"
           }
         },
-        "description": "Feld daten eines Messwerts (Tabelle messwert). Die Einheit muss zur Messart passen, siehe messarten in GET /verbindung/ich."
+        "description": "Feld daten eines Messwerts (Tabelle messwert). Die Einheit muss zur Messart passen, siehe messarten in GET /verbindung/ich. Ein Umfang (art umfang) braucht eine Messstelle (stelle), optional eine Seite; die früheren festen Arten umfang_* nimmt der Server weiter an und wandelt sie in umfang mit Messstelle. Körperdaten sind in der App ab Werk verborgen; die Verbindung liest und schreibt sie trotzdem."
       },
       "Sporttag": {
         "type": "object",
@@ -7289,6 +7397,22 @@
               "null"
             ],
             "maxLength": 500
+          },
+          "bereiche": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "finger_griff",
+                "zug",
+                "schulter",
+                "druck",
+                "beine",
+                "rumpf",
+                "nacken"
+              ]
+            }
           }
         },
         "description": "Feld daten eines Sporttags (Tabelle sporttag): gemachter oder geplanter Sport an einem lokalen Tag."

@@ -41,7 +41,9 @@ const ZEILE = {
   }
 }
 const ERGEBNIS = { type: 'object', properties: {
-  tabelle: { type: 'string' }, id: { type: 'string' }, status: { type: 'string' }, fehler: { type: 'string' }, zeile: { ...ZEILE, type: ['object', 'null'] } } }
+  tabelle: { type: 'string' }, id: { type: 'string' }, status: { type: 'string' }, fehler: { type: 'string' },
+  gewinner: { enum: ['geraet', 'server'], description: 'Bei gleichzeitiger Änderung: welche Fassung gilt (geraet = die gesendete, server = die gespeicherte).' },
+  zeile: { ...ZEILE, type: ['object', 'null'] } } }
 
 /** Neues Token: Präfix, 32 zufällige Byte. Gespeichert werden nur SHA-256 und die ersten Zeichen zum Wiedererkennen. */
 function neuesToken() {

@@ -134,3 +134,20 @@ export function verlaufAehnlich(heute, frueher, { jetzt }) {
     } : null
   }
 }
+
+/**
+ * Persönlichen Abstand prüfen (05_Persoenliche_Erholung §4–5, 12 §5): ab wann die ausdrücklich gewählte Kombination aus
+ * Vorbelastung und Ausführung wieder zulässt. Gerechnet ab derselben Endgrenze wie der Grundwert, ohne Addition; nur
+ * Vorbelastungen der gewählten Art, die einen Bereich der Ausführung betreffen. pa = {vorbelastung, grenze_h},
+ * bereiche = Bereiche der Ausführung, ereignisse = belastungsereignisse. Ergebnis {ab (ms) | null, ereignis | null}.
+ */
+export function abstandPruefen(pa, bereiche, ereignisse, endgrenze) {
+  let best = null
+  for (const v of ereignisse) {
+    if (v.art !== (pa.vorbelastung || 'bouldern') || !v.bereiche.some(b => bereiche.includes(b))) continue
+    const ab = endgrenze(v) + pa.grenze_h * STUNDE
+    if (!best || ab > best.ab) best = { ab, ereignis: v }
+  }
+  return best || { ab: null, ereignis: null }
+}
+

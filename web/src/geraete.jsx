@@ -4,6 +4,8 @@ import { api } from './api.js'
 import { t } from './sprache.js'
 import { Auswahl, Feld, Meldung } from './teile.jsx'
 import { vorbereiten } from './offline.js'
+import { ALLTAGSHILFEN } from '../../gemeinsam/coach/alltag.js'
+import { heuteAendern, useAlltag } from './coach-alltag.jsx'
 
 function GeraetKopf({ g }) {
   return <div>
@@ -17,6 +19,7 @@ function GeraetKopf({ g }) {
 export function MeineGeraete() {
   const [d, setD] = useState(null)
   const [fehler, setFehler] = useState(null)
+  const alltag = useAlltag()
   useEffect(() => { api('/geraete').then(setD).catch(setFehler) }, [])
   const senden = async (auswahl) => {
     setFehler(null)
@@ -28,6 +31,10 @@ export function MeineGeraete() {
     } catch (e) { setFehler(e) }
   }
   if (!d) return <Meldung fehler={fehler} />
+  const heuteWeg = alltag?.heute.geraete || []
+  // Einstieg „Nur mit dem eigenen Körper und Alltagshilfen“ (02_Geraeteprofil): an allen Orten nur Wand, Stufe, stabile Kante.
+  const alleFunktionen = d.orte.flatMap(o => o.geraete.filter(g => !g.gesperrt).flatMap(g => g.funktionen))
+  const nurKoerper = () => confirm(t('alltag.geraete.nur_koerper_frage')) && senden(alleFunktionen.map(f => ({ ausfuehrung_id: f.id, gewaehlt: ALLTAGSHILFEN.includes(f.funktion) })))
   return <>
     <p class="leise">{t('geraete.hinweis')}</p>
     <Meldung fehler={fehler} />
@@ -45,9 +52,17 @@ export function MeineGeraete() {
           {g.funktionen.map(f => <label key={f.id} class="schalter">
             <input type="checkbox" checked={f.gewaehlt} disabled={g.gesperrt} onChange={e => senden([{ ausfuehrung_id: f.id, gewaehlt: e.currentTarget.checked }])} />
             <span>{f.name}</span></label>)}
+          {/* Nur für heute und nur für mich (02): ändert die Auswahl nicht, der Coach lässt das Gerät heute weg. */}
+          {!g.gesperrt && alltag && g.funktionen.some(f => f.gewaehlt) && <label class="schalter heute-nicht">
+            <input type="checkbox" data-heute-geraet={g.id} checked={heuteWeg.includes(g.id)} onChange={e => { const an = e.currentTarget.checked; heuteAendern(h => ({ geraete: an ? [...h.geraete, g.id] : h.geraete.filter(x => x !== g.id) })) }} />
+            <span>{t('alltag.geraete.heute_nicht')}</span></label>}
         </li>)}</ul>
       </section>
     })}
+    {alleFunktionen.length > 0 && <section class="karte nur-koerper">
+      <p>{t('alltag.geraete.nur_koerper_text')}</p>
+      <button class="zweit" onClick={nurKoerper}>{t('alltag.geraete.nur_koerper')}</button>
+    </section>}
   </>
 }
 

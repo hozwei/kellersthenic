@@ -20,7 +20,7 @@
 | `werkzeuge/` | Modell-Paket bauen (`modelle-paket.mjs`), OpenAPI schreiben (`openapi.mjs`), Browserprüfungen mit Playwright (`*test.cjs`) |
 | `docs/` | diese Doku (`de/` führend, `en/` nachgezogen) und `openapi.json` |
 | `Dockerfile`, `compose.yaml` | Image (zwei Stufen, Benutzer `node`) und Compose-Datei mit PostgreSQL |
-| `.github/workflows/` | CI: Tests, `npm audit`, CodeQL, Bau für amd64 und arm64, Scan mit Trivy, Probestart mit `compose.yaml`, SBOM, Signatur mit cosign; nachts Scan von `latest` |
+| `.github/workflows/` | `ci.yml`: Tests, `npm audit`, CodeQL, nativer Bau für amd64 und arm64 über `plattform.yml` (wiederverwendbar, eigene Runner je Plattform), Zusammenführen zum Index, Scan mit Trivy, Probestart mit `compose.yaml` auf beiden Plattformen, SBOM, Signatur mit cosign; `nachts.yml`: Scan von `latest`; `aufraeumen.yml`: sonntags alte, unerreichbare Image-Fassungen in GHCR (ab Werk nur Trockenlauf, siehe unten) |
 
 Leitlinien des Codes: wenige, verbreitete Abhängigkeiten; was Node.js selbst kann, ohne Paket; reines SQL über `pg` ohne ORM; eine Sprache (JavaScript mit JSDoc-Typen) für Server, App, Coach und Modellbau; alle Texte in Sprachdateien. Bezeichner im Code sind deutsch.
 
@@ -94,7 +94,7 @@ node ../werkzeuge/modelle-paket.mjs <ziel> <ausgabe> --uebungen=<uebungen.js> --
 
 ## Browserprüfungen
 
-`werkzeuge/*test.cjs` prüfen die App mit Playwright in Chromium: Anmeldung, Training ohne Netz, Coach, eigene Übungen und Export, 3D-Ansicht mit Atmung, Oberfläche in drei Fenstergrößen, Verbindungen, Grifftraining mit Timer (`grifftest.cjs`, mit gesteuerter Uhr über `page.clock`). Aufruf mit laufendem Server, z. B. `node werkzeuge/offlinetest.cjs`; die Adresse steht im Kopf jeder Datei. Für die 3D-Ansicht braucht Chromium WebGL 2 (mit Grafikkarte deutlich schneller).
+`werkzeuge/*test.cjs` prüfen die App mit Playwright in Chromium: Anmeldung, Training ohne Netz, Coach, eigene Übungen und Export, 3D-Ansicht mit Atmung, Oberfläche in drei Fenstergrößen, Verbindungen, Grifftraining mit Timer (`grifftest.cjs`, mit gesteuerter Uhr über `page.clock`), eigene Einheiten (`einheitentest.cjs`: Fassungen, Heute verwenden, Tauschen, Auslassen, Ausblenden, Wiederholen, zweites Gerät), Coach im Alltag (`alltagtest.cjs`), Tests und Testkarten (`testkartentest.cjs`), Fortschritt und Messwerte (`fortschritttest.cjs`), Lizenzen und Nennungen (`lizenzentest.cjs`), Abgleich (`abgleichtest.cjs`) und Sicherheit (`sicherheittest.cjs`). Aufruf mit laufendem Server, z. B. `node werkzeuge/offlinetest.cjs`; die Adresse steht im Kopf jeder Datei. Für die 3D-Ansicht braucht Chromium WebGL 2 (mit Grafikkarte deutlich schneller).
 
 ## Eigenes Image bauen
 
@@ -109,6 +109,8 @@ Die Versionsnummer steht nur in `package.json`; `server/version.js` liest sie vo
 1. `npm version 1.4.2 --no-git-tag-version` hebt die Version in `package.json` und `package-lock.json` an.
 2. `node werkzeuge/openapi.mjs` ausführen (die Version steht auch in `docs/openapi.json`; ein Test vergleicht beide).
 3. Commit auf `main`, dann den Tag `v1.4.2` setzen und pushen.
+
+**Alte Fassungen in GHCR:** Jeder Push auf `main` legt neue, ungetaggte Manifeste ab (Plattformen, Signaturen, Herkunftsnachweise). „Ungetaggte löschen“ würde Signaturen und Plattformen getaggter Versionen zerstören. `werkzeuge/ghcr-aufraeumen.mjs` (Workflow `aufraeumen.yml`, sonntags) behält deshalb alles, was von einem Tag, einer Fassung jünger als 14 Tage oder einer Signatur dazu erreichbar ist, und entfernt nur den Rest, höchstens 500 je Lauf. Es bricht ohne Löschen ab, wenn ein behaltenes Manifest nicht lesbar ist, `latest` oder eine Version fehlt oder mehr als 90 % entfernt würden. Ab Werk ist es ein Trockenlauf mit Bericht; scharf läuft es nur mit der Repo-Variable `GHCR_AUFRAEUMEN=loeschen` oder bei einem Start von Hand mit „loeschen“. Danach prüft es jede Version (beide Plattformen, Signaturen). Antwortet GitHub beim Löschen mit 403, braucht das Repo in den Einstellungen des Pakets die Rolle Admin.
 
 Passt der Tag nicht zur Version in `package.json`, bricht die CI vor dem Bau ab. `latest` bekommt nur die höchste Version ohne Zusatz; ein späterer Tag einer älteren Reihe (z. B. `v1.3.9` nach `v1.4.2`) setzt nur `1.3.9` und `1.3`.
 

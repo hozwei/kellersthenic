@@ -122,10 +122,11 @@ const schritt = (s, t0, extra = {}) => { erg.schritte.push({ schritt: s, s: +((D
 
     // Grundtest: eine Aufgabe speichern, Bericht
     t0 = Date.now()
-    await zu('test')
+    await page.evaluate(() => { location.hash = '#test/lauf/grund' }) // der Durchgang ergänzt seine ID im Hash
     // Am Bouldertag hält der Test die Schutzregeln ein; erst die ausdrückliche Anfrage öffnet ihn, Wandliegestütze bleiben gesperrt
+    await page.click('button:has-text("Bereit")')
     await page.click('button:has-text("Heute trotzdem testen")')
-    await page.waitForSelector('text=Heute nicht: Am Bouldertag oder davor bleiben die Schultern frei.')
+    await page.waitForSelector('text=Heute nicht: Am Bouldertag oder davor bleiben Finger, Zug und Schultern frei.')
     await page.fill('label:has-text("Links (cm)") input', '6')
     await page.fill('label:has-text("Rechts (cm)") input', '8')
     await page.locator('section:has-text("Knie zur Wand") button:has-text("Speichern")').click()

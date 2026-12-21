@@ -40,7 +40,7 @@ Always only for the people the admin has assigned to the connection, and only wh
    ```json
    { "id": "0193…", "name": "Ernährung", "richtung": "beide",
      "benutzer": [{ "id": "0193…", "name": "anna", "anzeigename": "Anna" }],
-     "messarten": { "gewicht": "kg", "umfang_taille": "cm", "koerperfett": "%", "ruhepuls": "bpm", "…": "…" },
+     "messarten": { "gewicht": "kg", "umfang": "cm", "koerperfett": "%", "ruhepuls": "bpm" },
      "lesen": ["profil", "messwert", "sporttag", "einheit"], "schreiben": ["messwert", "sporttag"] }
    ```
 
@@ -79,14 +79,14 @@ Always only for the people the admin has assigned to the connection, and only wh
              "gemeldet_am": "2026-12-19T17:05:00Z", "notiz": null } } ] }'
    ```
 
-   The response has one result per entry in the same order (`ok`, `konflikt` or `abgelehnt` with `fehler`, e.g. `abgleich.schema`) and the row as it now stands on the server. With `seit`, all changes since that number follow, as when reading.
+   The response has one result per entry in the same order (`ok`, `konflikt` or `abgelehnt` with `fehler`, e.g. `abgleich.schema`) and the row as it now stands on the server. For a concurrent change, `gewinner` says which version applies (`geraet` = the one you sent, `server` = the stored one). With `seit`, all changes since that number follow, as when reading.
 
 **Rules when writing:**
 
 - **Sending the same change twice changes nothing.** If a response is lost, simply send the same batch again.
 - **Concurrent change:** If the row has changed since `version_basis`, the later `geaendert_geraet` wins (on a tie, the server). A `geaendert_geraet` more than 5 minutes in the future counts as now. The losing version is not lost: the person sees it in the app. `status: "konflikt"` and `zeile` tell you which version applies.
-- **Measurements:** `art` from the measurement types, `einheit` must fit the type (weight `kg`, circumferences `cm`, body fat `%`, resting heart rate `bpm`).
-- **Sport days:** `datum` is the local day (`YYYY-MM-DD`). `art: "bouldern"` counts as a bouldering day for the coach (protection of fingers, pulling and shoulders); anything else as `andere` with its own `name`. `status`: `geplant` (planned), `stattgefunden` (took place) or `ausgefallen` (cancelled).
+- **Measurements:** `art` from the measurement types, `einheit` must fit the type (weight `kg`, circumference `cm`, body fat `%`, resting heart rate `bpm`). A circumference (`art: "umfang"`) needs a measuring site `stelle` (free text, e.g. "waist"), optionally `seite` (`links`, `rechts`) and `bedingung`. The server still accepts the earlier types `umfang_taille`, `umfang_huefte` etc. and converts them to `umfang` with a measuring site. When reading, circumferences come only as `umfang` with `stelle` since version 0.11.0; `messarten` no longer lists the old types. In the app, body data is hidden by default; the connection reads and writes it anyway, including hidden values (`ausgeblendet: true`).
+- **Sport days:** `datum` is the local day (`YYYY-MM-DD`). `art: "bouldern"` counts as a bouldering day for the coach (protection of fingers, pulling and shoulders); anything else as `andere` with its own `name`, optionally with `bereiche` (loaded areas, e.g. `beine`, `rumpf`) so that the coach counts it as load. `status`: `geplant` (planned), `stattgefunden` (took place) or `ausgefallen` (cancelled).
 - **Other people's rows:** An ID that belongs to another person is rejected (`abgleich.fremd`).
 
 ### A simple sync

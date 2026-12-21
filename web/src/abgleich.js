@@ -5,7 +5,7 @@ import { api } from './api.js'
 import { ereignisse, holen, korb, metaLesen, neuAufbauen, offenFuer, serverUebernehmen } from './speicher.js'
 
 // Eltern vor Kindern (wie der Server): so kommt beim Senden in Teilen nie ein Satz vor seiner Einheit an.
-const REIHE = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'geraeteauswahl', 'ziel', 'sporttag', 'test_ergebnis', 'coach_zustand', 'entscheidung']
+const REIHE = ['profil', 'messwert', 'eigene_uebung', 'ziel', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'geraeteauswahl', 'sporttag', 'test_ergebnis', 'coach_zustand', 'entscheidung']
 
 const TEIL = 200
 // Größe eines Teils in Bytes: deutlich unter der Grenze des Servers (4 MB). Weist der Server oder ein Proxy davor einen Teil als

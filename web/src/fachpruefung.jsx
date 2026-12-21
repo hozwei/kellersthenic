@@ -35,7 +35,7 @@ export function Pruefangaben({ u }) {
     <p class="leise">{t('uebung.pruefung.art')} <a href="#fachpruefung">{t('uebung.pruefung.verfahren')}</a></p>
     {p === 'NICHT_FREIGEGEBEN' && <p class="meldung hinweis-admin">{e.grund ? e.grund + ' ' : ''}{t('uebung.pruefung.nur_vorschau')}</p>}
     {e.auflagen?.length ? <><h4>{t('uebung.pruefung.auflagen')}</h4><ul class="auflagen">{e.auflagen.map(a => <li key={a.kennung}>{a.text}</li>)}</ul>
-      <p class="leise klein">{t('uebung.pruefung.auflagen_hinweis')}</p></> : null}
+      <p class="leise klein">{t(e.auflagen.every(a => a.kennung === 'A-HILFE') ? 'uebung.pruefung.auflagen_hinweis_hilfe' : 'uebung.pruefung.auflagen_hinweis')}</p></> : null}
     {dos && <><h4>{t('uebung.pruefung.dosierung')}</h4><ul>{STUFEN.map(s => stufeText(dos, s) && <li key={s}><strong>{t('training.stufe.' + s)}:</strong> {stufeText(dos, s)}
       {s === 'leicht' && dos.intervall ? ' · ' + t('training.intervall', { n: spanne(dos.intervall.wiederholungen), e: dos.intervall.entlastung_s }) : ''}</li>)}</ul>
       {dos.hinweis && <p class="leise">{dos.hinweis}</p>}</>}

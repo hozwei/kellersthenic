@@ -8,16 +8,20 @@ import { Fehler } from '../hilfen.js'
 import { bewertungLesen, statusJeOrt } from './katalog.js'
 import { MESSWERTE } from './abgleich.js'
 import { eigeneBewerten, sichtbareEigene } from './eigene.js'
+import { bedarfJeOrt } from './coach.js'
+import { einzelquelle } from '../../gemeinsam/quelle.js'
 
 const BLOCK = 50
 const kurz = (b) => createHash('sha256').update(b).digest('hex').slice(0, 12)
 
-/** Felder einer Ausführung, die die App anzeigt (ohne Quellen, Herkunft, Modellbeschreibung, Prüfvermerke). */
+/** Felder einer Ausführung, die die App anzeigt (Fundstelle nur bei eigenem Beitrag der Quelle; ohne Herkunft, Modellbeschreibung, Prüfvermerke). */
 export function fuerApp(id, d, version) {
   const o = d.ordnung || {}
   return {
     id, name: d.name, version,
-    ordnung: { grund_id: o.grund_id ?? null, grunduebung: o.grunduebung ?? null, variante: o.variante ?? null, bereich: o.bereich ?? null },
+    // Einordnung und Fundstelle nur bei eigenem Beitrag der Quelle (Einzelquelle auf der Übungsseite, auch ohne Netz; Review P5)
+    ordnung: { grund_id: o.grund_id ?? null, grunduebung: o.grunduebung ?? null, variante: o.variante ?? null, bereich: o.bereich ?? null, ...(einzelquelle(d) ? { zuordnung: o.zuordnung } : {}) },
+    ...(einzelquelle(d) ? { quelle: Object.fromEntries(['titel', 'urheber', 'ausgabe', 'originalname', 'stelle', 'kapitel', 'druckseite', 'pdf_von', 'url'].filter(k => d.quelle[k] != null).map(k => [k, d.quelle[k]])) } : {}),
     level: d.level ?? null, technik: d.technik ?? null, seite: d.seite ?? null,
     muskeln: { primaer: d.muskeln?.primaer || [], sekundaer: d.muskeln?.sekundaer || [] },
     voraussetzung: d.voraussetzung ?? null, umgebung: { platz: d.umgebung?.platz ?? null },
@@ -111,6 +115,13 @@ export default async function (app) {
       nicht_gewaehlt: { type: 'array', items: { type: 'string' } },
       orte: { type: 'array', items: { type: 'object', properties: { id: { type: ['string', 'null'] }, name: { type: 'string' } } } },
       messarten: { type: 'object', additionalProperties: { type: 'string' } },
+      // Paket E1: Geräte und Bedarf je Ort für „Heute nicht verfügbar“ ohne Netz (coach.js: bedarfJeOrt)
+      heute_geraete: { type: 'object', properties: {
+        geraete: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, ort_id: { type: ['string', 'null'] } } } },
+        je: { type: 'object', additionalProperties: { type: 'object', properties: {
+          anbieter: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } } },
+          alternativen: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+          uebungen: { type: 'object', additionalProperties: { type: 'array', items: { type: 'integer' } } } } } } } },
       dreid: { type: ['object', 'null'], properties: { kern: { type: 'array', items: { type: 'string' } }, animationen: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } } } } },
       eigene: { type: 'object', properties: {
         uebungen: { type: 'array', items: { type: 'object', properties: {
@@ -148,6 +159,7 @@ export default async function (app) {
     return {
       katalog: { stand: String(d.stand), version: e?.wert.version ?? null, uebersicht: pre + d.uebersicht, bloecke: d.bloecke.map(b => pre + b) },
       verfuegbar, verfuegbar_je_ort: jeOrt, nicht_gewaehlt: nichtGewaehlt, orte: orte.filter(o => o.id).map(o => ({ id: o.id, name: o.name })), messarten: MESSWERTE,
+      heute_geraete: await bedarfJeOrt(pool, req.benutzer.id, (await app.katalogBestand.liste()).filter(z => d.ids.has(z.id)), orte),
       dreid: await dreiDHolen(), eigene
     }
   })

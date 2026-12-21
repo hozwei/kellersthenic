@@ -60,7 +60,7 @@ export default async function (app) {
     // Blick eines Admins auf eine nicht freigegebene Übung einer anderen Person: ins Protokoll („Admin sieht alles“, jeder Blick steht dort).
     if (!mein && r.status !== 'freigegeben') await protokoll(pool, ich, 'eigene.angesehen', r.benutzer_id, { uebung: r.id })
     const { orte, je } = await bewertungLesen(pool, ich)
-    return { uebung: eigeneFuerApp(r), mein, status: r.status, begruendung: mein || admin ? r.begruendung : null, geloescht: !!r.geloescht_am, orte: statusJeOrt(eigeneZeile(r), orte, je).liste }
+    return { uebung: { ...eigeneFuerApp(r), sprache: r.daten?.sprache || 'de' }, mein, status: r.status, begruendung: mein || admin ? r.begruendung : null, geloescht: !!r.geloescht_am, orte: statusJeOrt(eigeneZeile(r), orte, je).liste }
   })
 
   // Prüfliste der Admins (Vorgabe: eingereicht). Admins sehen auch private Übungen („Admin sieht alles“).

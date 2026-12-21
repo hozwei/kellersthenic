@@ -64,7 +64,9 @@ const schritt = (s, t0, extra = {}) => { erg.schritte.push({ schritt: s, s: +((D
     await page.click('button:has-text("Speichern")')
     await page.waitForSelector('text=Gespeichert.')
     await page.click('text=← Training')
-    await page.click('li.karte:has-text("Kellerrunde") button:has-text("Starten")')
+    await page.click('li.karte:has-text("Kellerrunde") a:has-text("Heute verwenden")')
+    await page.waitForSelector('.vorlage-start [data-pruefung]:not([data-pruefung="laeuft"])')
+    await page.click('.vorlage-start button.los:has-text("Starten")')
     await page.waitForSelector('.einheit-uebung')
     erg.einheitUrl = page.url()
     await page.click('text=Für Training ohne Netz laden')
@@ -109,6 +111,7 @@ const schritt = (s, t0, extra = {}) => { erg.schritte.push({ schritt: s, s: +((D
 
     t0 = Date.now()
     await page.goto(basis + '/#profil')
+    await page.check('input[data-messgruppe=gewicht]') // Körperdaten sind ab Werk verborgen (Paket E2), auch ohne Netz einschaltbar
     await page.fill('label:has-text("Wert") input', '78,4')
     await page.click('button:has-text("Eintragen")')
     await page.waitForSelector('text=78,4 kg')

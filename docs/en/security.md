@@ -66,6 +66,7 @@ Every account that signs in with name and password needs a second factor: a code
 | What | How long |
 |---|---|
 | Deleted entries (measurements, sessions …) | 30 days with content (sync of the deletion to other devices, restore), then removed; a device with an older state then reloads everything |
+| Deleted custom exercises | 30 days with content, then removed, unless a session of the last 401 days or a template names them: then only what the coach needs remains (type, side, level, technique), at most 2,000 per person; they no longer count against the limit of 500 custom exercises |
 | Losing versions of concurrent changes | 90 days, at most 1,000 per person |
 | Log table (sign-ins, administration, access to other people's data) | 365 days |
 | Failed sign-ins | 1 day |
@@ -118,8 +119,8 @@ In operation Kellersthenic only connects to the OIDC provider (discovery, token,
 
 - Every build checks the dependencies (`npm audit`), the code (CodeQL) and the image (Trivy; high and critical vulnerabilities with an available fix fail the build). The published image is checked again every night.
 - **Time frames:** critical vulnerabilities within 7 days, high within 14 days, all others with the next version. Vulnerabilities without a fix from the vendor (`ignore-unfixed`) are watched and taken over with the fix.
-- Base images are pinned by digest and refreshed before every version, as are the images of the build tools (BuildKit, the emulator for arm64, the SBOM generator); dependencies have fixed versions (`package-lock.json` with checksums), GitHub Actions fixed commits.
-- **How a version is released:** the CI first stores the image only under its digest, without a tag. Only when the scan of both platforms and a test start with `compose.yaml` (start, backup, restore) have passed does it sign the index and every platform image and then set the tags on exactly this digest. Scan and test start run in jobs of their own that may only read the image; only the last step may sign and tag. A tag `v1.4.2` has to match the version in `package.json`.
+- Base images are pinned by digest and refreshed before every version, as are the images of the build tools (BuildKit, the SBOM generator; `werkzeuge/basis-digests.mjs` refreshes Dockerfile and workflows); dependencies have fixed versions (`package-lock.json` with checksums), GitHub Actions fixed commits.
+- **How a version is released:** the CI first stores the image only under its digest, without a tag. amd64 and arm64 are built natively on runners of their own (no emulator) and merged into one index. Only when the scan of both platforms and a test start with `compose.yaml` (start, backup, restore) on both platforms have passed does it sign the index and every platform image and then set the tags on exactly this digest. Scan and test start run in jobs of their own that may only read the image; only the last step may sign and tag. A tag `v1.4.2` has to match the version in `package.json`.
 - **Verify the image:** every image is signed (cosign, keyless via GitHub) and has a software bill of materials (SBOM) and provenance:
 
   ```sh

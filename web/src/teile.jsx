@@ -24,7 +24,9 @@ export function Eingabe({ wert, uebernehmen, mehrzeilig, ...props }) {
   // Eigener Stand: Text, Wert von außen beim Entstehen (basis) und ob gerade getippt wird
   const [e, setE] = useState(null)
   const eigen = e !== null && (e.tippt || e.basis === aussen)
-  useEffect(() => { if (e !== null && !eigen) setE(null) }, [aussen])
+  // Mit dem aktuellen Stand prüfen (nicht dem beim Zeichnen): Effekte laufen nach dem Zeichnen; wer bis dahin schon weitertippt,
+  // verlöre sonst den eben getippten Text (Paket A, Browserprüfung einheitentest.cjs).
+  useEffect(() => { setE(x => (x !== null && !(x.tippt || x.basis === aussen) ? null : x)) }, [aussen])
   const Tag = mehrzeilig ? 'textarea' : 'input'
   return <Tag {...props} value={eigen ? e.text : aussen}
     onInput={ev => setE({ text: ev.currentTarget.value, basis: aussen, tippt: true })}

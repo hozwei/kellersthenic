@@ -23,6 +23,9 @@ export const BEREICHE = Object.keys(MUSKEL_BEREICH)
 export const GEPRUEFT = ['GEPRUEFT', 'GEPRUEFT_MIT_AUFLAGE']
 /** Auflagen des Verfahrens (Abschnitt 2); der Text steht im Katalog (sicherheit.einsatz.auflagen[].text). */
 export const AUFLAGEN = ['A-HILFE', 'A-ANLEITUNG', 'A-VORSTUFE', 'A-FINGER', 'A-SPRUNG', 'A-SCHNELL', 'A-ABLAGE']
+/** Auflagen, die nur als Sicherheitshinweis erscheinen und keine Bestätigung verlangen (L17, Entscheidung vom 21.12.2026:
+ * „Hinweis statt Pflicht“): der Coach schlägt die Übung auch allein vor und zeigt den Hinweis. */
+export const NUR_HINWEIS = ['A-HILFE']
 export const STUFEN = ['leicht', 'regulaer', 'hoch']
 const RANG = { leicht: 0, regulaer: 1, hoch: 2 }
 export const hoechste = (klassen) => klassen.reduce((a, k) => (RANG[k] > RANG[a] ? k : a), 'leicht')
@@ -172,6 +175,27 @@ export function sollAusStufe(dosierung, stufe, { hoechstens_saetze } = {}) {
   if (dosierung.intervall) soll.intervall = { haenge: dosierung.intervall.wiederholungen[0], entlastung_s: dosierung.intervall.entlastung_s }
   if (dosierung.je_seite) soll.seitenweise = true
   return soll
+}
+
+/**
+ * Stufe eines frei eingetragenen Solls (Vorlage aus dem Editor, ohne Angabe der Stufe) aus der Dosierung: die höchste Stufe,
+ * deren Untergrenze von Sätzen oder Umfang erreicht ist und die über der Obergrenze der Stufe darunter liegt. Ohne passende
+ * Angabe leicht. Für den Abstand zum Bouldertermin im Prüfmodus (Review M2); null ohne Dosierung.
+ * @param {any} dosierung @param {any} soll
+ */
+export function stufeAusSoll(dosierung, soll) {
+  if (!dosierung?.stufen?.leicht || !soll) return null
+  const wert = dosierung.messgroesse === 'wiederholungen' ? Math.max(Number(soll.wiederholungen) || 0, ...(Array.isArray(soll.wdh_saetze) ? soll.wdh_saetze.map(Number) : []))
+    : dosierung.messgroesse === 'haltezeit_s' ? Number(soll.dauer_s) || 0 : (Number(soll.dauer_s) || 0) / 60
+  const saetze = Number(soll.saetze) || 0
+  let stufe = 'leicht', vorher = dosierung.stufen.leicht
+  for (const s of ['regulaer', 'hoch']) {
+    const x = dosierung.stufen[s]
+    if (!x) continue
+    if ((saetze >= x.saetze[0] && saetze > vorher.saetze[1]) || (wert >= x.bereich[0] && wert > vorher.bereich[1])) stufe = s
+    vorher = x
+  }
+  return stufe
 }
 
 /** Leichtere Stufen als Umkehrung der Lernschritte über die ganze Übersicht: id → [leichtere ids]. */

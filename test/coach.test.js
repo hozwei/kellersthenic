@@ -593,15 +593,22 @@ test('3e: nicht freigegeben und ungeprüft nur Vorschau; selbst protokolliert z�
 })
 
 test('3e: Auflagen erst nach einmaliger Bestätigung im Profil; Beschwerden gegen Ausschluss- und Klärungsfilter', () => {
-  const a = s3({ id: 'UEB-000311', grund_id: 'GRU-311', pr: { auflagen: ['A-HILFE', 'A-ABLAGE'] } }), b = s3({ id: 'UEB-000312', grund_id: 'GRU-312', primaer: ['quadrizeps'], pr: { auflagen: ['A-HILFE'] } })
+  const a = s3({ id: 'UEB-000311', grund_id: 'GRU-311', pr: { auflagen: ['A-ANLEITUNG', 'A-ABLAGE'] } }), b = s3({ id: 'UEB-000312', grund_id: 'GRU-312', primaer: ['quadrizeps'], pr: { auflagen: ['A-ANLEITUNG'] } })
   const r = plan([a, b])
   assert.equal(r.art, 'KEIN_BAUSTEIN'); assert.equal(r.grund.werte.haeufigster, 'auflage')
-  assert.deepEqual(r.fehlende_auflagen, { 'A-HILFE': 2, 'A-ABLAGE': 1 })
-  const teil = plan([a, b], { profil: { bouldern: true, auflagen: ['A-HILFE'] } })
+  assert.deepEqual(r.fehlende_auflagen, { 'A-ANLEITUNG': 2, 'A-ABLAGE': 1 })
+  const teil = plan([a, b], { profil: { bouldern: true, auflagen: ['A-ANLEITUNG'] } })
   assert.deepEqual(ids(teil), ['UEB-000312']); assert.deepEqual(teil.fehlende_auflagen, { 'A-ABLAGE': 1 })
-  assert.deepEqual(blockVon(teil, 'UEB-000312').auflagen, ['A-HILFE'])
-  const alle = plan([a, b], { profil: { bouldern: true, auflagen: ['A-ABLAGE', 'A-HILFE'] } })
+  assert.deepEqual(blockVon(teil, 'UEB-000312').auflagen, ['A-ANLEITUNG'])
+  const alle = plan([a, b], { profil: { bouldern: true, auflagen: ['A-ABLAGE', 'A-ANLEITUNG'] } })
   assert.deepEqual(ids(alle).sort(), ['UEB-000311', 'UEB-000312']); assert.deepEqual(alle.fehlende_auflagen, {})
+  // L17 (21.12.2026, „Hinweis statt Pflicht“): A-HILFE verlangt keine Bestätigung, der Block trägt sie als Hinweis
+  const h = s3({ id: 'UEB-000315', grund_id: 'GRU-315', primaer: ['quadrizeps'], pr: { auflagen: ['A-HILFE'] } })
+  const hilfe = plan([h])
+  assert.deepEqual(ids(hilfe), ['UEB-000315']); assert.deepEqual(hilfe.fehlende_auflagen, {})
+  assert.deepEqual(blockVon(hilfe, 'UEB-000315').auflagen, ['A-HILFE'])
+  const beide = plan([s3({ id: 'UEB-000316', grund_id: 'GRU-316', pr: { auflagen: ['A-HILFE', 'A-ABLAGE'] } })])
+  assert.equal(beide.art, 'KEIN_BAUSTEIN'); assert.deepEqual(beide.fehlende_auflagen, { 'A-ABLAGE': 1 })
   // Beschwerdefilter aus „Das soll ich berücksichtigen“
   const f = s3({ id: 'UEB-000313', grund_id: 'GRU-313', pr: { aus: ['B-A'], klaeren: ['B-S'] } }), g = s3({ id: 'UEB-000314', grund_id: 'GRU-314', primaer: ['quadrizeps'] })
   const aus = plan([f, g], { profil: { bouldern: true, beschwerden: ['B-A'] } })

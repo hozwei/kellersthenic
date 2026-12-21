@@ -1,6 +1,7 @@
 // Entwicklung (Fachkonzept 07_Entwicklung, 10_Belastung_und_Abwechslung): freiwilliger nächster Schritt nach zweimal
 // „Zu einfach“, leichtere Fortsetzung nach „Zu schwer“, Zurückstellen und Angebotssperre, Jahresrückblick ohne Körperdaten.
 import { REGELN } from './belastung.js'
+import { ms } from './zeit.js'
 
 const S = REGELN.steigerung
 const A = REGELN.anpassung
@@ -43,7 +44,7 @@ const gleicheVorgabe = (a, b) => JSON.stringify(a) === JSON.stringify(b)
  * Ergebnis: {letzte_bestaetigt (Vorgabe), offen_schwer, zurueckgestellt, leichter (Vorgabe für die leichtere Fortsetzung),
  *            angebot (neue Vorgabe oder null), gesperrte_uebergaenge}
  */
-export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
+export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertung_ab = null } = {}) {
   // sperren kann auch aktivitaet enthalten (z. B. 'halten'): dann nie ein automatischer Schritt
   const t = []
   for (const x of termine) {
@@ -62,6 +63,9 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
   let schwerInFolge = 0
   let offen = false
   const uebergang = new Map()
+  // Bewusste Neubewertung (07 §2): Zurückstellen und gesperrte Übergänge zählen erst ab hier neu; zwei neue Belege und die
+  // ausdrückliche Wahl bleiben nötig (das Angebot liest unten nur die Folge danach).
+  const nachNeu = (x) => !neubewertung_ab || !x.start || ms(x.start) >= ms(neubewertung_ab)
   for (const x of t) {
     const v = vorgabeListe(x.soll)
     if (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') {
@@ -70,9 +74,9 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
       schwerInFolge = 0
       offen = false
     } else if (x.antwort === 'zu_schwer') {
-      schwerInFolge++
+      if (nachNeu(x)) schwerInFolge++
       offen = true
-      if (x.angebot?.angenommen) {
+      if (x.angebot?.angenommen && nachNeu(x)) {
         const k = JSON.stringify([x.angebot.von, x.angebot.zu])
         uebergang.set(k, (uebergang.get(k) || 0) + 1)
       }
@@ -95,7 +99,7 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
   let signal = false
   if (!offen && letzteBestaetigt) {
     let ab = 0
-    t.forEach((x, i) => { if (x.angebot && x.angebot.angenommen === false) ab = i + 1 })
+    t.forEach((x, i) => { if ((x.angebot && x.angebot.angenommen === false) || !nachNeu(x)) ab = i + 1 })
     const folge = t.slice(ab).filter(x => gleicheVorgabe(vorgabeListe(x.soll), letzteBestaetigt))
     const verschiedeneTage = new Set(folge.slice(-2).map(x => x.tag)).size === 2
     const f = { folge: folge.map(x => x.antwort), vorgabe: letzteBestaetigt, maximum_pro_satz, gleicher_tag: !verschiedeneTage, ...sperren }
@@ -104,6 +108,22 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {} } = {}) {
     if (neu && !gesperrt.includes(JSON.stringify([letzteBestaetigt, neu]))) angebot = neu
   }
   return { letzte_bestaetigt: letzteBestaetigt, offen_schwer: offen, zurueckgestellt, leichter, angebot, signal, gesperrte_uebergaenge: gesperrt, termine: t.length }
+}
+
+/**
+ * Abgelehntes Stufenangebot (07 §2 „Wenn die Person ablehnt“): dasselbe Angebot erst nach zwei neuen passenden Rückmeldungen
+ * wieder. termine: [{tag, soll, antwort, angebot}] chronologisch, zu: Vorgabe des Angebots. Ergebnis {abgelehnt, belege}:
+ * abgelehnt, wenn ein Termin dieses Angebot abgelehnt hat; belege = verschiedene lokale Tage danach mit „Erledigt“ oder
+ * „Zu einfach“ bei derselben Vorgabe wie beim abgelehnten Termin.
+ */
+export function belegeSeitAblehnung(termine, zu) {
+  const k = JSON.stringify(zu)
+  let i = -1
+  termine.forEach((x, j) => { if (x.angebot && x.angebot.angenommen === false && JSON.stringify(x.angebot.zu) === k) i = j })
+  if (i < 0) return { abgelehnt: false, belege: 0 }
+  const vorgabe = JSON.stringify(vorgabeListe(termine[i].soll))
+  const tage = new Set(termine.slice(i + 1).filter(x => (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') && JSON.stringify(vorgabeListe(x.soll)) === vorgabe).map(x => x.tag))
+  return { abgelehnt: true, belege: tage.size }
 }
 
 /**

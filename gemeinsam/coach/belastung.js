@@ -18,7 +18,20 @@ export function boulderklasse(intensitaet) {
 }
 
 /**
- * Tagesentscheidung (01_Tagesentscheidung, Reihenfolge aus 08 Abschnitt 2):
+ * Klasse einer anderen selbst gewählten Aktivität (05 §3 „Fremdeintrag“, 04): ausdrücklich leicht zählt nicht (kein Stundenwert),
+ * regulär 48 h, sehr fordernd 72 h. Ohne Angabe gilt hoch: sind reguläre und hohe Arbeit beide plausibel, die höhere Klasse
+ * (05 §4, „Unklarer Abschluss“). Ergebnis Klasse oder null (keine Belastung).
+ */
+export function aktivitaetsklasse(intensitaet) {
+  if (intensitaet === 'leicht') return null
+  if (intensitaet === 'regulaer') return 'regulaer'
+  return 'hoch'
+}
+
+/**
+ * Tagesentscheidung (01_Tagesentscheidung, Reihenfolge aus 01 „Reihenfolge der Entscheidung“ und 08 Abschnitt 2):
+ * Stopp bei Beschwerden immer zuerst; „Heute frei“ (Zeile 2) vor jeder Zeitfrage, vor dem Profil ohne Bouldern und vor dem
+ * Bouldertag, und eine Zusatzanfrage hebt es nicht auf (sie hebt nur die Bouldertagsregel auf).
  * a = {aktion: 'vorschlag'|'test'|'verlauf', zeit: Minuten|null, akute_beschwerden, profil: 'ohne_bouldern'?,
  *      bouldern: 'heute'|'morgen'|'ausgefallen'|undefined, ausnahme: 'training_heute'|'test_heute'|…, heute_frei}
  * Ergebnis: NUR_ANSICHT, STOPP, ZEIT_ERFRAGEN, KEINE_ZEIT, BOULDERFREIHALTEN, NUR_LEICHT_UNABHAENGIG_PRUEFEN,
@@ -27,15 +40,16 @@ export function boulderklasse(intensitaet) {
 export function tagesentscheidung(a) {
   if (a.aktion === 'verlauf') return 'NUR_ANSICHT'
   if (a.akute_beschwerden) return 'STOPP'
-  if (a.zeit === null || a.zeit === undefined) return 'ZEIT_ERFRAGEN'
-  if (a.zeit === 0) return 'KEINE_ZEIT'
-  if (a.profil === 'ohne_bouldern') return 'AUSWAHL_PRUEFEN'
-  if (a.bouldern === 'heute') {
-    const ausnahmeGilt = (a.ausnahme === 'training_heute' && a.aktion === 'vorschlag') || (a.ausnahme === 'test_heute' && a.aktion === 'test')
-    return ausnahmeGilt ? 'NUR_LEICHT_UNABHAENGIG_PRUEFEN' : 'BOULDERFREIHALTEN'
-  }
-  if (a.bouldern === 'morgen') return 'GRIFF_ZUG_SCHULTER_SCHONEN'
   if (a.heute_frei) return 'FREI'
+  if (a.zeit === 0) return 'KEINE_ZEIT'
+  const ohne = a.profil === 'ohne_bouldern'
+  const ausnahmeGilt = (a.ausnahme === 'training_heute' && a.aktion === 'vorschlag') || (a.ausnahme === 'test_heute' && a.aktion === 'test')
+  // Zeile 3 vor Zeile 5: am Bouldertag ohne Anfrage für heute keine Frage nach der Zeit (01 Fall 03).
+  if (!ohne && a.bouldern === 'heute' && !ausnahmeGilt) return 'BOULDERFREIHALTEN'
+  if (a.zeit === null || a.zeit === undefined) return 'ZEIT_ERFRAGEN'
+  if (ohne) return 'AUSWAHL_PRUEFEN'
+  if (a.bouldern === 'heute') return 'NUR_LEICHT_UNABHAENGIG_PRUEFEN'
+  if (a.bouldern === 'morgen') return 'GRIFF_ZUG_SCHULTER_SCHONEN'
   return 'AUSWAHL_PRUEFEN'
 }
 

@@ -13,8 +13,13 @@ import { begriffe } from './uebungen.jsx'
 import { MeinVerlauf } from './auswertung.jsx'
 import { ARTEN, SEITEN, ORTE, eigeneFuerApp, eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
 import { FUNKTIONEN } from '../../gemeinsam/coach/geraete.js'
+import SPRACHEN from 'ks:sprachen'
 
-const LEER = { name: '', status: 'privat', muskeln_primaer: [], muskeln_sekundaer: [], funktionen: [], orte: [], daten: { art: 'kraft', seite: 'beidseitig', phasen: [] } }
+/** Sprachen, in denen die App Texte anbietet (eine Sprachdatei je Sprache); eine eigene Übung trägt eine davon (Voreinstellung de). */
+const TEXTSPRACHEN = Object.keys(SPRACHEN)
+const spracheName = (c) => t('sprache.name.' + c) === 'sprache.name.' + c ? c : t('sprache.name.' + c)
+
+const LEER = { name: '', status: 'privat', muskeln_primaer: [], muskeln_sekundaer: [], funktionen: [], orte: [], daten: { art: 'kraft', seite: 'beidseitig', sprache: 'de', phasen: [] } }
 
 /**
  * Alle eigenen Übungen, die die Person sieht: ihre eigenen aus dem Gerät (auch neu angelegte ohne Netz) und die
@@ -73,6 +78,8 @@ export function EigeneFormular({ wert, setzen, gesperrt }) {
         {Object.keys(ARTEN).map(a => <option key={a} value={a}>{t('eigene.art.' + a)}</option>)}</select></label>
       <label class="feld"><span>{t('eigene.feld.seite')}</span><select value={d.seite || 'beidseitig'} onChange={e => setD('seite', e.currentTarget.value)}>
         {Object.keys(SEITEN).map(a => <option key={a} value={a}>{t('eigene.seite.' + a)}</option>)}</select></label>
+      <label class="feld"><span>{t('eigene.feld.sprache')}</span><select data-sprache value={d.sprache || 'de'} onChange={e => setD('sprache', e.currentTarget.value)}>
+        {[...new Set([...TEXTSPRACHEN, d.sprache || 'de'])].map(c => <option key={c} value={c}>{spracheName(c)}</option>)}</select></label>
       {['level', 'technik'].map(k => <label key={k} class="feld"><span>{t('eigene.feld.' + k)}</span><select value={d[k] ?? ''} onChange={e => setD(k, e.currentTarget.value ? Number(e.currentTarget.value) : null)}>
         <option value="">{t('eigene.offen')}</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}</select></label>)}
     </div>
@@ -205,6 +212,7 @@ export function EigeneAnsicht({ id, ich }) {
   const m = (l) => (l || []).map(y => b?.muskeln[y] || y).join(', ')
   const verf = e.verfuegbar.has(id) ? 'verfuegbar' : e.nichtGewaehlt.has(id) ? 'nicht_gewaehlt' : e.bekannt.has(id) ? 'nicht_verfuegbar' : null
   const kopf = [t('eigene.art.' + (u.art || 'kraft')), u.level && t('uebung.stufe') + ' ' + u.level, u.technik && t('uebung.technik') + ' ' + u.technik].filter(Boolean).join(' · ')
+  const sprache = (x ? x.daten?.sprache : fern.uebung.sprache) || 'de'
   return <article class="uebung-seite">
     <a class="zurueck" href="#eigene">‹ {t('eigene.zurueck')}</a>
     <h2 class="titel">{u.name}</h2>
@@ -229,6 +237,7 @@ export function EigeneAnsicht({ id, ich }) {
           <h3>{t('uebung.details')}</h3>
           <p><strong>{t('uebung.muskeln_primaer')}</strong> {m(u.muskeln.primaer) || '–'}</p>
           {u.muskeln.sekundaer.length ? <p><strong>{t('uebung.muskeln_sekundaer')}</strong> {m(u.muskeln.sekundaer)}</p> : null}
+          <p data-textsprache={sprache}><strong>{t('eigene.feld.sprache')}:</strong> {spracheName(sprache)}</p>
           <p><strong>{t('eigene.geraete')}:</strong> {u.funktionen.length ? u.funktionen.map(f => FUNKTIONEN[f]?.name || f).join(', ') : t('eigene.ohne_geraet')}</p>
           {u.seite && <p><strong>{t('uebung.ausfuehrung')}:</strong> {u.seite}</p>}
           {u.voraussetzung && <p><strong>{t('uebung.voraussetzung')}</strong> {u.voraussetzung}</p>}

@@ -20,7 +20,7 @@
 | `werkzeuge/` | build the model package (`modelle-paket.mjs`), write OpenAPI (`openapi.mjs`), browser checks with Playwright (`*test.cjs`) |
 | `docs/` | this documentation (`de/` is the leading version, `en/` follows) and `openapi.json` |
 | `Dockerfile`, `compose.yaml` | Image (two stages, user `node`) and Compose file with PostgreSQL |
-| `.github/workflows/` | CI: tests, `npm audit`, CodeQL, build for amd64 and arm64, scan with Trivy, test start with `compose.yaml`, SBOM, signature with cosign; nightly scan of `latest` |
+| `.github/workflows/` | `ci.yml`: tests, `npm audit`, CodeQL, native build for amd64 and arm64 through `plattform.yml` (reusable, a runner of its own per platform), merge into the index, scan with Trivy, test start with `compose.yaml` on both platforms, SBOM, signature with cosign; `nachts.yml`: scan of `latest`; `aufraeumen.yml`: on Sundays old, unreachable image versions in GHCR (as shipped only a dry run, see below) |
 
 Guidelines of the code: few, widespread dependencies; whatever Node.js can do itself, without a package; plain SQL over `pg` without an ORM; one language (JavaScript with JSDoc types) for server, app, coach and model building; all texts in language files. Identifiers in the code are German.
 
@@ -94,7 +94,7 @@ node ../werkzeuge/modelle-paket.mjs <target> <output> --uebungen=<uebungen.js> -
 
 ## Browser checks
 
-`werkzeuge/*test.cjs` check the app with Playwright in Chromium: sign-in, training without a network, coach, custom exercises and export, 3D view with breathing, interface in three window sizes, connections, grip training with timer (`grifftest.cjs`, with a controlled clock via `page.clock`). Run with the server running, e.g. `node werkzeuge/offlinetest.cjs`; the address is in the header of each file. For the 3D view, Chromium needs WebGL 2 (much faster with a graphics card).
+`werkzeuge/*test.cjs` check the app with Playwright in Chromium: sign-in, training without a network, coach, custom exercises and export, 3D view with breathing, interface in three window sizes, connections, grip training with timer (`grifftest.cjs`, with a controlled clock via `page.clock`), own sessions (`einheitentest.cjs`: versions, use today, swap, skip, hide, repeat, second device), coach in daily use (`alltagtest.cjs`), tests and test cards (`testkartentest.cjs`), progress and measurements (`fortschritttest.cjs`), licenses and credits (`lizenzentest.cjs`), sync (`abgleichtest.cjs`) and security (`sicherheittest.cjs`). Run with the server running, e.g. `node werkzeuge/offlinetest.cjs`; the address is in the header of each file. For the 3D view, Chromium needs WebGL 2 (much faster with a graphics card).
 
 ## Building your own image
 
@@ -109,6 +109,8 @@ The version number is only in `package.json`; `server/version.js` reads it from 
 1. `npm version 1.4.2 --no-git-tag-version` raises the version in `package.json` and `package-lock.json`.
 2. Run `node werkzeuge/openapi.mjs` (the version is also in `docs/openapi.json`; a test compares both).
 3. Commit to `main`, then set the tag `v1.4.2` and push it.
+
+**Old versions in GHCR:** Every push to `main` stores new, untagged manifests (platforms, signatures, provenance records). "Delete untagged" would destroy the signatures and platforms of tagged versions. `werkzeuge/ghcr-aufraeumen.mjs` (workflow `aufraeumen.yml`, on Sundays) therefore keeps everything that is reachable from a tag, a version younger than 14 days or a signature belonging to one, and removes only the rest, at most 500 per run. It aborts without deleting if a kept manifest cannot be read, if `latest` or a version is missing, or if more than 90 % would be removed. As shipped it is a dry run with a report; it runs for real only with the repository variable `GHCR_AUFRAEUMEN=loeschen` or when started by hand with "loeschen". Afterwards it checks every version (both platforms, signatures). If GitHub answers 403 when deleting, the repository needs the Admin role in the package settings.
 
 If the tag does not match the version in `package.json`, the CI aborts before the build. Only the highest version without a suffix gets `latest`; a later tag of an older series (e.g. `v1.3.9` after `v1.4.2`) sets only `1.3.9` and `1.3`.
 

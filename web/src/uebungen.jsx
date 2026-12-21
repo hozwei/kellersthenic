@@ -6,8 +6,10 @@ import { Auswahl, Meldung, StatusMarke } from './teile.jsx'
 import { begriffeLesen, indexLesen, uebersichtLesen, uebungDaten } from './offline.js'
 import { alle } from './speicher.js'
 import { MeinVerlauf } from './auswertung.jsx'
+import { einzelquelle } from '../../gemeinsam/quelle.js'
 import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
 import { Pruefangaben } from './fachpruefung.jsx'
+import { FuerMichAusblenden } from './ausgeblendet.jsx'
 
 let begriffeCache = null
 export const begriffe = () => (begriffeCache ??= api('/katalog/begriffe').catch(async e => {
@@ -207,6 +209,21 @@ function Anpassen({ id, d, neu }) {
   </section>
 }
 
+/** Quelle als Dank, nur wenn sie zu genau dieser Ausführung etwas Eigenes beigetragen hat (gemeinsam/quelle.js). */
+function Einzelquelle({ u }) {
+  const q = einzelquelle(u)
+  if (!q) return null
+  const werk = q.werk || q.anbieter
+  return <section class="karte" data-einzelquelle>
+    <h3>{t('quelle.titel')}</h3>
+    <p class="leise klein">{t('quelle.dank')}</p>
+    <p>{q.url ? <a href={q.url} target="_blank" rel="noopener noreferrer">{werk}</a> : <strong>{werk}</strong>}
+      {[q.urheber, q.ausgabe, q.url && q.werk ? q.anbieter : null].filter(Boolean).map(x => <span key={x}> · {x}</span>)}</p>
+    {(q.stelle || q.seite || q.pdfSeite) && <p class="leise klein">{[q.stelle && t('quelle.stelle', { stelle: q.stelle }), q.seite && t('quelle.seite', { seite: q.seite }),
+      q.pdfSeite && t('quelle.pdf_seite', { seite: q.pdfSeite })].filter(Boolean).join(' · ')}</p>}
+  </section>
+}
+
 export function Uebung({ id, ich }) {
   const [d, setD] = useState(null)
   const [b, setB] = useState(null)
@@ -268,11 +285,13 @@ export function Uebung({ id, ich }) {
           <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p>
         </section>
         <Pruefangaben u={u} />
+        <Einzelquelle u={u} />
         {u.sicherheit?.abbruch && <section class="karte"><h3>{t('uebung.sicherheit')}</h3><p>{u.sicherheit.abbruch}</p>
           {u.sicherheit.allgemein && <p class="leise">{u.sicherheit.allgemein}</p>}</section>}
       </div>
     </div>
     <MeinVerlauf quelle="katalog" uebungId={id} />
+    {/^UEB-/.test(u.id ?? id) && <FuerMichAusblenden id={u.id ?? id} grundId={u.ordnung?.grund_id} grunduebung={u.ordnung?.grunduebung} />}
     {d.offline && <p class="leise">{t('uebung.offline')}</p>}
     {ich.rolle === 'admin' && !d.offline && <Anpassen key={d.pruefsumme + JSON.stringify(d.anpassung)} id={id} d={d} neu={laden} />}
   </article>

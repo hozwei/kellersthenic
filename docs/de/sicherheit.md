@@ -66,6 +66,7 @@ Jedes Konto, das sich mit Name und Passwort anmeldet, braucht einen zweiten Fakt
 | Was | Wie lange |
 |---|---|
 | Gelöschte Einträge (Messwerte, Einheiten …) | 30 Tage mit Inhalt (Abgleich der Löschung auf anderen Geräten, Wiederherstellen), danach entfernt; ein Gerät mit älterem Stand lädt dann alles neu |
+| Gelöschte eigene Übungen | 30 Tage mit Inhalt, danach entfernt, außer eine Einheit der letzten 401 Tage oder eine Vorlage nennt sie: dann bleibt nur, was der Coach braucht (Art, Seite, Stufe, Technik), höchstens 2.000 je Person; sie zählen nicht mehr gegen die Grenze von 500 eigenen Übungen |
 | Unterlegene Fassungen aus gleichzeitigen Änderungen | 90 Tage, höchstens 1.000 je Person |
 | Protokoll (Anmeldungen, Verwaltung, Zugriffe auf fremde Daten) | 365 Tage |
 | Fehlversuche der Anmeldung | 1 Tag |
@@ -118,8 +119,8 @@ Im Betrieb baut Kellersthenic nur Verbindungen zum OIDC-Anbieter auf (Discovery,
 
 - Jeder Bau prüft die Abhängigkeiten (`npm audit`), den Code (CodeQL) und das Image (Trivy; hohe und kritische Lücken mit verfügbarer Behebung brechen ab). Jede Nacht wird das veröffentlichte Image erneut geprüft.
 - **Fristen:** kritische Lücken innerhalb von 7 Tagen, hohe innerhalb von 14 Tagen, alle anderen mit der nächsten Version. Lücken ohne Behebung beim Hersteller (`ignore-unfixed`) werden beobachtet und mit der Behebung übernommen.
-- Basis-Images sind über ihren Digest festgehalten und werden vor jeder Version aufgefrischt, ebenso die Images der Bauwerkzeuge (BuildKit, Emulator für arm64, Erzeuger der SBOM); Abhängigkeiten haben feste Versionen (`package-lock.json` mit Prüfsummen), GitHub-Actions feste Commits.
-- **Ablauf einer Version:** Die CI legt das Image zuerst nur unter seinem Digest ab, ohne Tag. Erst wenn der Scan beider Plattformen und ein Probestart mit `compose.yaml` (Start, Sicherung, Wiederherstellung) bestanden sind, signiert sie den Index und jedes Plattform-Image und setzt danach die Tags auf genau diesen Digest. Scan und Probestart laufen in eigenen Jobs, die das Image nur lesen dürfen; signieren und taggen darf nur der letzte Schritt. Ein Tag `v1.4.2` muss zur Version in `package.json` passen.
+- Basis-Images sind über ihren Digest festgehalten und werden vor jeder Version aufgefrischt, ebenso die Images der Bauwerkzeuge (BuildKit, Erzeuger der SBOM; `werkzeuge/basis-digests.mjs` frischt Dockerfile und Workflows auf); Abhängigkeiten haben feste Versionen (`package-lock.json` mit Prüfsummen), GitHub-Actions feste Commits.
+- **Ablauf einer Version:** Die CI legt das Image zuerst nur unter seinem Digest ab, ohne Tag. amd64 und arm64 werden nativ auf eigenen Runnern gebaut (kein Emulator) und zu einem Index zusammengeführt. Erst wenn der Scan beider Plattformen und ein Probestart mit `compose.yaml` (Start, Sicherung, Wiederherstellung) auf beiden Plattformen bestanden sind, signiert sie den Index und jedes Plattform-Image und setzt danach die Tags auf genau diesen Digest. Scan und Probestart laufen in eigenen Jobs, die das Image nur lesen dürfen; signieren und taggen darf nur der letzte Schritt. Ein Tag `v1.4.2` muss zur Version in `package.json` passen.
 - **Image prüfen:** Jedes Image ist signiert (cosign, ohne Schlüssel über GitHub) und hat eine Stückliste (SBOM) und einen Herkunftsnachweis:
 
   ```sh

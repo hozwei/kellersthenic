@@ -1,0 +1,71 @@
+# Baut das Image für eine Plattform auf einem Runner dieser Plattform (ohne Emulation; Abgleich L15) und legt es nur unter
+# seinem Digest ab, ohne Tag (Index mit Plattform-Manifest, SBOM und Herkunftsnachweis). Aufgerufen von ci.yml (bauen-amd64,
+# bauen-arm64); den gemeinsamen Index setzt dort „zusammenfuehren“, Scan, Rauchtest und Signatur folgen auf ihn.
+# Actions über SHA gepinnt (Kommentar: Version), BuildKit und SBOM-Scanner über Digest (werkzeuge/basis-digests.mjs).
+name: Plattform bauen
+on:
+  workflow_call:
+    inputs:
+      plattform:
+        description: linux/amd64 oder linux/arm64
+        type: string
+        required: true
+      runner:
+        description: Runner derselben Plattform
+        type: string
+        required: true
+      bild:
+        description: Name des Image (ghcr.io/<konto>/kellersthenic, Kleinbuchstaben)
+        type: string
+        required: true
+      labels:
+        description: OCI-Labels aus docker/metadata-action (eine je Zeile)
+        type: string
+        required: true
+    outputs:
+      digest:
+        description: Digest des Index dieser Plattform
+        value: ${{ jobs.bauen.outputs.digest }}
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.bau.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Runner passt zur Plattform
+        env:
+          PLATTFORM: ${{ inputs.plattform }}
+        run: |
+          case "$(uname -m)" in x86_64) ist=linux/amd64 ;; aarch64) ist=linux/arm64 ;; *) ist="unbekannt $(uname -m)" ;; esac
+          if [ "$ist" != "$PLATTFORM" ]; then echo "::error::Runner ist $ist, gebaut werden soll $PLATTFORM"; exit 1; fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Bauen und nur unter dem Digest ablegen (ohne Tag)
+        id: bau
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ inputs.plattform }}
+          outputs: type=image,name=${{ inputs.bild }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ inputs.labels }}
+          sbom: generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
+          provenance: mode=max
+      - name: Digest prüfen
+        env:
+          DIGEST: ${{ steps.bau.outputs.digest }}
+        run: |
+          if ! [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]; then echo "::error::kein Digest vom Bau: $DIGEST"; exit 1; fi

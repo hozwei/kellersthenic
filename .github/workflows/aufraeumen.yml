@@ -1,0 +1,66 @@
+# Ungetaggte Fassungen des Image in GHCR aufräumen (Abgleich L14; Regeln in werkzeuge/ghcr-aufraeumen.mjs): behalten wird
+# alles, was ein Tag braucht (Plattformen, Herkunftsnachweise, Signaturen), entfernt nur der Rest, älter als 14 Tage.
+# Wöchentlich als Trockenlauf (Bericht in der Zusammenfassung des Laufs); entfernt wird nur, wenn die Variable des Repos
+# GHCR_AUFRAEUMEN den Wert „loeschen“ hat, oder bei einem Start von Hand mit „loeschen“. Danach prüft der Lauf jede
+# Version: Signatur und beide Plattformen.
+name: GHCR aufräumen
+on:
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      loeschen:
+        description: Fassungen wirklich entfernen (sonst nur Bericht)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ghcr-aufraeumen
+  cancel-in-progress: false
+jobs:
+  aufraeumen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LOESCHEN: ${{ (github.event_name == 'workflow_dispatch' && inputs.loeschen) || (github.event_name == 'schedule' && vars.GHCR_AUFRAEUMEN == 'loeschen') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Plan, bei „loeschen“ entfernen und zurücklesen
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$LOESCHEN" = true ]; then los=--loeschen; else los=; fi
+          node werkzeuge/ghcr-aufraeumen.mjs --konto="$GITHUB_REPOSITORY_OWNER" --paket=kellersthenic $los
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.LOESCHEN == 'true'
+      - name: Jede Version weiter signiert und mit beiden Plattformen
+        if: env.LOESCHEN == 'true'
+        run: |
+          bild="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kellersthenic"
+          token=$(curl -fsS -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "https://ghcr.io/token?service=ghcr.io&scope=repository:${bild#ghcr.io/}:pull" | jq -r .token)
+          # alle Tags außer den Signatur-Tags und den alten Prüf-Tags (pruefung-*, ohne Signatur)
+          tags=$(curl -fsS -H "Authorization: Bearer $token" "https://ghcr.io/v2/${bild#ghcr.io/}/tags/list?n=10000" \
+            | jq -r '.tags[]' | grep -Ev '^(sha256-[0-9a-f]{64}(\.(sig|att|sbom))?|pruefung-.*)$')
+          if ! grep -qx latest <<< "$tags"; then echo "::error::latest fehlt"; exit 1; fi
+          id="^https://github.com/${GITHUB_REPOSITORY}/\.github/workflows/ci\.yml@"
+          for t in $tags; do
+            index=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$bild:$t")
+            plattformen=$(jq -r '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort | join(",")' <<< "$index")
+            if [ "$plattformen" != "amd64,arm64" ]; then echo "::error::$t: Plattformen $plattformen"; exit 1; fi
+            # Signatur des Index und jeder Plattform (cosign sign --recursive in ci.yml)
+            for d in $(jq -r '.digest, (.manifests[] | select(.platform.os == "linux") | .digest)' <<< "$index"); do
+              cosign verify "$bild@$d" --certificate-identity-regexp "$id" --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+            done
+            echo "$t: Index und beide Plattformen vorhanden und signiert"
+          done
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

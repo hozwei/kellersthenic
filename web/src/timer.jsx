@@ -4,7 +4,8 @@
 // Hänge zu Sätzen im Verlauf. Die Zeitrechnung steht in gemeinsam/timer.js; alles läuft ohne Netz.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { t } from './sprache.js'
-import { speichern, uuid7 } from './speicher.js'
+import { holen, speichern, uuid7 } from './speicher.js'
+import { satzId } from '../../gemeinsam/einheiten.js'
 import * as T from '../../gemeinsam/timer.js'
 
 const MERKEN = 'ks.timer'
@@ -123,6 +124,15 @@ export const gemerkterTimer = () => gemerkt()?.eu || null
 const zeitText = (s) => (s == null ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s))
 export const dauerText = (d) => (d == null ? t('timer.dauer_offen') : d.offen ? t('timer.dauer_mind', { m: Math.max(1, Math.ceil(d.gesamt / 60)) }) : t('timer.dauer', { m: Math.max(1, Math.round(d.gesamt / 60)) }))
 
+/** Aufbau am Drehboard aus dem Soll (Seite, Griff, Neigung; 06_Grifftraining „Aufbau“), sonst leer. */
+export function boardText(soll = {}) {
+  const teile = []
+  if (soll.board_seite) teile.push(t('einheiten.board.seite_n', { n: soll.board_seite }))
+  if (soll.griff) teile.push(t('einheiten.griff.' + soll.griff))
+  if (soll.neigung_grad != null) teile.push(soll.neigung_grad === 0 ? t('einheiten.board.ohne_neigung') : t('einheiten.board.neigung_n', { n: soll.neigung_grad }))
+  return teile.join(' · ')
+}
+
 /**
  * Timer einer Übung der Einheit als Vollbild. Abschnitte: vorbereiten (Signaltest, Hinweise), laufen, ergebnis (Rückmeldung).
  * @param {{eu: any, saetze: any[], rueckmeldung?: any, schliessen: () => void}} p
@@ -227,7 +237,7 @@ export function Timer({ eu, saetze, rueckmeldung, schliessen }) {
     return <TimerRahmen phase="vorbereiten" signale={signale} fokus="vorbereiten">
       <p class="griff-timer-gross-wort" tabIndex={-1}>{t('timer.vorbereiten')}</p>
       <h2>{eu.daten.name}</h2>
-      {eu.daten.notiz && <p class="griff-timer-aufbau"><strong>{t('timer.aufbau')}</strong> {eu.daten.notiz}</p>}
+      {(eu.daten.notiz || boardText(soll)) && <p class="griff-timer-aufbau"><strong>{t('timer.aufbau')}</strong> {[boardText(soll), eu.daten.notiz].filter(Boolean).join(' · ')}</p>}
       <p>{griff ? t('timer.folge', { s: saetzeN, n: soll.intervall.haenge, h: soll.dauer_s }) : t('timer.folge_halten', { s: saetzeN, h: soll.dauer_s })}
         {griff && soll.intervall.haenge > 1 ? ' · ' + t('timer.entlastung_n', { e: soll.intervall.entlastung_s }) : ''}
         {soll.pause_s != null && d.satzpausen_n ? ' · ' + t('timer.pause_n', { p: soll.pause_s }) : ''}{soll.seitenweise ? ' · ' + t('training.seitenweise') : ''} · {dauerText(d)}</p>
@@ -298,14 +308,14 @@ function TimerRahmen({ phase, signale = [], wach, fokus, ansage = '', children }
 
 /**
  * Nach Ende oder Stopp: abgespielte Hänge je Satz (änderbar). Erst die Rückmeldung schreibt Sätze in den Verlauf; feste
- * Kennungen je Lauf und Zeile, damit ein zweiter Tipp oder eine Wiederholung nach einem Fehler nichts verdoppelt.
+ * Kennungen aus Übung, Satznummer und Seite (wie in der Einheit, L8/L16), damit ein zweiter Tipp, eine Wiederholung nach einem
+ * Fehler oder dieselbe Bestätigung auf einem zweiten Gerät nichts verdoppelt.
  */
 function TimerErgebnis({ z, eu, saetze, rueckmeldung, signale, fertig }) {
   const soll = eu.daten.soll || {}
   const griff = !!soll.intervall
   const zeilen = T.ergebnis(z)
   const [werte, setWerte] = useState(() => zeilen.map(e => e.gespielt))
-  const [ids] = useState(() => zeilen.map(() => uuid7()))
   const [basis] = useState(() => Math.max(0, ...saetze.filter(s => s.daten.einheit_uebung_id === eu.id).map(s => s.daten.nr)))
   const [schreibt, setSchreibt] = useState(false)
   const [fehler, setFehler] = useState(null)
@@ -322,7 +332,13 @@ function TimerErgebnis({ z, eu, saetze, rueckmeldung, signale, fertig }) {
         for (const [i, e] of zeilen.entries()) {
           // Mit Intervall: Hänge als Wiederholungen. Ohne Intervall (Halteaufgabe): ein Satz mit Haltezeit, ohne Wiederholungen.
           if (!werte[i]) continue
-          await speichern('satz', ids[i], { einheit_uebung_id: eu.id, nr: Math.min(100, basis + e.satz), seite: e.seite, wiederholungen: griff ? werte[i] : null,
+          // Höchstens 100 Sätze; einen Satz, den es mit dieser Kennung schon gibt (anderes Gerät, früherer Versuch), nicht still überschreiben.
+          const nr = basis + e.satz
+          if (nr > 100) continue
+          const id = await satzId(eu.id, nr, e.seite)
+          const da = await holen('satz', id)
+          if (da && !da.geloescht) continue
+          await speichern('satz', id, { einheit_uebung_id: eu.id, nr, seite: e.seite, wiederholungen: griff ? werte[i] : null,
             last_kg: soll.last_kg ?? null, dauer_s: soll.dauer_s ?? null, strecke_m: null, erledigt_am: zeit })
         }
       }

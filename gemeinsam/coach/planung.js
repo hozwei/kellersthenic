@@ -1,18 +1,16 @@
 // Entscheidungsablauf (Fachkonzept 08_Entscheidungsablauf, Abschnitt 2): aus Profil, Zielen, Sporttagen, Verlauf,
 // Geräteauswahl und Katalog die Entscheidung für jetzt. Gleiche Eingaben ergeben dieselbe Entscheidung; jede Entscheidung
 // nennt Regelversion, Katalogstand und den maßgeblichen Grund. Läuft unverändert im Browser und im Server.
-import { BOULDER_BEREICHE, REGELN, STD, endgrenze, pruefzeiten, tagesentscheidung, boulderklasse, ereignisStunden, terminPasst, zeitbedarf } from './belastung.js'
+import { BOULDER_BEREICHE, REGELN, STD, endgrenze, pruefzeiten, tagesentscheidung, boulderklasse, ereignisStunden, terminPasst, zeitbedarf, aktivitaetsklasse } from './belastung.js'
 import { datumPlus, lokal, ms, STUNDE, tagesbeginn } from './zeit.js'
 import { zielnutzen, zieleNachRang } from './ziele.js'
 import { familienOrdnen, naechsteVariante } from './abwechslung.js'
-import { stand as stufenStand, vorgabeListe } from './entwicklung.js'
-import { verlaufAehnlich } from './abstaende.js'
-import { leichtereStufen, BEREICHE, klassenBei, sollAusStufe, hoechste } from './katalog.js'
+import { stand as stufenStand, vorgabeListe, belegeSeitAblehnung } from './entwicklung.js'
+import { heuteZustand } from './alltag.js'
+import { verlaufAehnlich, abstandPruefen } from './abstaende.js'
+import { leichtereStufen, BEREICHE, klassenBei, sollAusStufe, hoechste, NUR_HINWEIS, stufeAusSoll } from './katalog.js'
 const BESTAETIGT = ['erledigt', 'zu_einfach']
-import { testHinweis, GRUNDTEST } from './tests.js'
-
-/** Bereiche der Aufgaben des Grundtests (Knie zur Wand: Beweglichkeit ohne Frist). */
-const TEST_BEREICHE = { knie_wand: [], wandliegestuetz: ['druck', 'schulter'], aufstehen_30s: ['beine'] }
+import { testHinweis, GRUNDTEST, testBereiche, koerperlich, karte, warnzeichenHeute } from './tests.js'
 
 export const REGELVERSION = '1.7'
 /** Fester Teil jeder Einheit in Minuten (Aufwärmen, Aufbau, Ausklang), wie in den Beispielen von 04/06 (Entwurfswert). */
@@ -63,7 +61,7 @@ export function verlaufAusZeilen(z) {
   for (const u of z.einheit_uebung || []) {
     const l = uebungen.get(u.daten.einheit_id) || []
     const s = saetze.get(u.id) || []
-    l.push({ id: u.id, uebung_id: u.daten.uebung_id, soll: u.daten.soll || {}, reihenfolge: u.daten.reihenfolge, saetze: s.length,
+    l.push({ id: u.id, uebung_id: u.daten.uebung_id, name: u.daten.name ?? null, soll: u.daten.soll || {}, reihenfolge: u.daten.reihenfolge, saetze: s.length,
       letzter_satz: s.map(x => x.erledigt_am).reduce((a, x) => (x && (!a || ms(x) > ms(a)) ? x : a), null), rueckmeldung_am: rmZeit.get(u.id) || null,
       antwort: rm.get(u.id) || null })
     uebungen.set(u.daten.einheit_id, l)
@@ -119,14 +117,28 @@ export function belastungsereignisse({ einheiten = [], sporttage = [], tests = [
       // Vor einem geplanten Beginn gemeldet: der Beginn ist die frühere Grenze nicht, also die spätere von beiden.
       const tipp = s.gemeldet_am && s.beginn && ms(s.beginn) > ms(s.gemeldet_am) ? s.beginn : s.gemeldet_am
       ev.push({ art: 'bouldern', id: s.id, bereiche: BOULDER_BEREICHE, klasse, stunden: ereignisStunden({ aktivitaet: 'bouldern', intensitaet: s.intensitaet ?? null }), ende: s.ende, abschlusstipp: tipp, tag: s.datum, zone,
-        unbestaetigt: s.status !== 'stattgefunden', meldung: !s.ende && !!s.gemeldet_am })
+        unbestaetigt: s.status !== 'stattgefunden', meldung: !s.ende && !!s.gemeldet_am, ergaenzbar: !s.ende || !s.intensitaet })
+    }
+  }
+  // Andere selbst gewählte Aktivität (05 §3, 04): nur tatsächlich stattgefunden, mit den angegebenen Bereichen und der Klasse
+  // aus der Intensität; ohne Bereiche oder ausdrücklich leicht keine Belastung (Hinweis in der Entscheidung), keine Tagessperre.
+  {
+    const heute = lokal(jetzt, zone).datum
+    for (const s of sporttage) {
+      if (s.art !== 'andere' || s.status !== 'stattgefunden' || s.datum > heute) continue
+      const klasse = aktivitaetsklasse(s.intensitaet ?? null)
+      const bereiche = (s.bereiche || []).filter(b => BEREICHE.includes(b))
+      if (!klasse || !bereiche.length) continue
+      ev.push({ art: 'andere', id: s.id, bereiche, klasse, stunden: STD[klasse], ende: s.ende, abschlusstipp: s.gemeldet_am, tag: s.datum, zone })
     }
   }
   const imVerlauf = new Set(einheiten.flatMap(e => e.uebungen.map(u => u.id)))
   for (const t of tests) {
     if (t.einheit_uebung_id && imVerlauf.has(t.einheit_uebung_id)) continue // dieselbe Messung im Training: eine Belastung (V11)
-    if (!['abgeschlossen', 'teilweise'].includes(t.status) || t.bedingungen?.anstrengung !== 'schwer') continue
-    const bereiche = t.test === 'wandliegestuetz' ? ['druck', 'schulter'] : t.test === 'aufstehen_30s' ? ['beine'] : []
+    // Grundtest: nur eine schwere Aufgabe belastet. Körperliche Zusatzkarten: jede durchgeführte Arbeit zählt als regulär,
+    // auch Probe, Teilserie und Abbruch (03_A2_Zugkraft „ein Vorgang mit ihrer tatsächlichen Belastung“, 03_Testkarten B5–B7).
+    if (karte(t.test) ? !['abgeschlossen', 'teilweise', 'unsicher', 'abgebrochen'].includes(t.status) : (!['abgeschlossen', 'teilweise'].includes(t.status) || t.bedingungen?.anstrengung !== 'schwer')) continue
+    const bereiche = testBereiche(t.test)
     if (bereiche.length) ev.push({ art: 'test', id: t.id, bereiche, klasse: 'regulaer', stunden: STD.regulaer, ende: t.gemessen_am, tag: lokal(t.gemessen_am, zone).datum, zone })
   }
   return ev
@@ -142,13 +154,19 @@ function kuenftigeTermine(sporttage, jetzt, zone) {
 
 /** Zustand des Coachs aus den Zeilen coach_zustand ({schluessel, daten}). */
 export function zustandAusZeilen(zeilen = []) {
-  const z = { ausgeblendet: new Set(), abstaende: [], abschnitt_ab: null, test_hinweis: null }
+  const z = { ausgeblendet: new Set(), abstaende: [], abschnitt_ab: null, test_hinweis: null, heute: null, wunsch: null, rueckfragen: new Set(), neubewertung: new Map() }
   for (const r of zeilen) {
     const d = r.daten || r
     if (d.schluessel?.startsWith('ausblenden:') && d.daten?.aus) z.ausgeblendet.add(d.schluessel.slice(11))
     else if (d.schluessel?.startsWith('abstand:') && d.daten?.angenommen) z.abstaende.push({ uebung_id: d.schluessel.slice(8), ...d.daten })
     else if (d.schluessel === 'abschnitt' && d.daten?.ab) z.abschnitt_ab = d.daten.ab
     else if (d.schluessel === 'test_hinweis' && d.daten?.gezeigt) z.test_hinweis = d.daten.gezeigt
+    // Paket E1: Angaben für heute, Wünsche, beantwortete Rückfragen, bewusste Neubewertung einer Ausführung.
+    else if (d.schluessel === 'heute') z.heute = d.daten || null
+    else if (d.schluessel === 'wunsch') z.wunsch = d.daten || null
+    // Die Rückfrage kommt einmal (01 Zeile 6): gezeigt oder beantwortet beendet sie; ohne Antwort bleibt der Termin vorsichtig offen.
+    else if (d.schluessel?.startsWith('rueckfrage:') && (d.daten?.antwort || d.daten?.gezeigt)) z.rueckfragen.add(d.schluessel.slice(11))
+    else if (d.schluessel?.startsWith('neubewertung:') && d.daten?.ab) z.neubewertung.set(d.schluessel.slice(13), d.daten.ab)
   }
   return z
 }
@@ -172,11 +190,15 @@ export function eingabeAusZeilen(z, { uebungen, verfuegbar, version, jetzt, zone
     ziele: l('ziel').map(x => ({ id: x.id, ...x.daten })), sporttage: l('sporttag').map(x => ({ id: x.id, ...x.daten })).filter(s => !(s.datum < abTag)),
     einheiten: verlaufAusZeilen(z).filter(e => !(ms(e.begonnen_am) < ab)),
     tests: l('test_ergebnis').map(x => ({ id: x.id, ...x.daten })).filter(t => !(ms(t.gemessen_am) < ab)), zustand: zustandAusZeilen(l('coach_zustand')),
-    katalog: { version, uebungen }, verfuegbar, ort_fehlt: !!anfrage.ort_fehlt, pruefen: anfrage.pruefen || null
+    katalog: { version, uebungen }, verfuegbar, ort_fehlt: !!anfrage.ort_fehlt, testauswahl: Array.isArray(anfrage.tests) ? anfrage.tests : null, pruefen: anfrage.pruefen || null, pruefen_stufen: anfrage.pruefen_stufen || null, pruefen_griff_frei: !!anfrage.pruefen_griff_frei
   }
 }
 
 const grund = (schluessel, werte = {}) => ({ schluessel, werte })
+/** Wurde die Rückfrage zu diesem Termin schon beantwortet („Unklar“; Ja und Nein ändern den Termin selbst)? */
+const zustandRueckfrage = (z, id) => !!z?.rueckfragen?.has(id)
+/** Zeitraum vor „Andere Vorbereitung versuchen“, dessen Familien danach zurücktreten (07 §3; Entwurfswert). */
+export const VORBEREITUNG_TAGE = 56
 
 /**
  * Die Entscheidung für eine Anfrage.
@@ -193,12 +215,17 @@ export function entscheide(e) {
   const sporttage = e.sporttage || []
   const bouldertermin = (d) => sporttage.some(s => s.art === 'bouldern' && s.datum === d && s.status !== 'ausgefallen')
   const basis = { regelversion: REGELVERSION, katalogstand: e.katalog?.version ?? null, zeit: new Date(ms(jetzt)).toISOString(), zone, aktion: e.aktion, minuten: e.minuten ?? null }
+  // „Heute frei“ ist eine gespeicherte, aufhebbare Entscheidung für den lokalen Tag (01 Zeile 2, 04): gilt in App und Server gleich.
+  const heuteFrei = !!e.heute?.frei || heuteZustand(e.zustand?.heute, { jetzt, zone }).frei
   const tag = tagesentscheidung({
     aktion: e.aktion, zeit: e.minuten, akute_beschwerden: !!e.heute?.akute_beschwerden, profil: ohneBouldern ? 'ohne_bouldern' : undefined,
     bouldern: ohneBouldern ? undefined : bouldertermin(heuteDatum) ? 'heute' : bouldertermin(morgen) ? 'morgen' : undefined,
-    ausnahme: e.heute?.ausnahme, heute_frei: !!e.heute?.frei
+    ausnahme: e.heute?.ausnahme, heute_frei: heuteFrei
   })
   const ende = (art, g, mehr = {}) => ({ ...basis, art, tag, grund: g, hinweise: [], ...mehr })
+  // Ein Warnzeichen heute beendet alle körperlichen Testaufgaben dieses Tages (03_Grundtest Regel 1, G11) und bietet auch im
+  // Training keine Ersatzbelastung an (03_Grundtest: „bietet keine Ersatzbelastung an und verweist zur Abklärung“; Review M3).
+  if (e.aktion !== 'verlauf' && warnzeichenHeute(e.tests || [], jetzt, zone)) return ende('STOPP', grund('tests.stopp_heute'), { hinweise: [grund('coach.hinweis.notruf')] })
   if (tag === 'NUR_ANSICHT') return ende('NUR_ANSICHT', grund('coach.grund.ansicht'))
   if (tag === 'STOPP') return ende('STOPP', grund('coach.grund.stopp'), { hinweise: [grund('coach.hinweis.notruf')] })
   if (tag === 'ZEIT_ERFRAGEN') return ende('ZEIT_ERFRAGEN', grund('coach.grund.zeit_fehlt'))
@@ -221,23 +248,38 @@ export function entscheide(e) {
   const ereignisse = belastungsereignisse({ einheiten, sporttage, tests: e.tests, katalog, jetzt, zone, profilOhneBouldern: ohneBouldern })
   const pruef = pruefzeiten(ereignisse)
   const termine = ohneBouldern ? [] : kuenftigeTermine(sporttage, jetzt, zone)
+  // Ein vergangener, ungeklärter Bouldertermin, der jetzt einen Bereich sperrt (01 Zeile 6, 04): einmal gezielt nachfragen
+  // („Warst du gestern wie geplant bouldern?“). Bis zur Antwort und bei „Unklar“ zählt er vorsichtig wie stattgefunden.
+  {
+    const offen = [...pruef.values()].map(p => p.ereignis).filter(v => v.art === 'bouldern' && v.unbestaetigt && !zustandRueckfrage(e.zustand, v.id))
+      .filter(v => [...pruef.values()].some(p => p.ereignis === v && p.ab > ms(jetzt)))
+      .sort((a, b) => (a.tag < b.tag ? 1 : -1))[0]
+    if (offen) basis.rueckfrage = { sporttag_id: offen.id, datum: offen.tag, gestern: offen.tag === datumPlus(heuteDatum, -1) }
+  }
   const muede = new Set(e.heute?.muede || [])
   const einschraenkung = new Set(profil.einschraenkungen || [])
   const beschwerden = new Set(profil.beschwerden || [])
   const bestaetigt = new Set(profil.auflagen || [])
   const fehlendeAuflagen = {}
-  // Ein angeforderter Test überspringt keine Schutzregel (01, 08): jede Aufgabe des Grundtests mit ihren Bereichen prüfen.
+  // Ein angeforderter Test überspringt keine Schutzregel (01, 08): jede gewählte Aufgabe (Grundtest, Zusatzkarten) mit ihren
+  // Bereichen prüfen. Beobachtungen ohne körperliche Aufgabe (B1–B4) prüft die App gar nicht erst.
   if (e.aktion === 'test') {
-    const aufgaben = GRUNDTEST.map(a => {
-      const bereiche = TEST_BEREICHE[a.test]
+    const auswahl = (e.testauswahl?.length ? e.testauswahl : GRUNDTEST.map(a => a.test)).filter(x => koerperlich(x))
+    const aufgaben = auswahl.map(test => ({ test })).map(a => {
+      const bereiche = testBereiche(a.test)
       const frueh = bereiche.map(b => pruef.get(b)).filter(p => p && p.ab > ms(jetzt))
+      // Künftige Bouldertermine wie beim Training (05: auch ein angehängter Test hält den Abstand ein)
+      const testEnde = ms(jetzt) + (e.minuten || 14) * 60000
+      const terminZuNah = bereiche.some(b => BOULDER_BEREICHE.includes(b)) && termine.some(x => !terminPasst({ ende: testEnde, klasse: 'regulaer', termin: x.beginn_ms, termin_tag: null, zone }))
       const grundA = (tag === 'GRIFF_ZUG_SCHULTER_SCHONEN' || tag === 'NUR_LEICHT_UNABHAENGIG_PRUEFEN') && bereiche.some(b => BOULDER_BEREICHE.includes(b)) ? 'bouldern'
+        : terminZuNah ? 'termin'
         : bereiche.some(b => muede.has(b)) || (muede.has('allgemein') && bereiche.length) ? 'muede' : frueh.length ? 'bereich' : null
       return { test: a.test, moeglich: !grundA, grund: grundA, ab: frueh.length ? new Date(Math.max(...frueh.map(p => p.ab))).toISOString() : null }
     })
     return ende('TEST', grund(tag === 'NUR_LEICHT_UNABHAENGIG_PRUEFEN' ? 'coach.grund.test_bouldertag' : 'coach.grund.test'), { test_minuten: 14, aufgaben })
   }
-  if (!ziele.length) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
+  // Die Prüfung vor dem Start (Vorschlag, eigene Vorlage) braucht kein Ziel: Eignung hängt nicht vom Ziel ab (Paket A).
+  if (!ziele.length && !e.pruefen) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
 
   // Verlauf je Ausführung (nur der Vergleichsabschnitt zählt für Stufen und Abwechslung).
   const imAbschnitt = einheiten.filter(x => !zustand.abschnitt_ab || ms(x.begonnen_am) >= ms(zustand.abschnitt_ab))
@@ -264,13 +306,21 @@ export function entscheide(e) {
       }
     }
   }
+  // Bewusste Neubewertung einer zurückgestellten Ausführung (07 §2, 10 §1): ein geklärter neuer Einstieg; die Termine davor
+  // zählen für ihre Vorgabe nicht mehr (die Belastung bleibt). Bei nur gesperrtem Übergang bleibt die bestätigte Stufe (stand()).
+  for (const [id, abNeu] of zustand.neubewertung || new Map()) {
+    const T = termineJe.get(id)
+    if (!T?.length) continue
+    const vorher = T.filter(x => ms(x.start) < ms(abNeu))
+    if (vorher.length && stufenStand(vorher).zurueckgestellt) termineJe.set(id, T.filter(x => ms(x.start) >= ms(abNeu)))
+  }
   const staende = new Map()
   const bestaetigterTermin = (id) => [...(termineJe.get(id) || [])].reverse().find(t => t.antwort === 'erledigt' || t.antwort === 'zu_einfach')
   const standVon = (id) => {
     const c = katalog.get(id)?.coach
     // Höchstwert je Satz aus dem Bereich der Stufe der zuletzt bestätigten Vorgabe (dosierung), sonst wie bisher 7.
     const max = c?.dosierung?.stufen?.[bestaetigterTermin(id)?.soll?.stufe ?? 'regulaer']?.bereich?.[1]
-    if (!staende.has(id)) staende.set(id, stufenStand(termineJe.get(id) || [], { maximum_pro_satz: max ?? 7, sperren: { bereich_muede: (c?.bereiche || []).some(b => muede.has(b)), ...(c && !(c.schritt ?? c.dynamisch) ? { aktivitaet: 'halten' } : {}) } }))
+    if (!staende.has(id)) staende.set(id, stufenStand(termineJe.get(id) || [], { maximum_pro_satz: max ?? 7, sperren: { bereich_muede: (c?.bereiche || []).some(b => muede.has(b)), ...(c && !(c.schritt ?? c.dynamisch) ? { aktivitaet: 'halten' } : {}) }, neubewertung_ab: zustand.neubewertung?.get(id) ?? null }))
     return staende.get(id)
   }
   // Länger als RUECKKEHR_TAGE ohne Termin dieser Ausführung: wieder mit Stufe leicht (nur mit Dosierung aus dem Katalog).
@@ -283,7 +333,16 @@ export function entscheide(e) {
     return null
   }
   /** Stufe, mit der eine Ausführung heute geplant würde (für den Abstand zum nächsten Termin): dieselbe Rechnung wie die Vorgabe. */
-  const stufePlan = (u) => (u.coach?.dosierung ? (vorgabeFuer(u, standVon(u.id), 0, false).soll.stufe ?? 'regulaer') : null)
+  // Im Prüfmodus einer Vorlage zählt die höhere von Vorlagenstufe (pruefen_stufen) und Coach-Stufe (Review M2): eine Angabe der
+  // Vorlage schwächt die Terminprüfung nie ab, eine höhere verschärft sie.
+  const stufePlan = (u) => {
+    const coach = u.coach?.dosierung ? (vorgabeFuer(u, standVon(u.id), 0, false).soll.stufe ?? 'regulaer') : null
+    // Angabe der Vorlage: Stufe aus dem Soll ({stufe} oder abgeleitet aus Sätzen und Umfang, stufeAusSoll)
+    const s = e.pruefen && e.pruefen_stufen?.[u.id]
+    const v = typeof s === 'string' ? s : s && typeof s === 'object' ? (['leicht', 'regulaer', 'hoch'].includes(s.stufe) ? s.stufe : stufeAusSoll(u.coach?.dosierung, s)) : null
+    if (!['leicht', 'regulaer', 'hoch'].includes(v)) return coach
+    return coach ? hoechste([coach, v]) : v
+  }
 
   // Eignung je Ausführung; für alle anderen den Grund merken.
   const ausgeschlossen = {}
@@ -291,38 +350,56 @@ export function entscheide(e) {
   const nurLeicht = tag === 'NUR_LEICHT_UNABHAENGIG_PRUEFEN'
   const schonen = tag === 'GRIFF_ZUG_SCHULTER_SCHONEN'
   const geeignet = []
-  for (const u of katalog.values()) {
+  let zwischen = null
+  /**
+   * Grund, warum eine Ausführung heute nicht automatisch passt ([schlüssel, info]), sonst null. Mit `hinweise` (Prüfung einer
+   * ausdrücklichen Wahl, 06_Eigene_Einheiten Schritt 5; Paket A) sind Gründe ohne Sicherheitsbezug nur ein Hinweis: sie kommen
+   * in die Liste, und die Prüfung läuft weiter, damit eine spätere Sperre (Beschwerde, Erholung, Bouldertermin) nicht verdeckt wird.
+   */
+  function eignungsGrund(u, hinweise = null) {
+    const nur = (k, info) => { if (!hinweise) return [k, info]; hinweise.push(grund('einheiten.eignung.' + k, info)); return null }
+    let r
     const c = u.coach
-    if (!c || u.waehlbar === false) continue
-    if (!verfuegbar.has(u.id)) { merk('geraet'); continue }
-    if (zustand.ausgeblendet.has(u.id)) { merk('ausgeblendet'); continue }
+    if (!verfuegbar.has(u.id)) return ['geraet']
+    if ((zustand.ausgeblendet.has(u.id) || (u.grund_id && zustand.ausgeblendet.has(u.grund_id))) && (r = nur('ausgeblendet'))) return r
     // Fachliche Prüfung (K1): automatisch nur „geprüft“, mit Auflage erst nach Bestätigung (unten).
-    if (c.pruefung === 'NICHT_FREIGEGEBEN') { merk('nicht_freigegeben'); continue }
-    if (!c.geprueft) { merk('ungeprueft'); continue }
-    if (!c.dosierung) { merk('dosierung_fehlt'); continue }
+    if (c.pruefung === 'NICHT_FREIGEGEBEN') return ['nicht_freigegeben']
+    if (!c.geprueft && (r = nur('ungeprueft'))) return r
+    if (!c.dosierung && (r = nur('dosierung_fehlt'))) return r
     // Beschwerden aus „Das soll ich berücksichtigen“ gegen Ausschluss- und Klärungsfilter der Prüfung.
     const aus = (c.aus || []).filter(b => beschwerden.has(b))
-    if (aus.length) { merk('beschwerde', { filter: aus }); continue }
+    if (aus.length) return ['beschwerde', { filter: aus }]
     const klaeren = (c.klaeren || []).filter(b => beschwerden.has(b))
-    if (klaeren.length) { merk('klaeren', { filter: klaeren }); continue }
-    if ([...(u.muskeln_primaer || []), ...(u.muskeln_sekundaer || [])].some(m => einschraenkung.has(m))) { merk('einschraenkung'); continue }
+    if (klaeren.length) return ['klaeren', { filter: klaeren }]
+    if ([...(u.muskeln_primaer || []), ...(u.muskeln_sekundaer || [])].some(m => einschraenkung.has(m))) return ['einschraenkung']
     const boulderTeil = c.bereiche.filter(b => BOULDER_BEREICHE.includes(b))
-    if (nurLeicht && (c.klasse !== 'leicht' || boulderTeil.length)) { merk('bouldertag'); continue }
-    if (schonen && boulderTeil.length) { merk('vortag', { bereiche: boulderTeil }); continue }
-    if (muede.has('allgemein') && (c.klasse !== 'leicht' || !termineJe.has(u.id))) { merk('muede'); continue }
-    if (c.klasse !== 'leicht' && c.bereiche.some(b => muede.has(b))) { merk('muede', { bereiche: c.bereiche.filter(b => muede.has(b)) }); continue }
+    if (nurLeicht && (c.klasse !== 'leicht' || boulderTeil.length)) return ['bouldertag']
+    if (schonen && boulderTeil.length) return ['vortag', { bereiche: boulderTeil }]
+    if (muede.has('allgemein') && (c.klasse !== 'leicht' || !termineJe.has(u.id))) return ['muede']
+    if (c.klasse !== 'leicht' && c.bereiche.some(b => muede.has(b))) return ['muede', { bereiche: c.bereiche.filter(b => muede.has(b)) }]
     if (c.klasse !== 'leicht') {
       const frueh = c.bereiche.map(b => ({ b, p: pruef.get(b) })).filter(x => x.p && x.p.ab > start)
       if (frueh.length) {
         const x = frueh.reduce((a, b) => (b.p.ab > a.p.ab ? b : a))
-        merk('bereich', { bereich: x.b, ab: new Date(x.p.ab).toISOString(), art: x.p.ereignis.art, tag: x.p.ereignis.tag, klasse: x.p.ereignis.klasse })
-        continue
+        // Gesperrt nach dem letzten und vor dem nächsten Bouldertag (04 „Wenn zwischen zwei Bouldertagen wenig Platz bleibt“):
+        // erklären und, falls Angaben fehlen, auf das Ergänzen des Eintrags hinweisen (nie zum Passendmachen auffordern).
+        // „Zu kurz“ heißt: auch nach Ablauf der Frist passt der Block nicht mehr vor den nächsten Termin (04: 72 h danach, die
+        // Dauer und 48 h davor sind zusammen länger als der Abstand zwischen beiden Bouldertagen).
+        const boulderFrueh = frueh.filter(y => y.p.ereignis.art === 'bouldern' && BOULDER_BEREICHE.includes(y.b))
+        if (!hinweise && boulderFrueh.length && boulderTeil.length && !zwischen) {
+          const kl = klassenBei(c, stufePlan(u) ?? undefined)
+          const v = boulderFrueh.reduce((a, b) => (b.p.ab > a.p.ab ? b : a)).p
+          const ende = v.ab + Math.max(e.minuten || 0, 1) * 60000
+          const t = termine.find(t => !terminPasst({ ende, klasse: hoechste(boulderTeil.map(b => kl.get(b) || 'leicht')), termin: t.beginn_ms, termin_tag: null, zone }))
+          if (t) zwischen = { tag: v.ereignis.tag, sporttag_id: v.ereignis.id, termin: t.datum, ergaenzbar: !!v.ereignis.ergaenzbar }
+        }
+        return ['bereich', { bereich: x.b, ab: new Date(x.p.ab).toISOString(), art: x.p.ereignis.art, tag: x.p.ereignis.tag, klasse: x.p.ereignis.klasse }]
       }
       // Ausdrücklich gewählter persönlicher Abstand gilt nur für die benannte Kombination.
       const pa = zustand.abstaende.find(a => a.uebung_id === u.id)
       if (pa) {
-        const vb = ereignisse.filter(v => v.art === (pa.vorbelastung || 'bouldern') && v.bereiche.some(b => c.bereiche.includes(b))).map(v => endgrenze(v) + pa.grenze_h * STUNDE)
-        if (vb.length && Math.max(...vb) > start) { merk('abstand', { grenze_h: pa.grenze_h }); continue }
+        const p = abstandPruefen(pa, c.bereiche, ereignisse, endgrenze)
+        if (p.ab !== null && p.ab > start) return ['abstand', { grenze_h: pa.grenze_h, ab: new Date(p.ab).toISOString() }]
       }
       // Ende der Einheit als obere Grenze: verfügbare Zeit (die Einheit dauert höchstens so lange, 04 „W“).
       const blockEnde = start + (e.minuten || 0) * 60000
@@ -330,25 +407,62 @@ export function entscheide(e) {
       const kl = klassenBei(c, stufePlan(u) ?? undefined)
       const klasseT = hoechste(boulderTeil.map(b => kl.get(b) || 'leicht'))
       const t = boulderTeil.length && termine.find(t => !terminPasst({ ende: blockEnde, klasse: klasseT, termin: t.beginn_ms, termin_tag: null, zone }))
-      if (t) { merk('termin', { tag: t.datum }); continue }
+      if (t) return ['termin', { tag: t.datum }]
     }
     const st = standVon(u.id)
-    if (st.zurueckgestellt) { merk('zurueckgestellt'); continue }
+    if (st.zurueckgestellt && (r = nur('zurueckgestellt'))) return r
     // Auflagen zuletzt: nur Ausführungen, die sonst passen würden, zählen für die Frage nach der Bestätigung.
-    const fehlt = (c.auflagen || []).filter(a => !bestaetigt.has(a))
-    if (fehlt.length) { merk('auflage'); for (const a of fehlt) fehlendeAuflagen[a] = (fehlendeAuflagen[a] || 0) + 1; continue }
+    const fehlt = (c.auflagen || []).filter(a => !bestaetigt.has(a) && !NUR_HINWEIS.includes(a))
+    if (fehlt.length && (r = nur('auflage', { fehlt }))) return r
+    if (hinweise && (c.auflagen || []).includes('A-HILFE')) hinweise.push(grund('einheiten.eignung.hilfe'))
     // Bestätigt heißt nicht erfüllt, wo der Verlauf es zeigen kann: A-VORSTUFE verlangt eine bestätigte leichtere Ausführung
     // derselben Grundübung (oder diese selbst), A-FINGER regelmäßiges Bouldern im Profil.
     if ((c.auflagen || []).includes('A-VORSTUFE') && !(termineJe.get(u.id) || []).some(t => BESTAETIGT.includes(t.antwort)) &&
-      !((vorstufe.get(u.grund_id || u.id) ?? Infinity) < (u.level ?? 0))) { merk('vorstufe'); continue }
-    if ((c.auflagen || []).includes('A-FINGER') && profil.bouldern !== true) { merk('vorstufe'); continue }
-    geeignet.push(u)
+      !((vorstufe.get(u.grund_id || u.id) ?? Infinity) < (u.level ?? 0)) && (r = nur('vorstufe'))) return r
+    if ((c.auflagen || []).includes('A-FINGER') && profil.bouldern !== true && (r = nur('vorstufe'))) return r
+    return null
+  }
+  for (const u of katalog.values()) {
+    if (!u.coach || u.waehlbar === false) continue
+    const r = eignungsGrund(u)
+    if (!r) { geeignet.push(u); continue }
+    if (r[0] === 'auflage') { merk('auflage'); for (const a of r[1].fehlt) fehlendeAuflagen[a] = (fehlendeAuflagen[a] || 0) + 1; continue }
+    merk(r[0], r[1])
   }
 
+  if (zwischen) basis.zwischen = zwischen
+
   // Prüfung vor dem Start (08: „vor dem Start aktuellen Stand nochmals abgleichen“): sind die geplanten Ausführungen noch geeignet?
+  // pruefung: automatisch geeignet ja/nein (wie beim Vorschlag). eignung: je Ausführung der Grund (Paket A, „Heute verwenden“):
+  // sperrt bei Sicherheitsgründen (Gerät, Prüfung, Beschwerden, Erholung, Bouldertag, Termin), sonst nur Hinweise für eine
+  // ausdrückliche Wahl (ungeprüft, Auflage, ausgeblendet, nicht automatisch wählbar). Unbekannte Kennung: nur Hinweis.
   if (e.pruefen) {
     const ok = new Set(geeignet.map(u => u.id))
-    return ende('PRUEFUNG', grund('coach.grund.pruefung'), { pruefung: Object.fromEntries(e.pruefen.map(id => [id, ok.has(id)])) })
+    const eignung = {}
+    for (const id of e.pruefen) {
+      const u = katalog.get(id)
+      if (!u) { eignung[id] = { sperrt: false, grund: null, hinweise: [grund('einheiten.eignung.unbekannt')] }; continue }
+      const hinweise = []
+      if (u.waehlbar === false) hinweise.push(grund('einheiten.eignung.nicht_waehlbar'))
+      if (!u.coach) {
+        hinweise.push(grund('einheiten.eignung.merkmale_fehlen'))
+        eignung[id] = verfuegbar.has(id) ? { sperrt: false, grund: null, hinweise } : { sperrt: true, grund: grund('einheiten.eignung.geraet'), hinweise }
+        continue
+      }
+      const r = eignungsGrund(u, hinweise)
+      eignung[id] = r ? { sperrt: true, grund: grund('einheiten.eignung.' + r[0], r[1] || {}), hinweise } : { sperrt: false, grund: null, hinweise }
+    }
+    // Freie Blöcke einer Grifftraining-Vorlage (06_Grifftraining §4): als Griffarbeit mit Hauptlast prüfen, wie die
+    // Überschneidung in aktionen.js:vorlagePruefen (Vortag, Bouldertag, Erholung der Finger, müde). Kennung „frei:griff“.
+    if (e.pruefen_griff_frei) {
+      const u = { id: 'frei:griff', name: '', grund_id: null, level: 0, muskeln_primaer: [], muskeln_sekundaer: [],
+        coach: { bereiche: ['finger_griff'], klasse: 'regulaer', griff_haupt: true, geprueft: true, pruefung: 'GEPRUEFT', dosierung: null } }
+      verfuegbar.add(u.id)
+      const r = eignungsGrund(u, [])
+      verfuegbar.delete(u.id)
+      eignung[u.id] = r ? { sperrt: true, grund: grund('einheiten.eignung.' + r[0], r[1] || {}), hinweise: [] } : { sperrt: false, grund: null, hinweise: [] }
+    }
+    return ende('PRUEFUNG', grund('coach.grund.pruefung'), { pruefung: Object.fromEntries(e.pruefen.map(id => [id, ok.has(id)])), eignung })
   }
 
   // Familien und Zielbezug.
@@ -372,6 +486,16 @@ export function entscheide(e) {
   const geordnet = familienOrdnen([...familien.values()].filter(f => f.nutzen.some(n => n > 0)).map(f => ({
     ...f, tage: tageJeFamilie.get(f.id)?.size || 0, zuletzt: letzteJeFamilie.get(f.id) ?? null
   })))
+  // „Andere Vorbereitung versuchen“ beim Hauptziel (07 §3): Familien, mit denen bis zu dieser Wahl dafür trainiert wurde,
+  // treten zurück (bleiben aber möglich, wenn sonst nichts passt). Kein Ziel wird herabgestuft.
+  const vorbereitung = reihe[0]?.vorbereitung_ab ? ms(reihe[0].vorbereitung_ab) : null
+  if (vorbereitung) {
+    const bisher = new Set()
+    for (const x of imAbschnitt) if (ms(x.begonnen_am) < vorbereitung && ms(x.begonnen_am) >= vorbereitung - VORBEREITUNG_TAGE * 24 * STUNDE)
+      for (const u of x.uebungen) if (u.uebung_id && begonnen(u)) bisher.add(katalog.get(u.uebung_id)?.grund_id || u.uebung_id)
+    const neu = [...geordnet.filter(f => !bisher.has(f.id)), ...geordnet.filter(f => bisher.has(f.id))]
+    geordnet.splice(0, geordnet.length, ...neu)
+  }
 
   // Blöcke: Hauptblock aus der ersten passenden Familie für das Ziel, Ergänzungen nur bei freier Zeit, ohne zweiten Block
   // im selben Bereich (keine geprüfte gemeinsame Dosierung) und ohne Nachholen.
@@ -439,7 +563,7 @@ export function entscheide(e) {
     return {
       uebung_id: u.id, name: u.name, familie: f.id, grunduebung: u.grunduebung || null, soll, minuten, art: leichtereStufe ? 'leichtere_stufe' : v.art, vorgabe,
       stufe: soll.stufe ?? null, angebot: v.angebot, angebot_soll: v.angebot_soll, angebot_art: v.angebot_art,
-      fortsetzung: wahl.fortsetzung, position: wahl.position,
+      fortsetzung: wahl.fortsetzung, position: wahl.position, ...(v.zuletzt ? { zuletzt: v.zuletzt } : {}),
       ansicht: u.animation ? (u.animation.genau ? 'genau' : 'grunduebung') : 'fehlt', pruefung: u.coach.pruefung, auflagen: u.coach.auflagen || [], bereiche: u.coach.bereiche
     }
   }
@@ -469,7 +593,8 @@ export function entscheide(e) {
     const kennenlernen = () => (dos ? { soll: sollAusStufe(dos, 'leicht', { hoechstens_saetze: U.anfaengliches_kennenlernen_hoechstens_pro_aufgabe_saetze }), art: 'kennenlernen' }
       : { soll: { ...c.dosis, saetze: Math.min(c.dosis.saetze || 1, U.anfaengliches_kennenlernen_hoechstens_pro_aufgabe_saetze), pause_s: pauseAlt }, art: 'kennenlernen' })
     if (!T.length) return kennenlernen()
-    if (langePause(u)) return { soll: sollAusStufe(dos, 'leicht'), art: 'rueckkehr' }
+    // Nach langer Lücke das Datum der letzten passenden Ausführung zeigen (07 §3); Katalog-Regel: wieder mit Stufe leicht.
+    if (langePause(u)) return { soll: sollAusStufe(dos, 'leicht'), art: 'rueckkehr', zuletzt: letzte.tag }
     const leichterTermin = s.leichter && [...T].reverse().find(x => BESTAETIGT.includes(x.antwort) && JSON.stringify(vorgabeListe(x.soll)) === JSON.stringify(s.leichter))
     // Nach „Zu schwer“ mit Dosierung (dosierung.rueckkehr, Verfahren 5): wieder Stufe leicht; eine schon bestätigte leichtere
     // Vorgabe nur, wenn sie selbst in Stufe leicht liegt. Ohne Dosierung die leichtere bestätigte Vorgabe (05 nach_zu_schwer).
@@ -497,13 +622,19 @@ export function entscheide(e) {
       }
       if (!dos || (c.bereiche || []).some(b => muede.has(b)) || muede.has('allgemein')) return r
       let neu = null
-      if (stufe === 'leicht' && dos.stufen.regulaer && l.tag !== heuteDatum) neu = sollAusStufe(dos, 'regulaer')
+      // Nach einer bewussten Neubewertung braucht auch der Wechsel der Stufe zwei neue bestätigte Termine (07 §2).
+      const abNeu = zustand.neubewertung?.get(u.id)
+      const neueBelege = abNeu ? new Set(T.filter(x => ms(x.start) >= ms(abNeu) && BESTAETIGT.includes(x.antwort)).map(x => x.tag)).size : 2
+      if (neueBelege < 2) neu = null
+      else if (stufe === 'leicht' && dos.stufen.regulaer && l.tag !== heuteDatum) neu = sollAusStufe(dos, 'regulaer')
       else if (stufe === 'regulaer' && dos.stufen.hoch && s.signal && vorgabe && dos.stufen.regulaer && vorgabe.every(x => x >= dos.stufen.regulaer.bereich[1])
         && HOCH_ERFAHRUNG.includes(profil.erfahrung) && HOCH_ZIELE.includes(reihe[zi]?.art)) neu = sollAusStufe(dos, 'hoch')
       // Nicht anbieten: gesperrter Übergang, gerade abgelehnt (bis zum nächsten Termin) oder zu wenig Abstand zum nächsten Bouldertermin
       // mit der Klasse der neuen Stufe (die Prüfung oben rechnet mit der bisherigen).
       // Ohne neue Stufe (etwa nach einem abgelehnten Schritt innerhalb der Stufe) gibt es nichts abzulehnen.
-      const abgelehnt = !!neu && letzte?.angebot?.angenommen === false && JSON.stringify(letzte.angebot.zu) === JSON.stringify(vorgabeListe(neu))
+      // Abgelehnt: erst nach zwei neuen passenden Rückmeldungen wieder anbieten (07 §2), nicht schon beim nächsten Termin.
+      const ablehnung = neu ? belegeSeitAblehnung(T, vorgabeListe(neu)) : null
+      const abgelehnt = !!ablehnung?.abgelehnt && ablehnung.belege < 2
       if (neu && !abgelehnt && !terminKonflikt(c, neu) && !s.gesperrte_uebergaenge.includes(JSON.stringify([vorgabe, vorgabeListe(neu)]))) {
         r.angebot = vorgabeListe(neu); r.angebot_soll = neu; r.angebot_art = 'stufe'
       }
@@ -563,6 +694,9 @@ export function entscheide(e) {
   // Kein eigener Hinweis zur Prüfung im Vorschlag (Entscheidung vom 20.12.2026); die Angabe steht auf der Übungsseite.
   if (einheiten.some(x => start - ms(x.begonnen_am) < STD.hoch * STUNDE && x.uebungen.some(u => !u.uebung_id && begonnen(u)))) hinweise.push(grund('coach.hinweis.frei'))
   if (testHinweis({ abschnitt_ab: zustand.abschnitt_ab, hinweis_gezeigt: zustand.test_hinweis, tests: e.tests })) hinweise.push(grund('coach.hinweis.test'))
+  // Andere Aktivität in den letzten 72 h mit Intensität, aber ohne Körperbereiche: zählt nicht für die Erholung (05 §3).
+  if (sporttage.some(s => s.art === 'andere' && s.status === 'stattgefunden' && aktivitaetsklasse(s.intensitaet ?? null) && !(s.bereiche || []).length
+    && s.datum <= heuteDatum && s.datum >= datumPlus(heuteDatum, -3))) hinweise.push(grund('alltag.hinweis.andere_ohne_bereich'))
   const tagGrund = schonen ? grund('coach.grund.vortag') : nurLeicht ? grund('coach.grund.nur_leicht') : ausgeschlossen.bereich ? grund('coach.grund.bereich_frueh', ausgeschlossen.bereich.beispiel) : null
   const g = grund(`coach.grund.${haupt.art}`, { ziel: zielZiel.art, name: haupt.name, fortsetzung: haupt.fortsetzung })
   return ende('VORSCHLAG', g, {
