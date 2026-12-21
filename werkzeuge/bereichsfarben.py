@@ -25,6 +25,9 @@ def drehen(h, grad, hell=None, saett=None):
 def rgba(h,a): r,g,b=rgb(h); return f'rgba({r}, {g}, {b}, {a})'
 # Zweiter Ton für Verläufe je Bereich (Drehung des Farbtons): Heute zu Limette, Training zu Pink, Übungen zu Türkis, Fortschritt zu Grün, Profil zu Rosa
 DREHUNG={'heute':-38,'training':32,'uebungen':-28,'fortschritt':-30,'profil':34}
+# Gegenfarbe je Bereich (Kontrast aus dem Farbkreis): Fläche des Hauptknopfs mit Verlauf, dazu Text auf der Seite
+KONTRAST={'heute':('#FF9A5C','#FF6F61'),'training':('#FFC94A','#FF9F43'),'uebungen':('#FFB347','#FF7F50'),'fortschritt':('#FF8FA3','#FFB36B'),'profil':('#D9F84A','#8EF26B')}
+AUF_KONTRAST='#15121C'
 def pfeil(farbe, d): return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23'+farbe[1:]+'\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\''+d+'\'/%3E%3C/svg%3E")'
 probleme=[]; css={'hell':[], 'dunkel':[]}
 for name,(ph,pd,ih,idk,th,td) in CI.items():
@@ -49,8 +52,11 @@ for name,(ph,pd,ih,idk,th,td) in CI.items():
                  'funke':'#FFB067' if modus=='dunkel' else '#9A4508','funke-flaeche':'#F3B666'}
         v={'grund':P,'flaeche':fl,'feld':feld,'rand':rand,'rand-stark':stark,'text':I,'leise':leise,'akzent':T,'auf-akzent':P,'marke':T,'fokus':T,
            'lila2':soft,'ok-hg':soft,'ok-text':T if K(T,soft)>=4.5 else I,'ruhe-hg':feld,'kopf':P,'kopf-rand':rand,'kopf-text':mix(I,P,.85)}
+        k1,k2=KONTRAST[name]; kt=k1
+        while K(kt,P)<4.5 or K(kt,fl)<4.5 or K(kt,mix(T,P,.08))<4.5: kt=mix(kt,'#000000',.9) if modus=='hell' else mix(kt,'#FFFFFF',.9)
+        v_extra.update({'kontrast':k1,'kontrast2':k2,'auf-kontrast':AUF_KONTRAST,'kontrast-text':kt})
         v.update(v_extra)
-        for a,b,soll in [('auf-akzent','akzent2',4.5),('held-text','held1',4.5),('held-text','held2',4.5),('held-leise','held1',4.5),('held-knopf-text','held-knopf',4.5),('held-knopf-text','held-knopf2',4.5),('funke','grund',4.5),('funke','flaeche',4.5),('text','sek',4.5),('akzent','soft',3),('text','panel',7),]:
+        for a,b,soll in [('auf-kontrast','kontrast',4.5),('auf-kontrast','kontrast2',4.5),('kontrast-text','grund',4.5),('kontrast-text','flaeche',4.5),('kontrast-text','panel',4.5),('auf-akzent','akzent2',4.5),('held-text','held1',4.5),('held-text','held2',4.5),('held-leise','held1',4.5),('held-knopf-text','held-knopf',4.5),('held-knopf-text','held-knopf2',4.5),('funke','grund',4.5),('funke','flaeche',4.5),('text','sek',4.5),('akzent','soft',3),('text','panel',7),]:
             k=K(v[a],v[b])
             if k<soll: probleme.append((name,modus,a,b,round(k,2)))
         for a,b,soll in [('text','flaeche',7),('leise','flaeche',4.5),('leise','feld',4.5),('leise','grund',4.5),('rand-stark','flaeche',3),('rand-stark','feld',3),('auf-akzent','akzent',4.5),('ok-text','ok-hg',4.5),('akzent','flaeche',3),('kopf-text','kopf',4.5)]:

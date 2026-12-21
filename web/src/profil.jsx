@@ -1,7 +1,7 @@
 // Freiwilliges Profil und Messwerte (Gewicht, Umfänge …) als eigene Verläufe; auch ohne Netz, abgeglichen über speicher.js.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { t } from './sprache.js'
-import { Feld, Meldung } from './teile.jsx'
+import { Feld, Meldung, Punkt, muskelGruppe } from './teile.jsx'
 import { aendern, alle, speichern, uuid7 } from './speicher.js'
 import { abgleichen } from './abgleich.js'
 import { begriffeLesen, indexLesen } from './offline.js'
@@ -108,7 +108,7 @@ function ProfilFormular({ ich, zeile }) {
       <p class="leise">{t('profil.einschraenkungen_hinweis')}</p>
       {!muskeln.length && <p class="leise">{t('training.katalog_fehlt')}</p>}
       <div class="raster">{muskeln.map(([k, name]) => <label key={k} class="schalter">
-        <input type="checkbox" checked={w.einschraenkungen.includes(k)} onChange={e => schalten(k, e.currentTarget.checked)} /><span>{name}</span></label>)}</div>
+        <input type="checkbox" checked={w.einschraenkungen.includes(k)} onChange={e => schalten(k, e.currentTarget.checked)} /><Punkt gruppe={muskelGruppe(k)} /><span>{name}</span></label>)}</div>
     </details>
     <p class="leise verweise" data-verweise><a href="#test">{t('profil.verweis_tests')}</a> · <a href="#ausgeblendet">{t('profil.verweis_ausgeblendet')}</a></p>
     <label class="feld"><span>{t('profil.notiz')}</span>

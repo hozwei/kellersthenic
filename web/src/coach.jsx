@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Feld, Meldung } from './teile.jsx'
+import { Feld, Meldung, MuskelMarken, Punkt, bereichGruppe, LastMarke } from './teile.jsx'
 import { ablegen, aendern, alle, korb, speichern, uuid7 } from './speicher.js'
 import { indexLesen, uebersichtLesen, vorabLaden, begriffeLesen } from './offline.js'
 import { sollText, useWert, useZeilen } from './training.jsx'
@@ -188,7 +188,7 @@ function VorschlagAnzeige({ e, neu, laeuft, ich }) {
       <p class="leise">{t('coach.dauer', { minuten: d.einheit.minuten, fix: d.einheit.fix })}</p>
       <ol class="liste kurz">{d.einheit.uebungen.map(b => <li key={b.uebung_id} class="unterkarte">
         <a href={'#uebung/' + b.uebung_id}><strong>{b.name}</strong></a>
-        <div class="leise">{sollText(b.soll)} · {t('coach.minuten_n', { n: b.minuten })} · {t('coach.blockart.' + b.art)}{b.ansicht === 'fehlt' ? ' · ' + t('coach.ansicht_fehlt') : ''}{b.auflagen?.some(a => a !== 'A-HILFE') ? ' · ' + t('coach.mit_auflage') : ''}</div>
+        <div class="leise">{b.soll?.stufe && <><LastMarke stufe={b.soll.stufe} /> </>}{sollText({ ...b.soll, stufe: undefined })} · {t('coach.minuten_n', { n: b.minuten })} · {t('coach.blockart.' + b.art)}{b.ansicht === 'fehlt' ? ' · ' + t('coach.ansicht_fehlt') : ''}{b.auflagen?.some(a => a !== 'A-HILFE') ? ' · ' + t('coach.mit_auflage') : ''}</div>
         {b.auflagen?.includes('A-HILFE') && <div class="leise klein sicherheit-hilfe">{t('coach.hinweis_hilfe')}</div>}
         {b.zuletzt && <div class="leise klein">{t('alltag.zuletzt', { datum: datumText(b.zuletzt) })}</div>}
         {b.angebot && offen && <div class="angebot" role="group" aria-label={t('alltag.angebot.gruppe')} data-wahl={angenommen[b.uebung_id] === true ? 'uebernehmen' : angenommen[b.uebung_id] === false ? 'bleiben' : 'offen'}>
@@ -393,9 +393,9 @@ export function Ziele() {
     <section class="karte">
       <h2>{t('ziele.titel')}</h2>
       <p class="leise">{t('ziele.hinweis')}</p>
-      <ol class="liste kurz">{aktiv.map((z, i) => <li key={z.id} class="unterkarte ziel" data-ziel={z.id}>
+      <ol class="liste kurz">{aktiv.map((z, i) => <li key={z.id} class={'unterkarte ziel' + (i === 0 ? ' haupt' : '')} data-ziel={z.id}>
         <strong>{i === 0 ? t('ziele.haupt') : t('ziele.neben', { n: i })}: {t('ziel.art.' + z.daten.art)}</strong>{z.daten.text && <span> · {z.daten.text}</span>}
-        {z.daten.fokus?.length > 0 && <span class="leise"> · {z.daten.fokus.map(m => muskeln[m] || m).join(', ')}</span>}
+        {z.daten.fokus?.length > 0 && <> <MuskelMarken liste={z.daten.fokus} namen={muskeln} /></>}
         {(z.daten.beobachtung || z.daten.ausgangswert) && <div class="leise klein">{z.daten.beobachtung ? t('alltag.ziel.kriterium_kurz', { text: z.daten.beobachtung }) : ''}{z.daten.beobachtung && z.daten.ausgangswert ? ' · ' : ''}{z.daten.ausgangswert ? t('alltag.ziel.ausgangswert_kurz', { text: z.daten.ausgangswert }) : ''}</div>}
         {(z.daten.erfolge || []).length > 0 && <div class="leise klein">{t('alltag.ziel.zuletzt_erreicht', { datum: new Date(z.daten.erfolge.at(-1).am).toLocaleDateString('de-DE') })}</div>}
         {z.daten.vorbereitung_ab && <div class="leise klein">{t('alltag.ziel.andere_vorbereitung_seit', { datum: new Date(z.daten.vorbereitung_ab).toLocaleDateString('de-DE') })}</div>}
@@ -450,7 +450,7 @@ export function Ziele() {
           <option value="">{t('sporttage.intensitaet_offen')}</option><option value="leicht">{t('sporttage.int.leicht')}</option><option value="regulaer">{t('sporttage.int.regulaer')}</option><option value="sehr_fordernd">{t('sporttage.int.sehr_fordernd')}</option></select></label>
         {termin.art === 'andere' && <fieldset class="bereiche-wahl"><legend class="leise klein">{t('alltag.sport.bereiche')}</legend>
           {['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf'].map(b => <label key={b} class="schalter"><input type="checkbox" data-sport-bereich={b} checked={termin.bereiche.includes(b)}
-            onChange={e => setTermin({ ...termin, bereiche: e.currentTarget.checked ? [...termin.bereiche, b] : termin.bereiche.filter(x => x !== b) })} /><span>{t('coach.bereich.' + b)}</span></label>)}
+            onChange={e => setTermin({ ...termin, bereiche: e.currentTarget.checked ? [...termin.bereiche, b] : termin.bereiche.filter(x => x !== b) })} /><Punkt gruppe={bereichGruppe(b)} /><span>{t('coach.bereich.' + b)}</span></label>)}
           <p class="leise klein">{t('alltag.sport.bereiche_hinweis')}</p></fieldset>}
         {termin.datum === tag && termin.art === 'bouldern' && <p class="leise klein">{t('alltag.sport.bouldern_heute')}</p>}
         {termin.datum === tag && termin.art === 'andere' && <label class="schalter"><input type="checkbox" checked={termin.erledigt} onChange={e => setTermin({ ...termin, erledigt: e.currentTarget.checked })} /><span>{t('alltag.sport.erledigt')}</span></label>}

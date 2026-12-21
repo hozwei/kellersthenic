@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Auswahl, Meldung, StatusMarke } from './teile.jsx'
+import { Auswahl, Meldung, StatusMarke, muskelGruppe, MuskelMarken } from './teile.jsx'
 import { begriffeLesen, indexLesen, uebersichtLesen, uebungDaten } from './offline.js'
 import { alle } from './speicher.js'
 import { MeinVerlauf } from './auswertung.jsx'
@@ -79,19 +79,23 @@ export function Uebungen() {
     <a class="karte eigene-link" href="#eigene"><strong>{t('eigene.titel')}</strong><span class="leise"> · {t('eigene.link_text')}</span></a>
     <Meldung fehler={fehler} />
     {daten?.offline && <p class="meldung hinweis-admin">{t('uebungen.offline')}</p>}
-    {daten && <p class="leise" aria-live="polite">{t('uebungen.anzahl', { n: daten.anzahl })}</p>}
+    {daten && <p class="kicker anzahl" aria-live="polite">{t('uebungen.anzahl', { n: daten.anzahl })}</p>}
     {daten && !daten.anzahl && filter.status === 'verfuegbar' && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>}
     <ul class="liste">{daten?.uebungen.slice(0, anzahl).map(u => <li key={u.id} class="karte uebung">
+      {/* Stufe als farbige Plakette (1 Mint bis 5 Pink); der Text darunter nennt sie für Vorleseprogramme */}
+      <span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span>
+      <div class="uebung-text">
       <a href={(u.eigene ? '#eigene/' : '#uebung/') + u.id}><strong>{u.name}</strong></a>
-      <div class="leise">{u.eigene ? t(u.eigene.mein ? 'eigene.marke_meine' : 'eigene.marke_installation') : u.grunduebung}{u.variante ? ' · ' + u.variante : ''} · {t('uebungen.stufe', { n: u.level ?? '–' })}</div>
+      <div class="leise">{u.eigene ? t(u.eigene.mein ? 'eigene.marke_meine' : 'eigene.marke_installation') : u.grunduebung}{u.variante ? ' · ' + u.variante : ''}<span class="nur-vorleser"> · {t('uebungen.stufe', { n: u.level ?? '–' })}</span></div>
       <div class="marken">
         {u.orte.length > 1 ? u.orte.filter(o => o.status === u.status).map(o => <span key={o.ort_id} class="marke-klein">{orteNamen.get(o.ort_id)}</span>) : null}
         <StatusMarke status={u.status} aufbau={u.aufbau} />
-        {u.animation && <span class="marke-klein">{t('uebungen.3d')}</span>}
+        {u.animation && <span class="marke-klein drei-marke">{t('uebungen.3d')}</span>}
         {u.eigene && <span class="marke-klein eigene-marke">{t('eigene.marke')}{u.eigene.mein && u.eigene.status !== 'freigegeben' ? ' · ' + t('eigene.status.' + u.eigene.status) : ''}</span>}
         {u.ausgeblendet && <span class="marke-klein warn">{t('katalog.ausgeblendet')}</span>}
         {u.angepasst && <span class="marke-klein">{t('katalog.angepasst')}</span>}
-        {b && u.muskeln_primaer.slice(0, 3).map(m => <span key={m} class="marke-klein muskel">{b.muskeln[m] || m}</span>)}
+        {b && u.muskeln_primaer.slice(0, 3).map(m => <span key={m} class="marke-klein muskel" data-gruppe={muskelGruppe(m)}>{b.muskeln[m] || m}</span>)}
+      </div>
       </div>
     </li>)}</ul>
     {daten && daten.uebungen.length > anzahl && <button class="zweit breit" onClick={() => setAnzahl(anzahl + 100)}>{t('uebungen.mehr')}</button>}
@@ -245,13 +249,12 @@ export function Uebung({ id, ich }) {
   if (fehler) return <><a class="zurueck" href="#uebungen">‹ {t('uebung.zurueck')}</a><Meldung fehler={fehler} /></>
   if (!d) return <p>{t('allgemein.laedt')}</p>
   const u = d.uebung
-  const m = (l) => (l || []).map(x => b?.muskeln[x] || x).join(', ')
   // Der Ablauf folgt der Animation nur, wenn sie die Phasen genau dieser Ausführung zeigt (Atmung derselben Katalog-ID).
   const folgt = d.animation && d.animation.atmung === (u.id ?? id)
   const kopf = [u.ordnung?.grunduebung, u.ordnung?.variante, t('uebung.stufe') + ' ' + (u.level ?? '–'), t('uebung.technik') + ' ' + (u.technik ?? '–')].filter(Boolean).join(' · ')
   return <article class="uebung-seite">
     <a class="zurueck" href="#uebungen">‹ {t('uebung.zurueck')}</a>
-    <h2 class="titel">{u.name}</h2>
+    <div class="titel-zeile"><span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span><h2 class="titel">{u.name}</h2></div>
     <p class="leise">{kopf}</p>
     <div class="marken">{d.orte.map(o => <span key={o.ort_id ?? 'x'} class={'marke-klein status-' + o.status}>{o.ort_id ? orte.get(o.ort_id) + ': ' : ''}{t('status.' + o.status)}
       {o.fehlt?.length ? ' (' + o.fehlt.map(f => b?.funktionen[f] || f).join(', ') + ')' : ''}</span>)}</div>
@@ -277,8 +280,8 @@ export function Uebung({ id, ich }) {
       <div class="spalte">
         <section class="karte">
           <h3>{t('uebung.details')}</h3>
-          <p><strong>{t('uebung.muskeln_primaer')}</strong> {m(u.muskeln?.primaer)}</p>
-          {u.muskeln?.sekundaer?.length ? <p><strong>{t('uebung.muskeln_sekundaer')}</strong> {m(u.muskeln.sekundaer)}</p> : null}
+          <p class="muskel-zeile"><strong>{t('uebung.muskeln_primaer')}</strong> <MuskelMarken liste={u.muskeln?.primaer} namen={b?.muskeln} /></p>
+          {u.muskeln?.sekundaer?.length ? <p class="muskel-zeile"><strong>{t('uebung.muskeln_sekundaer')}</strong> <MuskelMarken liste={u.muskeln.sekundaer} namen={b?.muskeln} /></p> : null}
           {u.seite && <p><strong>{t('uebung.ausfuehrung')}:</strong> {u.seite}</p>}
           {u.voraussetzung && <p><strong>{t('uebung.voraussetzung')}</strong> {u.voraussetzung}</p>}
           {u.umgebung?.platz && <p><strong>{t('uebung.platz')}</strong> {u.umgebung.platz}</p>}

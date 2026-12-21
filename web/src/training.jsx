@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Eingabe, Feld, Meldung } from './teile.jsx'
+import { Eingabe, Feld, Meldung, bereichGruppe } from './teile.jsx'
 import { aendern, alle, ereignisse, holen, metaLesen, metaSchreiben, speichern, uuid7 } from './speicher.js'
 import { begriffeLesen, indexLesen, offlineEreignisse, uebersichtLesen, vorabLaden, vorbereiten } from './offline.js'
 import { vorlagePruefen } from '../../gemeinsam/coach/aktionen.js'
@@ -269,7 +269,7 @@ function Vorschau({ w, zeilen, pruefung }) {
     <h3>{t('einheiten.vorschau.titel')}</h3>
     <p><strong>{t('einheiten.vorschau.dauer')}</strong> {vorlageDauerText(w)}{d.offen.length ? ' · ' + t('einheiten.vorschau.dauer_offen', { n: d.offen.length }) : ''}</p>
     <p><strong>{t('einheiten.vorschau.geraete')}</strong> {geraete.size ? [...geraete].sort().join(', ') : t('einheiten.vorschau.keine_geraete')}</p>
-    <p><strong>{t('einheiten.vorschau.bereiche')}</strong> {bereiche.size ? [...bereiche].map(k => t('coach.bereich.' + k)).join(', ') : t('einheiten.vorschau.keine_bereiche')}</p>
+    <p><strong>{t('einheiten.vorschau.bereiche')}</strong> {bereiche.size ? <span class="marken inline">{[...bereiche].map(k => <span key={k} class="marke-klein muskel" data-gruppe={bereichGruppe(k)}>{t('coach.bereich.' + k)}</span>)}</span> : t('einheiten.vorschau.keine_bereiche')}</p>
     {frei > 0 && <p class="leise">{t('einheiten.vorschau.frei', { n: frei })}</p>}
     {pruefung?.ueberschneidung.length > 0 && <p class="meldung hinweis-admin">{t('vorlage.pruefung.ueberschneidung')}</p>}
   </section>

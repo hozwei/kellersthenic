@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Eingabe, Feld, Meldung, StatusMarke } from './teile.jsx'
+import { Eingabe, Feld, Meldung, StatusMarke, MuskelMarken } from './teile.jsx'
 import { speichern, uuid7 } from './speicher.js'
 import { indexLesen, vorbereiten, begriffeLesen } from './offline.js'
 import { abgleichen } from './abgleich.js'
@@ -209,7 +209,6 @@ export function EigeneAnsicht({ id, ich }) {
   if (!x && !fern) return <><a class="zurueck" href="#eigene">‹ {t('eigene.zurueck')}</a><p>{t('eigene.unbekannt')}</p></>
   const u = x ? eigeneFuerApp(x) : fern.uebung
   const status = x?.status || fern.status
-  const m = (l) => (l || []).map(y => b?.muskeln[y] || y).join(', ')
   const verf = e.verfuegbar.has(id) ? 'verfuegbar' : e.nichtGewaehlt.has(id) ? 'nicht_gewaehlt' : e.bekannt.has(id) ? 'nicht_verfuegbar' : null
   const kopf = [t('eigene.art.' + (u.art || 'kraft')), u.level && t('uebung.stufe') + ' ' + u.level, u.technik && t('uebung.technik') + ' ' + u.technik].filter(Boolean).join(' · ')
   const sprache = (x ? x.daten?.sprache : fern.uebung.sprache) || 'de'
@@ -235,8 +234,8 @@ export function EigeneAnsicht({ id, ich }) {
       <div class="spalte">
         <section class="karte">
           <h3>{t('uebung.details')}</h3>
-          <p><strong>{t('uebung.muskeln_primaer')}</strong> {m(u.muskeln.primaer) || '–'}</p>
-          {u.muskeln.sekundaer.length ? <p><strong>{t('uebung.muskeln_sekundaer')}</strong> {m(u.muskeln.sekundaer)}</p> : null}
+          <p class="muskel-zeile"><strong>{t('uebung.muskeln_primaer')}</strong> <MuskelMarken liste={u.muskeln.primaer} namen={b?.muskeln} /></p>
+          {u.muskeln.sekundaer.length ? <p class="muskel-zeile"><strong>{t('uebung.muskeln_sekundaer')}</strong> <MuskelMarken liste={u.muskeln.sekundaer} namen={b?.muskeln} /></p> : null}
           <p data-textsprache={sprache}><strong>{t('eigene.feld.sprache')}:</strong> {spracheName(sprache)}</p>
           <p><strong>{t('eigene.geraete')}:</strong> {u.funktionen.length ? u.funktionen.map(f => FUNKTIONEN[f]?.name || f).join(', ') : t('eigene.ohne_geraet')}</p>
           {u.seite && <p><strong>{t('uebung.ausfuehrung')}:</strong> {u.seite}</p>}

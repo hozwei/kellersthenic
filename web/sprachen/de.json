@@ -84,6 +84,7 @@
   "uebungen.anzahl": "{n} Übungen",
   "uebungen.leer": "Mit deiner Geräteauswahl passt hier noch keine Übung. Wähle deine Geräte unter",
   "uebungen.stufe": "Stufe {n}",
+  "uebungen.stufe_kurz": "Stufe",
   "uebungen.3d": "3D",
   "uebungen.mehr": "Weitere anzeigen",
   "uebung.katalogstand": "Katalogstand {v}",

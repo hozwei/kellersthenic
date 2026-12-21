@@ -42,6 +42,32 @@ export function Auswahl({ label, wert, setzen, optionen }) {
 }
 
 /** Status einer Übung an einem Ort als kurze Marke. */
+/** Farbgruppe je Muskel für Marken (Körpergruppen wie im Coach, gemeinsam/coach/katalog.js, hier ohne Überschneidung):
+ *  Beine und Gesäß, Rumpf, Rücken und Zug, Brust und Druck, Schulter, Unterarm und Griff, Nacken. */
+const MUSKELGRUPPEN = {
+  beine: ['quadrizeps', 'gesaess', 'beinbeuger', 'waden', 'adduktoren', 'abduktoren', 'hueftbeuger', 'schienbein', 'fibularis', 'schenkelbindenspanner', 'tibialis_posterior'],
+  rumpf: ['bauch', 'bauch_seite', 'rueckenstrecker', 'quadratus_lumborum'],
+  zug: ['latissimus', 'rautenmuskeln', 'bizeps', 'brachialis', 'oberarmspeiche'],
+  druck: ['brust', 'trizeps', 'anconeus'],
+  schulter: ['schulter_vorn', 'schulter_mitte', 'schulter_hinten', 'rotatoren', 'saegemuskel', 'trapez', 'schulterblattheber'],
+  griff: ['unterarmbeuger', 'unterarmstrecker', 'fingerbeuger_tief', 'fingerbeuger_oberfl', 'handbeuger_radial', 'handbeuger_ulnar', 'handstrecker_radial',
+    'handstrecker_ulnar', 'fingerstrecker', 'daumenabspreizer_lang', 'daumenadduktor', 'daumengegensteller', 'pronatoren', 'supinator'],
+  nacken: ['hals']
+}
+const GRUPPE_VON = Object.fromEntries(Object.entries(MUSKELGRUPPEN).flatMap(([g, l]) => l.map(m => [m, g])))
+export const muskelGruppe = (m) => GRUPPE_VON[m] || 'andere'
+/** Körperbereiche des Coachs (finger_griff, zug, …) in derselben Farbgruppe wie ihre Muskeln. */
+export const bereichGruppe = (b) => (b === 'finger_griff' ? 'griff' : b)
+/** Muskeln als Marken in der Farbe ihrer Körpergruppe (überall gleich: Liste, Übung, eigene Übung, Ziel). */
+export function MuskelMarken({ liste, namen }) {
+  if (!liste?.length) return <span>–</span>
+  return <span class="marken inline">{liste.map(m => <span key={m} class="marke-klein muskel" data-gruppe={muskelGruppe(m)}>{namen?.[m] || m}</span>)}</span>
+}
+/** Farbpunkt einer Körpergruppe vor einem Schalter (Bereiche, Muskeln). */
+export const Punkt = ({ gruppe }) => <span class="punkt-gruppe" data-gruppe={gruppe} aria-hidden="true" />
+/** Belastung einer Übung im Plan (leicht grün, regulär gelb, hoch rot), Text wie bisher „Stufe leicht“ usw. */
+export const LastMarke = ({ stufe }) => <span class="marke-klein last" data-last={stufe}>{t('training.stufe.' + stufe)}</span>
+
 export function StatusMarke({ status, aufbau }) {
   return <span class={'marke-klein status-' + status}>{t('status.' + status)}{status === 'verfuegbar' && aufbau ? ' · ' + t('status.aufbau') : ''}</span>
 }

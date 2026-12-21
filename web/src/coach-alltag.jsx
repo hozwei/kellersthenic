@@ -4,7 +4,7 @@
 // persönliche Abstände und Neubewertung zurückgestellter Übungen. Alle Angaben liegen zuerst auf dem Gerät.
 import { useState } from 'preact/hooks'
 import { t } from './sprache.js'
-import { Feld } from './teile.jsx'
+import { Feld, Punkt, bereichGruppe } from './teile.jsx'
 import { aendern, alle, speichern, uuid7 } from './speicher.js'
 import { uebersichtLesen } from './offline.js'
 import { useWert, useZeilen } from './training.jsx'
@@ -73,7 +73,7 @@ export function HeuteAnders({ wert, setzen, geraete, heuteGeraete, offen }) {
     <summary>{t('alltag.anders.titel')}{anzahl ? ' · ' + t('alltag.anders.anzahl', { n: anzahl }) : ''}</summary>
     <label class="schalter"><input type="checkbox" checked={wert.muede.includes('allgemein')} onChange={e => setzen({ ...wert, muede: umschalten(wert.muede, 'allgemein', e.currentTarget.checked) })} /><span>{t('coach.muede')}</span></label>
     <fieldset class="bereiche-wahl"><legend class="leise klein">{t('alltag.anders.muede_bereich')}</legend>
-      {BEREICHE_WAHL.map(b => <label key={b} class="schalter"><input type="checkbox" data-muede={b} checked={wert.muede.includes(b)} onChange={e => setzen({ ...wert, muede: umschalten(wert.muede, b, e.currentTarget.checked) })} /><span>{t('coach.bereich.' + b)}</span></label>)}
+      {BEREICHE_WAHL.map(b => <label key={b} class="schalter"><input type="checkbox" data-muede={b} checked={wert.muede.includes(b)} onChange={e => setzen({ ...wert, muede: umschalten(wert.muede, b, e.currentTarget.checked) })} /><Punkt gruppe={bereichGruppe(b)} /><span>{t('coach.bereich.' + b)}</span></label>)}
     </fieldset>
     <label class="schalter"><input type="checkbox" checked={wert.beschwerden} onChange={e => setzen({ ...wert, beschwerden: e.currentTarget.checked })} /><span>{t('coach.beschwerden')}</span></label>
     {wert.beschwerden && <p class="meldung fehler">{t('alltag.anders.notruf')}</p>}

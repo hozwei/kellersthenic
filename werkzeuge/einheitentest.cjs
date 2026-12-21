@@ -86,7 +86,7 @@ function satzId(eu, nr, seite) {
     const vorschau = await page.locator('.vorschau').innerText()
     pruefe(/Dauer der ganzen Einheit:\s*etwa \d+ min/.test(vorschau), 'Dauer in der Vorschau: ' + vorschau)
     pruefe(/Benötigt:\s*\S/.test(vorschau) && !vorschau.includes('keine Geräte'), 'Geräte in der Vorschau')
-    pruefe(/Körperbereiche:.*(Zug|Schulter)/.test(vorschau), 'Bereiche in der Vorschau: ' + vorschau)
+    pruefe(/Körperbereiche:[\s\S]*?(Zug|Schulter)/.test(vorschau), 'Bereiche in der Vorschau: ' + vorschau) // Bereiche als farbige Marken (eigene Zeilen in innerText)
     await page.selectOption('label:has-text("Ziel") select', zielId)
     await page.click('form button.los:has-text("Speichern")')
     await page.waitForFunction(() => /^#vorlage\/[0-9a-f-]{36}$/.test(location.hash))

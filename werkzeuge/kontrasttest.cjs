@@ -9,7 +9,7 @@ const { huelle } = require('./zweiter-faktor.cjs')
 const [basis, ziel = 'kontrast-erg/kontrasttest.json'] = process.argv.slice(2)
 const fs = require('fs'), path = require('path'); const aus = path.dirname(ziel); fs.mkdirSync(aus, { recursive: true })
 const GR = { handy: [390, 844, true], desktop: [1440, 900, false] }
-const SEITEN = ['start', 'training', 'ziele', 'uebungen', 'geraete', 'profil', 'auswertung', 'konto', 'eigene/neu']
+const SEITEN = ['start', 'training', 'ziele', 'uebungen', 'uebung/UEB-000429', 'geraete', 'profil', 'auswertung', 'konto', 'eigene/neu']
 const erg = { pruefungen: [], fehler: [] }
 const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok, wert }); if (!ok) console.log('ABWEICHUNG', name, JSON.stringify(wert)) }
 async function apiRoh(ctx, m, p, d) { const r = await ctx.request.fetch(basis + '/api/v1' + p, { method: m, headers: { origin: basis, 'content-type': 'application/json' }, data: d }); if (!r.ok()) throw Error(m + p + r.status() + await r.text()); return r.status() === 204 ? null : r.json() }
