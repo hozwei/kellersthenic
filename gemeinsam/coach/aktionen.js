@@ -48,6 +48,7 @@ export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = n
     const tausch = status === 'ok' || !u || !u.grund_id ? [] : [...katalog.values()].filter(x => x.grund_id && x.grund_id === u.grund_id && x.id !== u.id && verfuegbar.has(x.id)).slice(0, 5).map(x => x.id)
     bloecke.push({ index: i, uebung_id: b.uebung_id, status, tausch })
   })
+  /** @type {{b: any, c: any, frei?: boolean}[]} */
   const fordernd = bloecke.filter(b => b.status === 'ok').map(b => ({ b, c: katalog.get(b.uebung_id)?.coach })).filter(x => x.c && x.c.klasse !== 'leicht')
   // Grifftraining-Vorlage (06_Grifftraining): jeder freie Übungsblock gilt als Griffarbeit mit Hauptlast, damit z. B. Latzug und
   // anschließendes Hängen auch ohne Katalog-ID als Überschneidung markiert werden (06_Eigene_Einheiten, Schritt 3). Mehrere
