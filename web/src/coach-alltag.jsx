@@ -57,7 +57,7 @@ export function HeuteFrei({ frei, offen }) {
       <p><strong>{t('alltag.frei.aktiv')}</strong> {t('alltag.frei.text')}</p>
       <button class="zweit klein" onClick={() => heuteAendern({ frei: false })}>{t('alltag.frei.aufheben')}</button>
     </div>
-    : <button class="zweit klein heute-frei-knopf" onClick={setzen}>{t('alltag.frei.setzen')}</button>
+    : <button class="zweit heute-frei-knopf" onClick={setzen}>{t('alltag.frei.setzen')}</button>
 }
 
 /**

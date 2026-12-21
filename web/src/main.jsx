@@ -348,6 +348,8 @@ function App() {
   const pruefungId = seite === 'pruefung' && uuid.test(arg || '') ? arg : null
   const aktiv = einzel || eigene ? 'uebungen' : einheit || vorlage ? 'training' : test ? 'ziele' : seiten[seite] ? seite : 'start'
   const ohneTitel = einzel || einheit || vorlage || test || eigene
+  // Farbwelt des Bereichs (CI, Bereichsfarben in stil.css): Heute, Training, Übungen, Fortschritt; alles andere Profil und Coach
+  document.documentElement.dataset.bereich = { start: 'heute', training: 'training', uebungen: 'uebungen', ausgeblendet: 'uebungen', auswertung: 'fortschritt' }[aktiv] || 'profil'
   async function abmelden() {
     const offen = await unuebertragen().catch(() => 0)
     if (offen && !confirm(t('abgleich.abmelden_frage', { n: offen }))) return
@@ -365,7 +367,7 @@ function App() {
   const kurz = { geraete: 'nav.kurz.geraete' }
   return <>
     <header class="kopf">
-      <a class="marke" href="#start"><img src="/icon.svg" alt="" width="30" height="30" /><span>{t('app.titel')}</span></a>
+      <a class="marke" href="#start"><svg class="k" viewBox="0 0 22 20" width="30" height="28" aria-hidden="true"><path fill="#B694FF" d="M0 0H7V7L14 0H22L13 9L22 20H12V18H10V16H8V14H6V12H4V20H0Z" /></svg><span>{t('app.titel')}</span></a>
       <nav class="hauptnav" aria-label={t('nav.haupt')}>
         {Object.entries(haupt).map(([k, v]) => <a key={k} href={'#' + k} class={schmalImMenue.includes(k) ? 'nur-breit' : undefined} aria-current={k === aktiv ? 'page' : undefined}>
           <Symbol name={k} /><span>{t(kurz[k] || v)}</span></a>)}
@@ -381,6 +383,7 @@ function App() {
     </header>
     <main class={'inhalt' + (einzel ? ' breit' : '')}>
       {ich.offline && <p class="meldung hinweis-admin">{t('abgleich.offline_start')}</p>}
+      {!ohneTitel && <p class="kicker">{aktiv === 'start' ? new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(', ', ' · ') : t('kicker.' + ({ training: 'training', uebungen: 'uebungen', ausgeblendet: 'uebungen', auswertung: 'fortschritt', ziele: 'coach', profil: 'einstellungen', geraete: 'einstellungen', konto: 'einstellungen', lizenzen: 'einstellungen' }[aktiv] || 'verwaltung'))}</p>}
       {!ohneTitel && <h1>{aktiv === 'start' ? t('start.gruss', { name: ich.anzeigename }) : t(seiten[aktiv])}</h1>}
       <SpeicherFehler />
       {!bereit ? <p>{t('allgemein.laedt')}</p> : speicherFehlt ? <p class="meldung fehler" role="alert">{t('allgemein.speicher_fehlt')}</p> : <>

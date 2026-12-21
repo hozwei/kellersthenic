@@ -83,7 +83,7 @@ export function TestEinstieg() {
     await speichern('test_ergebnis', uuid7(), { durchgang_id: null, test: 'einschaetzung', seite: null, wert: null, einheit: null, status: 'abgeschlossen',
       bedingungen: { quelle: 'selbst', ...(w.einschaetzung ? { einschaetzung: w.einschaetzung } : {}) }, gemessen_am: jetztIso(), einheit_uebung_id: null, notiz: w.notiz.trim() || null })
   }
-  return <section class="karte" aria-labelledby="test-einstieg">
+  return <section class="karte panel" aria-labelledby="test-einstieg">
     <h2 id="test-einstieg">{t('tests.einstieg.titel')}</h2>
     {!direkt ? <>
       <p class="leise">{t('tests.einstieg.text', { minuten: GRUNDTEST_MINUTEN })}</p>

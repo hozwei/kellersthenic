@@ -301,7 +301,8 @@ export function Coach({ ich }) {
         <p><strong>{t('alltag.laufend.titel')}</strong> {t('alltag.laufend.text')}</p>
         {laeuftHeute.map(x => <a key={x.id} class="knopf los" href={'#einheit/' + x.id}>{t('coach.zur_laufenden')}</a>)}
       </div>}
-      <HeuteFrei frei={frei} offen={letzte && !letzte.daten.einheit_id ? letzte.id : null} />
+      {/* „Heute frei“: gesetzt oben als Hinweis, sonst als Knopf bei den übrigen Knöpfen unten */}
+      {frei && <HeuteFrei frei={frei} offen={null} />}
       {!frei && <>
         <div class="raster klein">
           <Feld label={t('coach.minuten')} type="number" inputmode="numeric" min="0" max="600" value={minuten} onInput={e => setMinuten(Math.max(0, Math.min(600, Math.round(Number(e.currentTarget.value) || 0))))} />
@@ -314,10 +315,13 @@ export function Coach({ ich }) {
       <div class="aktionen">
         {!frei && <button class="los" onClick={() => neu()} disabled={laeuft || laeuftHeute.length > 0}>{laeuft ? t('allgemein.laedt') : t('coach.vorschlagen')}</button>}
         {!ohneBouldern && <button class="zweit" onClick={boulderMelden} aria-expanded={boulderHeute ? boulderOffen : undefined}>{boulderHeute ? t('coach.gebouldert_erfasst') + ' · ' + t('alltag.boulder.bearbeiten') : t('coach.gebouldert')}</button>}
+        {!frei && <HeuteFrei frei={false} offen={letzte && !letzte.daten.einheit_id ? letzte.id : null} />}
       </div>
       {boulderHeute && boulderOffen && <BoulderBearbeiten key={boulderHeute.id + ':' + boulderHeute.version} s={boulderHeute} schliessen={() => setBoulderOffen(false)} />}
       <Meldung fehler={fehler} ok={ok} />
       {ok && laufend.length > 0 && laeuftHeute.length === 0 && laufend.map(x => <a key={x.id} class="knopf zweit" href={'#einheit/' + x.id}>{t('coach.zur_laufenden')}</a>)}
+      {/* Tageskarte: Berge, Sonne und Route aus dem Konzept (CI, Illustration) */}
+      <svg class="berge" viewBox="0 0 530 240" aria-hidden="true"><circle cx="372" cy="90" r="63" fill="#F3B666" /><path fill="#9ABFA6" d="M0 240L172 116 211 137 280 60 372 148 530 72V240" /><path fill="#679B84" d="M100 240L280 60 263 125 312 153 423 80 530 158V240" /><path fill="#337761" d="M45 240L208 170 277 188 382 119 407 134 530 22V240" /><path fill="#164A41" d="M165 240L317 192 381 205 530 105V240" /><path d="M240 240Q262 226 326 207T362 170T415 142T453 113L486 85" fill="none" stroke="#F6DEB1" stroke-width="2.5" stroke-dasharray="6 6" /><circle cx="486" cy="85" r="6" fill="#FFE4A3" /></svg>
     </section>
     {/* Eine laufende Einheit von heute sperrt auch Start und Knöpfe im Vorschlag (01 Zeile 4). */}
     {letzte && <VorschlagAnzeige key={letzte.id + ':' + letzte.version} e={letzte} neu={neu} laeuft={laeuft || laeuftHeute.length > 0} ich={ich} />}
@@ -396,9 +400,9 @@ export function Ziele() {
         {(z.daten.erfolge || []).length > 0 && <div class="leise klein">{t('alltag.ziel.zuletzt_erreicht', { datum: new Date(z.daten.erfolge.at(-1).am).toLocaleDateString('de-DE') })}</div>}
         {z.daten.vorbereitung_ab && <div class="leise klein">{t('alltag.ziel.andere_vorbereitung_seit', { datum: new Date(z.daten.vorbereitung_ab).toLocaleDateString('de-DE') })}</div>}
         <div class="aktionen">
-          <button class="zweit" disabled={i === 0} onClick={() => schieben(i, -1)} aria-label={t('vorlage.hoch')}>↑</button>
-          <button class="zweit" disabled={i === aktiv.length - 1} onClick={() => schieben(i, 1)} aria-label={t('vorlage.runter')}>↓</button>
-          <button class="zweit" onClick={async () => { await aendern('ziel', z.id, { aktiv: false }); await rangSetzen(aktiv.filter(x => x.id !== z.id)) }}>{t('ziele.pausieren')}</button>
+          <button class="zweit klein" disabled={i === 0} onClick={() => schieben(i, -1)} aria-label={t('vorlage.hoch')}>↑</button>
+          <button class="zweit klein" disabled={i === aktiv.length - 1} onClick={() => schieben(i, 1)} aria-label={t('vorlage.runter')}>↓</button>
+          <button class="zweit klein" onClick={async () => { await aendern('ziel', z.id, { aktiv: false }); await rangSetzen(aktiv.filter(x => x.id !== z.id)) }}>{t('ziele.pausieren')}</button>
           <button class="zweit klein" aria-expanded={offenZiel[z.id] === 'bearbeiten'} onClick={() => zielOffen(z.id, offenZiel[z.id] === 'bearbeiten' ? null : 'bearbeiten')}>{t('alltag.ziel.bearbeiten')}</button>
           <button class="zweit klein" aria-expanded={offenZiel[z.id] === 'erreicht'} onClick={() => zielOffen(z.id, offenZiel[z.id] === 'erreicht' ? null : 'erreicht')}>{t('alltag.ziel.erreicht')}</button>
           <button class="zweit klein" aria-expanded={offenZiel[z.id] === 'klappt'} onClick={() => zielOffen(z.id, offenZiel[z.id] === 'klappt' ? null : 'klappt')}>{t('alltag.ziel.klappt_nicht')}</button>
@@ -414,9 +418,9 @@ export function Ziele() {
       <ErreichteZiele ziele={ziele} />
       {!aktiv.length && <p>{t('ziele.keins')}</p>}
       {pausiert.length > 0 && <details><summary>{t('ziele.pausiert', { n: pausiert.length })}</summary>
-        <ul>{pausiert.map(z => <li key={z.id}>{t('ziel.art.' + z.daten.art)}{z.daten.text ? ' · ' + z.daten.text : ''}
-          <button class="zweit klein" onClick={() => aendern('ziel', z.id, { aktiv: true, rang: aktiv.length + 1 })}>{t('ziele.fortsetzen')}</button>
-          <button class="entfernen" onClick={() => confirm(t('ziele.loeschen_frage')) && speichern('ziel', z.id, null, { loeschen: true })}>{t('ziele.loeschen')}</button></li>)}</ul></details>}
+        <ul class="liste">{pausiert.map(z => <li key={z.id} class="eintrag"><span class="eintrag-text">{t('ziel.art.' + z.daten.art)}{z.daten.text ? ' · ' + z.daten.text : ''}</span>
+          <span class="eintrag-knoepfe"><button class="zweit klein" onClick={() => aendern('ziel', z.id, { aktiv: true, rang: aktiv.length + 1 })}>{t('ziele.fortsetzen')}</button>
+          <button class="entfernen klein" onClick={() => confirm(t('ziele.loeschen_frage')) && speichern('ziel', z.id, null, { loeschen: true })}>{t('ziele.loeschen')}</button></span></li>)}</ul></details>}
       <form class="raster" onSubmit={zielAnlegen}>
         <label class="feld"><span>{t('ziele.art')}</span><select value={neu.art} onChange={e => setNeu({ ...neu, art: e.currentTarget.value })}>{ZIELARTEN.map(a => <option key={a} value={a}>{t('ziel.art.' + a)}</option>)}</select></label>
         <Feld label={t('ziele.text')} value={neu.text} maxLength={500} onInput={e => setNeu({ ...neu, text: e.currentTarget.value })} placeholder={t('ziele.text_platz')} />
@@ -431,10 +435,10 @@ export function Ziele() {
     <section class="karte">
       <h2>{t('sporttage.titel')}</h2>
       <p class="leise">{t('sporttage.hinweis')}</p>
-      <ul class="liste kurz">{kommend.map(s => <li key={s.id}>
-        <strong>{datumText(s.daten.datum)}</strong> · {s.daten.art === 'andere' && s.daten.name ? s.daten.name : t('sporttage.art.' + s.daten.art)}{s.daten.beginn ? ' · ' + new Date(s.daten.beginn).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''} · {t('sporttage.status.' + s.daten.status)}
-        {s.daten.status === 'geplant' && <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.absagen')}</button>}
-        <button class="entfernen" onClick={() => speichern('sporttag', s.id, null, { loeschen: true })} aria-label={t('sporttage.loeschen')}>×</button></li>)}</ul>
+      <ul class="liste kurz">{kommend.map(s => <li key={s.id} class="eintrag">
+        <span class="eintrag-text"><strong>{datumText(s.daten.datum)}</strong> · {s.daten.art === 'andere' && s.daten.name ? s.daten.name : t('sporttage.art.' + s.daten.art)}{s.daten.beginn ? ' · ' + new Date(s.daten.beginn).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''} · {t('sporttage.status.' + s.daten.status)}</span>
+        <span class="eintrag-knoepfe">{s.daten.status === 'geplant' && <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.absagen')}</button>}
+        <button class="entfernen klein" onClick={() => speichern('sporttag', s.id, null, { loeschen: true })} aria-label={t('sporttage.loeschen')}>×</button></span></li>)}</ul>
       {!kommend.length && <p class="leise">{t('sporttage.keine')}</p>}
       <form class="raster" onSubmit={terminAnlegen}>
         <Feld label={t('sporttage.datum')} type="date" value={termin.datum} onInput={e => setTermin({ ...termin, datum: e.currentTarget.value })} required />
@@ -453,12 +457,12 @@ export function Ziele() {
         {termin.datum && termin.datum < tag && <p class="leise klein">{t('alltag.sport.vergangen')}</p>}
         <button class="los">{t('sporttage.anlegen')}</button>
       </form>
-      {vergangen.length > 0 && <details><summary>{t('sporttage.vergangen')}</summary><ul>{vergangen.map(s => <li key={s.id}>{datumText(s.daten.datum)} · {s.daten.art === 'andere' && s.daten.name ? s.daten.name : t('sporttage.art.' + s.daten.art)} · {t('sporttage.status.' + s.daten.status)}
-        {s.daten.status === 'stattgefunden' && <EndeFeld s={s} />}
+      {vergangen.length > 0 && <details><summary>{t('sporttage.vergangen')}</summary><ul class="liste">{vergangen.map(s => <li key={s.id} class="eintrag"><span class="eintrag-text">{datumText(s.daten.datum)} · {s.daten.art === 'andere' && s.daten.name ? s.daten.name : t('sporttage.art.' + s.daten.art)} · {t('sporttage.status.' + s.daten.status)}</span>
+        <span class="eintrag-knoepfe">{s.daten.status === 'stattgefunden' && <EndeFeld s={s} />}
         {s.daten.status === 'stattgefunden' && <select aria-label={t('sporttage.intensitaet')} value={s.daten.intensitaet || ''} onChange={e => aendern('sporttag', s.id, { intensitaet: e.currentTarget.value || null })}>
           <option value="">{t('sporttage.intensitaet_offen')}</option><option value="leicht">{t('sporttage.int.leicht')}</option><option value="regulaer">{t('sporttage.int.regulaer')}</option><option value="sehr_fordernd">{t('sporttage.int.sehr_fordernd')}</option></select>}
         {s.daten.status === 'geplant' && <><button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'stattgefunden' })}>{t('sporttage.war')}</button>
-          <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.war_nicht')}</button></>}</li>)}</ul></details>}
+          <button class="zweit klein" onClick={() => aendern('sporttag', s.id, { status: 'ausgefallen' })}>{t('sporttage.war_nicht')}</button></>}</span></li>)}</ul></details>}
     </section>
     <WunschBearbeiten wunsch={alltag.z.wunsch} />
     <Abstaende zustand={alltag.z} />
