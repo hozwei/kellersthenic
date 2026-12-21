@@ -11,7 +11,7 @@
 | `server/` | Server mit [Fastify 5](https://fastify.dev/) auf Node.js 26. `start.js` (Start im Container), `app.js` (Sicherheitskopfzeilen, Sitzung, Rechte je Route, Module), `einstellungen.js` (alle `KS_…`), `migration.js` und `migrationen/` (nummerierte SQL-Dateien), `sicherung.js`, `befehl.js` (Befehle im Container), `openapi.js` |
 | `server/module/` | ein Modul je Bereich: `anmeldung`, `oidc`, `benutzer`, `system`, `geraete`, `katalog`, `abgleich`, `offline`, `coach`, `eigene`, `export`, `verbindung` |
 | `server/katalog/` | Einlesen des mitgelieferten Katalogs beim Start, Prüfsummen, Übersicht im Speicher |
-| `gemeinsam/` | Code, der in App **und** Server läuft: der Coach (`gemeinsam/coach/`) mit Belastungsregeln, Entwicklung, Abständen und den geprüften Katalogfeldern; Gerätezuordnung (`geraete.js`); Auswertung und Kurven (`auswertung.js`) |
+| `gemeinsam/` | Code, der in App **und** Server läuft: der Coach (`gemeinsam/coach/`) mit Belastungsregeln, Entwicklung, Abständen und den geprüften Katalogfeldern; Gerätezuordnung (`geraete.js`); Timer für Halte- und Intervallfolgen (`timer.js`, Zeitrechnung und Unterbrechungen, getestet in `test/timer.test.js`); Auswertung und Kurven (`auswertung.js`) |
 | `web/` | App mit [Preact](https://preactjs.com/) und JSX, gebündelt mit [esbuild](https://esbuild.github.io/) (`web/bau.mjs` → `web/dist/`), Service Worker für das Training ohne Netz (`sw.js`), Speicher in IndexedDB (`src/speicher.js`) |
 | `katalog/` | mitgelieferter Übungskatalog: `Katalog.json` (alle Ausführungen), `Grunduebungen.json`, `Begriffe.json` (Muskeln, Geräte, Beschwerden …), `Belege.json` (Belege der fachlichen Prüfung) |
 | `fachkonzept/` | Regeln und Prüffälle des Coachs (Belastungsregeln, Katalogregeln, Prüffälle); die Tests spielen alle Fälle durch |
@@ -94,7 +94,7 @@ node ../werkzeuge/modelle-paket.mjs <ziel> <ausgabe> --uebungen=<uebungen.js> --
 
 ## Browserprüfungen
 
-`werkzeuge/*test.cjs` prüfen die App mit Playwright in Chromium: Anmeldung, Training ohne Netz, Coach, eigene Übungen und Export, 3D-Ansicht mit Atmung, Oberfläche in drei Fenstergrößen, Verbindungen. Aufruf mit laufendem Server, z. B. `node werkzeuge/offlinetest.cjs`; die Adresse steht im Kopf jeder Datei. Für die 3D-Ansicht braucht Chromium WebGL 2 (mit Grafikkarte deutlich schneller).
+`werkzeuge/*test.cjs` prüfen die App mit Playwright in Chromium: Anmeldung, Training ohne Netz, Coach, eigene Übungen und Export, 3D-Ansicht mit Atmung, Oberfläche in drei Fenstergrößen, Verbindungen, Grifftraining mit Timer (`grifftest.cjs`, mit gesteuerter Uhr über `page.clock`). Aufruf mit laufendem Server, z. B. `node werkzeuge/offlinetest.cjs`; die Adresse steht im Kopf jeder Datei. Für die 3D-Ansicht braucht Chromium WebGL 2 (mit Grafikkarte deutlich schneller).
 
 ## Eigenes Image bauen
 

@@ -49,9 +49,16 @@ export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = n
     bloecke.push({ index: i, uebung_id: b.uebung_id, status, tausch })
   })
   const fordernd = bloecke.filter(b => b.status === 'ok').map(b => ({ b, c: katalog.get(b.uebung_id)?.coach })).filter(x => x.c && x.c.klasse !== 'leicht')
+  // Grifftraining-Vorlage (06_Grifftraining): jeder freie Übungsblock gilt als Griffarbeit mit Hauptlast, damit z. B. Latzug und
+  // anschließendes Hängen auch ohne Katalog-ID als Überschneidung markiert werden (06_Eigene_Einheiten, Schritt 3). Mehrere
+  // freie Griffblöcke untereinander sind eine bewusst gewählte eigene Kombination (06_Grifftraining) und bleiben unmarkiert.
+  if (vorlage.art === 'grifftraining') vorlage.bloecke.forEach((b, i) => {
+    if (b.art === 'uebung' && (b.uebung_quelle || 'frei') === 'frei') fordernd.push({ b: { index: i }, frei: true, c: { bereiche: ['finger_griff'], griff_haupt: true, klasse: 'regulaer' } })
+  })
   const ueberschneidung = []
   for (let i = 0; i < fordernd.length; i++) for (let j = i + 1; j < fordernd.length; j++) {
     // Griffintensive Arbeit (Hängen, Fingerbeuger) zusammen mit einem weiteren fordernden Block, der den Griff mitbelastet.
+    if (fordernd[i].frei && fordernd[j].frei) continue
     const a = fordernd[i].c, b = fordernd[j].c
     const gemeinsam = a.bereiche.includes('finger_griff') && b.bereiche.includes('finger_griff') && (a.griff_haupt || b.griff_haupt) ? ['finger_griff'] : []
     if (gemeinsam.length) ueberschneidung.push({ a: fordernd[i].b.index, b: fordernd[j].b.index, bereiche: gemeinsam })

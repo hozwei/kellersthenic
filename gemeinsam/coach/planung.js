@@ -33,10 +33,11 @@ export function blockMinuten(soll) {
   const saetze = soll.saetze || 1
   const wdh = soll.wiederholungen != null || soll.wdh_saetze?.length ? vorgabeListe(soll) : null
   const seiten = soll.seitenweise ? 2 : 1
-  // Intervall (Hänge mit Entlastung, 06_Grifftraining): je Satz Hänge × (Haltezeit + Entlastung).
+  // Intervall (Hänge mit Entlastung, 06_Grifftraining): je Satz Hänge × Haltezeit und (Hänge − 1) × Entlastung; die
+  // Satzpause ersetzt die Entlastung am Satzende (wie gemeinsam/timer.js).
   const iv = soll.intervall
   const arbeit = (i) => (wdh ? (wdh[i] ?? wdh.at(-1)) * SEKUNDEN_JE_WDH
-    : iv ? (iv.haenge || 1) * ((soll.dauer_s || 7) + (iv.entlastung_s || 0)) : (soll.dauer_s || 30)) * seiten
+    : iv ? (iv.haenge || 1) * (soll.dauer_s || 7) + Math.max(0, (iv.haenge || 1) - 1) * (iv.entlastung_s || 0) : (soll.dauer_s || 30)) * seiten
   let s = EINRICHTEN_S
   for (let i = 0; i < saetze; i++) s += arbeit(i) + (i < saetze - 1 ? (soll.pause_s ?? U.satzpause_sekunden.regulaer) : 0)
   return Math.ceil(s / 60)

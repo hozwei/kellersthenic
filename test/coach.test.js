@@ -242,6 +242,17 @@ test('V03 und V20: Vorlage mit abgewählter Bank und Überschneidung von Latzug 
   assert.deepEqual(beide.ueberschneidung, [{ a: 0, b: 2, bereiche: ['finger_griff'] }]); assert.equal(beide.start_moeglich, false)
 })
 
+test('Grifftraining-Vorlage: freier Griffblock nach Latzug ist eine Überschneidung, zwei freie Griffblöcke nicht', () => {
+  const latzug = uebung('UEB-000296', { grund_id: 'GRU-026', primaer: ['latissimus'], sekundaer: ['bizeps'], stabil: ['unterarmbeuger'] })
+  const katalog = new Map([[latzug.id, latzug]])
+  const frei = (name) => ({ art: 'uebung', uebung_quelle: 'frei', name })
+  const v = { art: 'grifftraining', bloecke: [{ art: 'uebung', uebung_quelle: 'katalog', uebung_id: 'UEB-000296' }, frei('Linebreaker 35 mm')] }
+  assert.deepEqual(C.vorlagePruefen(v, { katalog, verfuegbar: new Set(['UEB-000296']) }).ueberschneidung, [{ a: 0, b: 1, bereiche: ['finger_griff'] }])
+  assert.deepEqual(C.vorlagePruefen({ ...v, art: 'einheit' }, { katalog, verfuegbar: new Set(['UEB-000296']) }).ueberschneidung, [], 'nur in Grifftraining-Vorlagen')
+  const zwei = { art: 'grifftraining', bloecke: [frei('35 mm'), frei('27 mm')] }
+  assert.equal(C.vorlagePruefen(zwei, { katalog, verfuegbar: new Set() }).start_moeglich, true)
+})
+
 test('V04: geeignete Variante ohne 3D-Szene zeigt die Anleitung mit Kennzeichnung', () => {
   const r = plan([uebung('UEB-000010', { animation: null })])
   assert.equal(r.art, 'VORSCHLAG'); assert.equal(r.einheit.uebungen[0].ansicht, 'fehlt')
@@ -667,7 +678,8 @@ test('3e: Intervall und je Seite in Vorgabe und Zeitrechnung', () => {
   // Kennenlernen: ein Satz mit 6 Hängen à 7 s und 3 s Entlastung je Seite: 60 s Einrichten + 2 × 60 s → 3 min
   const b = blockVon(plan([u], { ziele: [ziel('bouldern')] }), 'UEB-000351')
   assert.deepEqual(b.soll, { stufe: 'leicht', saetze: 1, dauer_s: 7, intervall: { haenge: 6, entlastung_s: 3 }, seitenweise: true }); assert.equal(b.minuten, 3)
-  assert.equal(C.blockMinuten({ saetze: 4, dauer_s: 7, pause_s: 180, intervall: { haenge: 6, entlastung_s: 3 } }), 14, '60 + 4 × 60 + 3 × 180 s')
+  assert.equal(C.blockMinuten({ saetze: 4, dauer_s: 7, pause_s: 180, intervall: { haenge: 6, entlastung_s: 3 } }), 14, '60 + 4 × (6 × 7 + 5 × 3) + 3 × 180 s: die Satzpause ersetzt die letzte Entlastung')
+  assert.equal(C.blockMinuten({ saetze: 1, dauer_s: 5, intervall: { haenge: 6, entlastung_s: 6 } }), 2, '60 + 6 × 5 + 5 × 6 s (früher 60 + 6 × 11 s = 3 min)')
   assert.equal(C.blockMinuten({ saetze: 2, wiederholungen: 8, pause_s: 120, seitenweise: true }), 6, 'je Seite doppelt: 60 + 2 × 64 + 120 s = 308 s')
 })
 

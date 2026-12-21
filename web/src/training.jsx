@@ -8,6 +8,8 @@ import { aendern, alle, ereignisse, metaLesen, metaSchreiben, speichern, uuid7 }
 import { indexLesen, offlineEreignisse, uebersichtLesen, vorabLaden, vorbereiten } from './offline.js'
 import { vorlagePruefen } from '../../gemeinsam/coach/aktionen.js'
 import { eigeneZeilen, useEigene } from './eigene.jsx'
+import { Timer, dauerText, gemerkterTimer } from './timer.jsx'
+import { dauer as timerDauer, timerfaehig } from '../../gemeinsam/timer.js'
 
 /** Zeilen einer Tabelle aus IndexedDB, aktualisiert bei jeder Änderung (lokal oder vom Abgleich). */
 export function useZeilen(tabelle) {
@@ -71,11 +73,17 @@ export async function einheitStarten(vorlage) {
     name: vorlage?.daten.name ?? t('training.frei_name'), ort_id: vorlage?.daten.ort_id ?? null, begonnen_am: jetzt(), beendet_am: null,
     regelversion: null, katalogstand: ix?.katalog?.version ?? null, notiz: null
   })
-  const bloecke = (vorlage?.daten.bloecke || []).filter(b => b.art === 'uebung')
+  // Hinweise vor einer Übung (Aufbau, Griff, Seite) kommen als Notiz zu dieser Übung, damit der Timer sie beim Vorbereiten zeigt.
+  const bloecke = []
+  let hinweise = []
+  for (const b of vorlage?.daten.bloecke || []) {
+    if (b.art === 'hinweis' && b.text?.trim()) hinweise.push(b.text.trim())
+    if (b.art === 'uebung') { bloecke.push({ ...b, notiz: hinweise.join(' · ').slice(0, 1000) || null }); hinweise = [] }
+  }
   for (const [i, b] of bloecke.entries()) {
     await speichern('einheit_uebung', uuid7(), {
       einheit_id: id, reihenfolge: i, uebung_quelle: b.uebung_quelle || 'frei', uebung_id: b.uebung_quelle && b.uebung_quelle !== 'frei' ? b.uebung_id : null,
-      uebung_version: null, name: b.name, soll: b.soll || {}, notiz: null
+      uebung_version: null, name: b.name, soll: b.soll || {}, notiz: b.notiz
     })
   }
   const ids = bloecke.filter(b => b.uebung_quelle === 'katalog').map(b => b.uebung_id)
@@ -126,14 +134,51 @@ export function UebungWaehlen({ waehlen, schliessen }) {
   </section>
 }
 
-function SollFelder({ soll, setzen }) {
+/** Intervall im Soll (Hänge je Satz, Entlastung); ohne Hänge kein Intervall. Grenzen wie im Schema des Servers. */
+function intervallSetzen(soll, k, v) {
+  const n = { ...soll }
+  const iv = { haenge: soll.intervall?.haenge ?? null, entlastung_s: soll.intervall?.entlastung_s ?? 0, [k]: v }
+  if (iv.haenge === null) delete n.intervall
+  else n.intervall = { haenge: iv.haenge, entlastung_s: iv.entlastung_s ?? 0 }
+  return n
+}
+const IV_GRENZEN = { haenge: [1, 50], entlastung_s: [0, 600] }
+
+function SollFelder({ soll, setzen, griff }) {
   const feld = (k, label, schritt = 1) => <Feld label={label} type="number" inputmode="decimal" step={schritt} min={k === 'last_kg' ? -500 : 0}
     max={GRENZEN[k][1]} wert={soll[k]} uebernehmen={text => { const v = begrenzt(k, zahl(text)); const n = { ...soll }; if (v === null) delete n[k]; else n[k] = v; setzen(n); return v === null ? '' : String(v) }} />
+  // Entlastung erst mit Hängen (das Intervall braucht beide Werte); mehrere Hänge ohne Entlastung spielt der Timer nicht.
+  const ivFeld = (k, label) => <Feld label={label} type="number" inputmode="numeric" step={1} min={IV_GRENZEN[k][0]} max={IV_GRENZEN[k][1]} wert={soll.intervall?.[k]}
+    disabled={k === 'entlastung_s' && !soll.intervall}
+    uebernehmen={text => { const z = zahl(text); const v = z === null ? null : Math.round(Math.min(IV_GRENZEN[k][1], Math.max(IV_GRENZEN[k][0], z))); setzen(intervallSetzen(soll, k, k === 'entlastung_s' && v === null ? 0 : v)); return v === null ? '' : String(v) }} />
+  if (griff) return <div class="raster klein">
+    {feld('saetze', t('training.saetze'))}{feld('dauer_s', t('vorlage.haltezeit'))}{ivFeld('haenge', t('vorlage.haenge'))}{ivFeld('entlastung_s', t('vorlage.entlastung'))}
+    {feld('pause_s', t('vorlage.satzpause'))}{feld('last_kg', t('training.last'), 0.25)}
+    <label class="schalter"><input type="checkbox" checked={!!soll.seitenweise} onChange={e => { const n = { ...soll }; if (e.currentTarget.checked) n.seitenweise = true; else delete n.seitenweise; setzen(n) }} /><span>{t('training.seitenweise')}</span></label>
+    <p class="leise breit-spalte">{timerfaehig(soll) ? t('vorlage.block_dauer', { d: dauerText(timerDauer(soll)) }) : t('timer.dauer_offen')}</p>
+  </div>
   return <div class="raster klein">
     {feld('saetze', t('training.saetze'))}{feld('wiederholungen', t('training.wdh'))}{feld('last_kg', t('training.last'), 0.25)}
     {feld('dauer_s', t('training.dauer'))}{feld('pause_s', t('training.pause'))}
     <label class="schalter"><input type="checkbox" checked={!!soll.seitenweise} onChange={e => { const n = { ...soll }; if (e.currentTarget.checked) n.seitenweise = true; else delete n.seitenweise; setzen(n) }} /><span>{t('training.seitenweise')}</span></label>
   </div>
+}
+
+/** Dauer einer Vorlage aus Timer-Blöcken und Pausen; „Dauer offen“, wenn eine Übung keine Haltezeit hat. */
+export function vorlageDauerText(v) {
+  if (!(v.bloecke || []).some(b => b.art === 'uebung')) return t('timer.dauer_offen')
+  let s = 0, offen = false
+  for (const b of v.bloecke || []) {
+    if (b.art === 'pause') s += b.dauer_s || 0
+    else if (b.art === 'uebung') { const d = timerDauer(b.soll || {}); if (!d) return t('timer.dauer_offen'); s += d.gesamt; offen ||= d.offen }
+  }
+  return dauerText({ gesamt: s, offen })
+}
+
+/** Art der Vorlage wechseln: Felder, die die neue Art nicht zeigt, fallen weg (keine unsichtbaren Vorgaben). */
+function artWechseln(w, art) {
+  const weg = art === 'grifftraining' ? ['wiederholungen', 'wdh_saetze'] : ['intervall']
+  return { ...w, art, bloecke: w.bloecke.map(b => (b.art === 'uebung' && b.soll ? { ...b, soll: Object.fromEntries(Object.entries(b.soll).filter(([k]) => !weg.includes(k))) } : b)) }
 }
 
 let meldungNachWechsel = null
@@ -173,13 +218,17 @@ export function VorlageBearbeiten({ id }) {
     <h2 class="titel">{neu ? t('vorlage.neu') : t('vorlage.bearbeiten')}</h2>
     <form onSubmit={sichern} class="karte">
       <Feld label={t('vorlage.name')} value={w.name} maxLength={80} onInput={e => setW({ ...w, name: e.currentTarget.value })} required />
+      <label class="feld"><span>{t('vorlage.art')}</span>
+        <select value={w.art || 'einheit'} onChange={e => setW(artWechseln(w, e.currentTarget.value))}>
+          <option value="einheit">{t('vorlage.art.einheit')}</option><option value="grifftraining">{t('vorlage.art.grifftraining')}</option></select></label>
+      {w.art === 'grifftraining' && <p class="leise">{t('vorlage.griff_hinweis')}</p>}
       {ix?.orte?.length > 0 && <label class="feld"><span>{t('uebungen.ort')}</span>
         <select value={w.ort_id || ''} onChange={e => setW({ ...w, ort_id: e.currentTarget.value || null })}>
           <option value="">{t('vorlage.ohne_ort')}</option>{ix.orte.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
       <ol class="bloecke">{bloecke.map((b, i) => <li key={i} class="unterkarte">
         {b.art === 'uebung' && <><strong>{b.name}</strong>{b.uebung_quelle === 'frei' && <span class="leise"> · {t('training.frei')}</span>}
           {b.uebung_quelle === 'eigene' && <span class="leise"> · {t('eigene.marke')}</span>}
-          <SollFelder soll={b.soll || {}} setzen={s => setBloecke(bloecke.map((x, j) => (j === i ? { ...x, soll: s } : x)))} /></>}
+          <SollFelder soll={b.soll || {}} griff={w.art === 'grifftraining'} setzen={s => setBloecke(bloecke.map((x, j) => (j === i ? { ...x, soll: s } : x)))} /></>}
         {b.art === 'pause' && <Feld label={t('vorlage.pause_s')} type="number" min="0" max="3600" value={b.dauer_s ?? ''}
           onInput={e => setBloecke(bloecke.map((x, j) => (j === i ? { ...x, dauer_s: Math.max(0, Math.round(zahl(e.currentTarget.value) ?? 0)) } : x)))} />}
         {b.art === 'hinweis' && <Feld label={t('vorlage.hinweis')} value={b.text || ''} maxLength={500}
@@ -195,7 +244,9 @@ export function VorlageBearbeiten({ id }) {
         <button type="button" class="zweit" onClick={() => setBloecke([...bloecke, { art: 'pause', dauer_s: 120 }])}>{t('vorlage.pause_hinzu')}</button>
         <button type="button" class="zweit" onClick={() => setBloecke([...bloecke, { art: 'hinweis', text: '' }])}>{t('vorlage.hinweis_hinzu')}</button>
       </div>}
-      {waehlen && <UebungWaehlen schliessen={() => setWaehlen(false)} waehlen={(x) => { setBloecke([...bloecke, { art: 'uebung', ...(x.uebung_id ? { uebung_id: x.uebung_id } : {}), uebung_quelle: x.uebung_quelle, name: x.name, soll: { saetze: 2, wiederholungen: 8 } }]); setWaehlen(false) }} />}
+      {/* Grifftraining: keine vorgegebenen Zahlen (06_Grifftraining: keine allgemeine Vorgabe für die Haltezeit). */}
+      {waehlen && <UebungWaehlen schliessen={() => setWaehlen(false)} waehlen={(x) => { setBloecke([...bloecke, { art: 'uebung', ...(x.uebung_id ? { uebung_id: x.uebung_id } : {}), uebung_quelle: x.uebung_quelle, name: x.name, soll: w.art === 'grifftraining' ? { saetze: 1 } : { saetze: 2, wiederholungen: 8 } }]); setWaehlen(false) }} />}
+      {w.art === 'grifftraining' && bloecke.some(b => b.art === 'uebung') && <p class="leise">{t('vorlage.dauer_gesamt', { d: vorlageDauerText(w) })}</p>}
       <label class="schalter"><input type="checkbox" checked={w.entwurf} onChange={e => setW({ ...w, entwurf: e.currentTarget.checked })} /><span>{t('vorlage.entwurf')}</span></label>
       <Meldung ok={ok} />
       <button class="los">{t('vorlage.speichern')}</button>
@@ -207,7 +258,7 @@ function SatzZeile({ satz, nr, seite, soll, eu, offen }) {
   const d = satz?.daten
   const setzen = (k, v) => aendern('satz', satz.id, { [k]: v })
   const erfassen = () => speichern('satz', uuid7(), {
-    einheit_uebung_id: eu.id, nr, seite: seite ?? null, wiederholungen: soll.wiederholungen ?? null, last_kg: soll.last_kg ?? null,
+    einheit_uebung_id: eu.id, nr, seite: seite ?? null, wiederholungen: soll.intervall?.haenge ?? soll.wiederholungen ?? null, last_kg: soll.last_kg ?? null,
     dauer_s: soll.dauer_s ?? null, strecke_m: null, erledigt_am: jetzt()
   })
   const marke = (s) => (s ? ' ' + t('einheit.' + s) : '')
@@ -219,7 +270,7 @@ function SatzZeile({ satz, nr, seite, soll, eu, offen }) {
     <td>{offen && <button class="entfernen" onClick={() => speichern('satz', satz.id, null, { loeschen: true })} aria-label={t('einheit.satz_weg', { nr })}>×</button>}</td></tr>
 }
 
-function EinheitUebung({ eu, saetze, rueckmeldung, offen, erste, letzte, schieben }) {
+function EinheitUebung({ eu, saetze, rueckmeldung, offen, erste, letzte, schieben, timer }) {
   const soll = eu.daten.soll || {}
   const eigene = saetze.filter(s => s.daten.einheit_uebung_id === eu.id).sort((a, b) => a.daten.nr - b.daten.nr || (a.id < b.id ? -1 : 1))
   // Geplante Plätze: je Satz einer, bei „je Seite“ links und rechts. Erfasste Sätze belegen die Plätze der Reihe nach.
@@ -238,8 +289,11 @@ function EinheitUebung({ eu, saetze, rueckmeldung, offen, erste, letzte, schiebe
     <h3>{eu.daten.uebung_quelle === 'katalog' ? <a href={'#uebung/' + eu.daten.uebung_id}>{eu.daten.name}</a>
       : eu.daten.uebung_quelle === 'eigene' ? <a href={'#eigene/' + eu.daten.uebung_id}>{eu.daten.name}</a> : eu.daten.name}</h3>
     {sollText(soll) && <p class="leise">{t('einheit.geplant')} {sollText(soll)}</p>}
+    {eu.daten.notiz && <p class="leise">{eu.daten.notiz}</p>}
+    {offen && timerfaehig(soll) && <p class="aktionen"><button class="los klein" onClick={timer}>{t('timer.oeffnen')}</button>
+      <span class="leise">{dauerText(timerDauer(soll))}</span></p>}
     <div class="tabelle"><table>
-      <thead><tr><th>{t('einheit.nr')}</th><th>{t('einheit.wiederholungen')}</th><th>{t('einheit.last_kg')}</th><th>{t('einheit.dauer_s')}</th><th /></tr></thead>
+      <thead><tr><th>{t('einheit.nr')}</th><th>{t(soll.intervall ? 'einheit.haenge' : 'einheit.wiederholungen')}</th><th>{t('einheit.last_kg')}</th><th>{t('einheit.dauer_s')}</th><th /></tr></thead>
       <tbody>{eigene.map(s => <SatzZeile key={s.id} satz={s} nr={s.daten.nr} soll={soll} eu={eu} offen={offen} />)}
         {plaetze.slice(eigene.length).map((p, i) => <SatzZeile key={'p' + i} nr={p.nr} seite={p.seite} soll={sollJe(p.nr)} eu={eu} offen={offen} />)}</tbody>
     </table></div>
@@ -263,6 +317,8 @@ export function Einheit({ id }) {
   const rm = useZeilen('rueckmeldung')
   const [waehlen, setWaehlen] = useState(false)
   const [vorab, setVorab] = useState(null)
+  // Timer der Übung (Einheit-Übung); nach Neuladen derselbe, angehalten (timer.jsx).
+  const [timerEu, setTimerEu] = useState(gemerkterTimer)
   if (!einheiten || !uebungen || !saetze || !rm) return <p>{t('allgemein.laedt')}</p>
   const e = einheiten.find(x => x.id === id)
   if (!e) return <><a href="#training">← {t('nav.training')}</a><p>{t('einheit.unbekannt')}</p></>
@@ -289,7 +345,8 @@ export function Einheit({ id }) {
     {offen && katalogIds.length > 0 && <p class="aktionen"><button class="zweit" onClick={vorbereiten} disabled={vorab?.laeuft}>{t('einheit.offline_vorbereiten')}</button>
       {vorab && !vorab.laeuft && <span class="leise" role="status">{vorab.fehler ? t('einheit.vorab_fehler', { n: vorab.fehler }) : t('einheit.vorab_ok')}</span>}</p>}
     {eigene.map((u, i) => <EinheitUebung key={u.id} eu={u} saetze={saetze} rueckmeldung={rm.find(r => r.id === u.id)} offen={offen}
-      erste={i === 0} letzte={i === eigene.length - 1} schieben={(r) => schieben(i, r)} />)}
+      erste={i === 0} letzte={i === eigene.length - 1} schieben={(r) => schieben(i, r)} timer={() => setTimerEu(u.id)} />)}
+    {offen && eigene.find(u => u.id === timerEu) && <Timer key={timerEu} eu={eigene.find(u => u.id === timerEu)} saetze={saetze} rueckmeldung={rm.find(r => r.id === timerEu)} schliessen={() => setTimerEu(null)} />}
     {!eigene.length && <p class="karte">{t('einheit.leer')}</p>}
     {offen && !waehlen && <button class="zweit breit" onClick={() => setWaehlen(true)}>{t('training.uebung_hinzu')}</button>}
     {waehlen && <UebungWaehlen waehlen={hinzu} schliessen={() => setWaehlen(false)} />}
@@ -373,8 +430,8 @@ export function Training() {
     <h2 class="abschnitt">{t('training.meine')}</h2>
     {!vorlagen.length && <p class="leise">{t('training.keine_vorlagen')}</p>}
     <ul class="liste">{vorlagen.sort((a, b) => a.daten.name.localeCompare(b.daten.name, 'de')).map(v => <li key={v.id} class="karte">
-      <strong>{v.daten.name}</strong>{v.daten.entwurf && <span class="marke-klein"> {t('vorlage.entwurf_kurz')}</span>}
-      <div class="leise">{t('training.uebungen_n', { n: v.daten.bloecke.filter(b => b.art === 'uebung').length })}</div>
+      <strong>{v.daten.name}</strong>{v.daten.art === 'grifftraining' && <span class="marke-klein"> {t('vorlage.art.grifftraining')}</span>}{v.daten.entwurf && <span class="marke-klein"> {t('vorlage.entwurf_kurz')}</span>}
+      <div class="leise">{t('training.uebungen_n', { n: v.daten.bloecke.filter(b => b.art === 'uebung').length })}{v.daten.art === 'grifftraining' ? ' · ' + vorlageDauerText(v.daten) : ''}</div>
       {pruefung.get(v.id)?.bloecke.filter(b => b.status === 'nicht_gewaehlt' || b.status === 'nicht_verfuegbar').map(b => <p key={b.index} class="meldung hinweis-admin">
         {t('vorlage.pruefung.' + b.status, { name: v.daten.bloecke[b.index].name })}{b.tausch.length ? ' ' + t('vorlage.pruefung.tausch', { n: b.tausch.length }) : ''}</p>)}
       {pruefung.get(v.id)?.ueberschneidung.length > 0 && <p class="meldung hinweis-admin">{t('vorlage.pruefung.ueberschneidung')}</p>}

@@ -73,6 +73,19 @@ For selected exercises there is a **3D view** with two figures and the equipment
 
 During the session you enter repetitions, load, duration or distance per set and give feedback per exercise. **Mein Verlauf** ("My progress") on every exercise page shows your values so far as a curve.
 
+### Grip training with timer
+
+For hangs and interval sequences on the fingerboard, create a template of type **Grifftraining** ("Grip training") under **Meine Einheiten**. For each exercise you enter sets, hang time, hangs per set, rest between hangs and rest between sets. The app does not suggest a hang time: only enter times you know to be safe for that grip. Without a hang time it shows „Dauer offen“ ("duration open"). If the coach plans a finger exercise with intervals, it gets the same timer.
+
+In the session, **Timer** opens a large display:
+
+1. **Vorbereiten** ("Prepare"): **Ton prüfen** ("Test sound") plays the four tone sequences (hang high and long, release low and double, rest descending, done ascending). The timer can only be started after you have confirmed them.
+2. **Bereit** ("Ready"): a 10-second lead-in, the last three are counted. Then **Halten** ("Hang") and **Entlasten** ("Release") alternate by themselves; the phase is always shown as a large word, colour only supplements it. Releases and rests can be extended by 15 seconds, **Stopp** works at any time. The rest between sets replaces the release after the last hang of a set; every new set starts with a 5-second lead-in. For exercises per side the timer waits for **Bereit** after the first side.
+3. **Interruptions:** if you lock the screen, switch apps, the sound fails or the page reloads, the timer stops and shows „Unterbrochen · sicher entlasten“ ("Interrupted · release safely"). It does not replay missed signals. A hang in progress counts as interrupted and is not made up; you continue from a safe position with a new lead-in before the next hang. Where the browser supports it, the screen stays on while the timer runs.
+4. **Fertig** ("Done"): the timer alone confirms nothing. You see the hangs played per set, can correct them and then give one piece of feedback for the whole exercise. **Erledigt** ("Done") and **Zu einfach** ("Too easy") write the sets (hangs and hang time) to your history, **Zu schwer** ("Too hard") stores no number. Without feedback nothing is added to the history.
+
+The timer works without a network. Only one timer can be open on a device at a time.
+
 ### Training without a network
 
 There is often no reception in the basement. That is why training works entirely without a network:

@@ -73,6 +73,19 @@ Für ausgewählte Übungen gibt es eine **3D-Ansicht** mit zwei Figuren und den 
 
 Während der Einheit trägst du je Satz Wiederholungen, Last, Dauer oder Strecke ein und gibst je Übung eine Rückmeldung. **Mein Verlauf** auf jeder Übungsseite zeigt deine bisherigen Werte als Kurve.
 
+### Grifftraining mit Timer
+
+Für Halte- und Intervallfolgen am Fingerboard legst du unter **Meine Einheiten** eine Vorlage mit der Art **Grifftraining** an. Je Übung trägst du Sätze, Haltezeit, Hänge je Satz, Entlastung und Satzpause ein. Die App gibt keine Haltezeit vor: Trag nur Zeiten ein, die du von diesem Griff sicher kennst. Fehlt die Haltezeit, steht dort „Dauer offen“. Plant der Coach eine Fingerübung mit Intervallen, bekommt sie denselben Timer.
+
+In der Einheit öffnet **Timer** eine große Anzeige:
+
+1. **Vorbereiten:** Mit **Ton prüfen** hörst du die vier Tonfolgen (Halten hoch und lang, Entlasten tief und doppelt, Pause absteigend, Fertig aufsteigend). Erst wenn du sie bestätigt hast, lässt sich der Timer starten.
+2. **Bereit:** 10 Sekunden Vorlauf, die letzten drei werden gezählt. Danach wechseln **Halten** und **Entlasten** von selbst; die Phase steht immer als großes Wort da, die Farbe ergänzt nur. Entlastung und Pause lassen sich um 15 Sekunden verlängern, **Stopp** geht jederzeit. Die Satzpause ersetzt die Entlastung nach dem letzten Hang eines Satzes; vor jedem neuen Satz kommt ein Vorlauf von 5 Sekunden. Bei Übungen je Seite wartet der Timer nach der ersten Seite auf **Bereit**.
+3. **Unterbrechungen:** Sperrst du den Bildschirm, wechselst die App, fällt der Ton aus oder lädt die Seite neu, hält der Timer an und zeigt „Unterbrochen · sicher entlasten“. Verpasste Signale spielt er nicht nach. Ein angefangener Hang gilt als unterbrochen und wird nicht nachgeholt; weiter geht es aus sicherer Position mit einem neuen Vorlauf vor dem nächsten Hang. Wo der Browser es kann, bleibt der Bildschirm während des Timers an.
+4. **Fertig:** Der Timer allein bestätigt nichts. Du siehst die abgespielten Hänge je Satz, kannst sie korrigieren und gibst dann eine Rückmeldung für die ganze Übung. **Erledigt** und **Zu einfach** schreiben die Sätze (Hänge und Haltezeit) in deinen Verlauf, **Zu schwer** speichert keine Zahl. Ohne Rückmeldung bleibt nichts im Verlauf.
+
+Der Timer läuft ohne Netz. Auf einem Gerät ist immer nur ein Timer offen.
+
 ### Training ohne Netz
 
 Im Keller gibt es oft keinen Empfang. Deshalb läuft das Training ganz ohne Netz:
