@@ -1,6 +1,7 @@
 // Testhilfen: je Testdatei eine frische Datenbank auf dem Test-PostgreSQL (KS_TEST_DB_*), App ohne Netz (inject).
 import pg from 'pg'
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +13,11 @@ import { bauen } from '../server/app.js'
 import { importieren } from '../server/katalog/import.js'
 import * as KATALOG_JS from '../gemeinsam/coach/katalog.js'
 import * as TOTP from '../server/totp.js'
+
+// Ein Ordner je Testprozess für alles, was die Tests ablegen (Sicherungen, Kataloge, Modelle); am Ende ist er wieder weg.
+const ORDNER = mkdtempSync(join(tmpdir(), 'ks-test-'))
+process.env.TMPDIR = ORDNER
+process.on('exit', () => rmSync(ORDNER, { recursive: true, force: true }))
 
 // Zweiter Faktor in Tests: Die Hilfen richten TOTP automatisch ein und geben bei der Anmeldung den Code ein. Ein Code
 // gilt nur einmal je Zeitschritt; damit mehrere Anmeldungen hintereinander gehen, rückt die Uhr der Prüfung je Code um

@@ -26,7 +26,7 @@ function uebung(id, o = {}) {
 const ziel = (art, rang = 1, mehr = {}) => ({ id: 'z' + rang, art, rang, aktiv: true, ...mehr })
 function einheit(id, beginn, uebungen, ende) {
   return { id, quelle: 'coach', begonnen_am: beginn, beendet_am: ende === undefined ? new Date(new Date(beginn).getTime() + 30 * 60000).toISOString() : ende,
-    uebungen: uebungen.map((u, i) => ({ id: id + '-' + i, uebung_id: u.id, soll: u.soll || { saetze: 2, wiederholungen: 6, pause_s: 120 }, saetze: u.saetze ?? 2,
+    uebungen: uebungen.map((u, i) => ({ id: id + '-' + i, uebung_id: u.id, soll: u.soll || { saetze: 2, wiederholungen: 6, pause_s: 120 }, saetze: u.saetze ?? 2, ...(u.eingetragen ? { eingetragen: u.eingetragen } : {}),
       antwort: 'antwort' in u ? u.antwort : 'erledigt', angebot: u.angebot || null, letzter_satz: null })) }
 }
 const ein = (id, beginn, u, soll, antwort = 'erledigt', mehr = {}) => einheit(id, beginn, [{ ...u, soll, antwort, ...mehr }])
@@ -120,8 +120,10 @@ test('E1 andere Aktivität: Intensität und Bereiche zählen als Belastung, leic
   const ohne = plan([zug, bein], { sporttage: [lauf({ bereiche: [] })], einheiten: verlauf })
   assert.ok(ids(ohne).includes('UEB-000531'))
   assert.ok(ohne.hinweise.some(h => h.schluessel === 'alltag.hinweis.andere_ohne_bereich'))
-  // Nur geplant: keine Belastung, keine Tagessperre
-  assert.ok(ids(plan([zug, bein], { sporttage: [lauf({ status: 'geplant' })], einheiten: verlauf })).includes('UEB-000531'))
+  // Nur geplant: keine Belastung, keine Tagessperre. Vorbei ist sie nach ihrer Uhrzeit; ohne Uhrzeit kann sie heute noch kommen, dann bleiben nur ihre Bereiche frei.
+  const geplant = (beginn) => ids(plan([zug, bein], { sporttage: [lauf({ status: 'geplant', gemeldet_am: null, beginn })], einheiten: verlauf }))
+  assert.ok(geplant('2026-12-16T10:00:00+01:00').includes('UEB-000531'))
+  assert.deepEqual(geplant(null), ['UEB-000532'])
   // Sehr fordernd: 72 h
   const hoch = C.belastungsereignisse({ einheiten: [], sporttage: [lauf({ intensitaet: 'sehr_fordernd' })], tests: [], katalog: new Map(), jetzt: JETZT, zone: ZONE })
   assert.equal(hoch[0].stunden, 72); assert.deepEqual(hoch[0].bereiche, ['zug'])
@@ -143,23 +145,23 @@ test('E1 Wunschtage, Zeitfenster, Häufigkeit: freiwillig, Woche Montag bis Sonn
   assert.equal(leer.haeufigkeit, null); assert.equal(leer.fenster, null); assert.equal(leer.hat_wunschtage, false)
 })
 
-test('E1 Rückblick sieben Tage: bestätigte Sätze und Tage je Familie, offene Menge getrennt, Bouldern und andere eigens', () => {
+test('E1 Rückblick sieben Tage: bestätigte Sätze und Tage je Körperbereich', () => {
   const a = uebung('UEB-000551', { grund_id: 'GRU-551', grunduebung: 'Latzug' }), b = uebung('UEB-000552', { grund_id: 'GRU-551', grunduebung: 'Latzug' })
-  const katalog = new Map([[a.id, a], [b.id, b]])
+  const s = (n, seiten = 1) => ({ saetze: n * seiten, eingetragen: Array.from({ length: n * seiten }, (_, i) => ({ nr: Math.floor(i / seiten) + 1, wiederholungen: 6, dauer_s: null })) })
   const einheiten = [
-    einheit('x', '2026-12-10T18:00:00+01:00', [{ ...a, saetze: 3 }]),
-    einheit('y', '2026-12-12T18:00:00+01:00', [{ ...b, saetze: 4, soll: { saetze: 2, wiederholungen: 6, seitenweise: true } }]),
+    einheit('x', '2026-12-10T18:00:00+01:00', [{ ...a, ...s(3) }]),
+    einheit('y', '2026-12-12T18:00:00+01:00', [{ ...b, ...s(2, 2), soll: { saetze: 2, wiederholungen: 6, seitenweise: true } }]),
     einheit('z', '2026-12-14T18:00:00+01:00', [{ ...a, antwort: 'zu_schwer' }]),
-    einheit('alt', '2026-12-09T18:00:00+01:00', [{ ...a, saetze: 9 }]),
+    einheit('alt', '2026-12-09T18:00:00+01:00', [{ ...a, ...s(9) }]),
     einheit('ohne', '2026-12-15T18:00:00+01:00', [{ ...a, saetze: 0, antwort: 'erledigt', soll: { saetze: 2, wiederholungen: 6 } }])
   ]
-  const sporttage = [{ art: 'bouldern', datum: '2026-12-11', status: 'stattgefunden', intensitaet: 'leicht' }, { art: 'bouldern', datum: '2026-12-17', status: 'geplant' },
-    { art: 'andere', name: 'Rad', datum: '2026-12-13', status: 'stattgefunden', intensitaet: null }]
-  const r = A.rueckblickSieben({ einheiten, sporttage, katalog, jetzt: JETZT, zone: ZONE })
-  assert.equal(r.ab, '2026-12-10'); assert.equal(r.bis, '2026-12-16')
-  assert.deepEqual(r.familien, [{ id: 'GRU-551', name: 'Latzug', frei: false, saetze: 3 + 2 + 2, tage: 3, offen: 1 }])
-  assert.deepEqual(r.bouldern, [{ datum: '2026-12-11', intensitaet: 'leicht' }])
-  assert.deepEqual(r.andere, [{ datum: '2026-12-13', name: 'Rad', intensitaet: null }])
+  // Je Bereich: Hauptarbeit und Mitarbeit getrennt; der Satz links/rechts zählt einmal, „zu schwer“ bleibt offen.
+  const mit = (u) => ({ ...u, coach: { ...u.coach, bereiche: ['rumpf', 'zug'], haupt: ['zug'] } })
+  const woche = { einheiten, ab: '2026-12-10', bis: '2026-12-16', zone: ZONE }
+  const bereiche = A.bereichsSaetze({ ...woche, katalog: new Map([[a.id, mit(a)], [b.id, mit(b)]]) })
+  assert.deepEqual(bereiche, [{ bereich: 'zug', haupt: 7, mit: 0, tage: 3 }, { bereich: 'rumpf', haupt: 0, mit: 7, tage: 0 }])
+  const dehnen = { ...a, coach: { ...a.coach, art: 'beweglichkeit' } }
+  assert.deepEqual(A.bereichsSaetze({ ...woche, katalog: new Map([[a.id, dehnen]]) }), [], 'Dehnen sind keine Kraftsätze')
 })
 
 test('E1 persönlicher Abstand: prüfen ab derselben Endgrenze, nur gewählte Art der Vorbelastung, keine Addition', () => {

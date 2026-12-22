@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lesen, EinstellungsFehler } from '../server/einstellungen.js'
@@ -35,8 +35,9 @@ test('OIDC braucht alle Angaben', () => {
   assert.equal(e.oidc.name, 'Nextcloud')
 })
 
-test('Secret-Datei ohne Leserecht: Abbruch mit der UID des Dienstes', { skip: process.getuid?.() === 0 && 'als root ist jede Datei lesbar' }, async () => {
-  const datei = join(await mkdtemp(join(tmpdir(), 'ks-geheim-')), 'db_passwort')
+test('Secret-Datei ohne Leserecht: Abbruch mit der UID des Dienstes', { skip: process.getuid?.() === 0 && 'als root ist jede Datei lesbar' }, async (t) => {
+  const ordner = await mkdtemp(join(tmpdir(), 'ks-geheim-')), datei = join(ordner, 'db_passwort')
+  t.after(() => rm(ordner, { recursive: true, force: true }))
   await writeFile(datei, 'geheim\n')
   assert.equal(lesen({ KS_URL: 'https://a.de', KS_DB_PASSWORT_DATEI: datei }).db.password, 'geheim')
   await chmod(datei, 0o000)

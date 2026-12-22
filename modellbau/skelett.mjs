@@ -1,3 +1,4 @@
+import {zehengelenk} from './vorfuss.mjs'
 import {Vector3,Matrix4,Quaternion,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Mesh,MeshStandardMaterial,Group,MathUtils,Box3} from 'three'
 
 import {bandapparat} from './baender.mjs'
@@ -73,7 +74,7 @@ function ausrichten(id,a,b,x,l,bf,tiefe,spiegel=1){
   }
 }
 
-function extremitaeten({k,klein,seiten},anlegen){
+function extremitaeten({k,klein,seiten},anlegen,haut){
   for(const [j,{s,seite,arm,bein}] of seiten.entries()){
     const ober=(id,abbild,pose,t)=>anlegen(id,abbild,d=>pose(d.seiten[j].arm),t,seite)
     const {S,E,ulna,uEnde,kopf,ende}=arm
@@ -102,7 +103,15 @@ function extremitaeten({k,klein,seiten},anlegen){
       p.y+=((klein?.051:.105)*p.x-.0015)*distal
       p.z+=.004*distal
       return p
-    },a=>bezug(a.H,a.K,a.femurX,s))
+    },a=>{
+      // Bei tiefer Beugung rollt der Femur nach hinten über das
+      // Tibiaplateau. Der Kopf bleibt im Hüftzentrum, die Länge
+      // der Kondylenachse und die Knochenform bleiben erhalten.
+      const tief=klein?MathUtils.smoothstep(a.winkel,2.38,2.56):MathUtils.smoothstep(a.winkel,2.225,2.525)
+      if(!tief)return bezug(a.H,a.K,a.femurX,s)
+      const dist=(klein?.0024:.0088)*k*tief
+      return bezug(a.H,a.K.clone().addScaledVector(a.obVorn,dist),a.femurX,s)
+    })
     for(const id of ['TIBIA','FIBULA'])unten(id,punkt=>{
       const p=un(punkt)
       const l=bein.K.distanceTo(bein.F)
@@ -137,7 +146,7 @@ function extremitaeten({k,klein,seiten},anlegen){
     const fussTeile=['CALCANEUS','TALUS','CUBOID','NAVICULAR',
       'INTERMEDIATE_CUNEIFORM','LATERAL_CUNEIFORM','MEDIAL_CUNEIFORM']
     for(let i=1;i<=5;i++)fussTeile.push('METATARSAL_'+i,'PHALANGE_FOOT_'+i)
-    for(const id of fussTeile)unten(id,boden,a=>gelenk(a.F,a.fuss,s))
+    for(const id of fussTeile)unten(id,boden,a=>zehengelenk(haut,seite,id,gelenk(a.F,a.fuss,s),k,klein))
   }
 }
 
@@ -421,6 +430,14 @@ function haende(haut,modell,daten,anlegen){
       const richtung=a.handY.clone().lerp(p.ua,proximal?.44+.139*streckung:.04).normalize()
       const o=a.start.clone().addScaledVector(a.handY,.011*k).addScaledVector(richtung,-(proximal?.013:.011)*k)
         .addScaledVector(p.ua,(klein?.0048:.0042)*k*streckung)
+      // Bei abgeknickter Stützhand gleiten beide Reihen gemeinsam zur
+      // Handfläche. Den Längsanteil am Übergang zur Mittelhand begrenzen,
+      // damit die feste Basis des vierten Strahls frei bleibt.
+      if(!stift){
+        const auflage=(1-MathUtils.smoothstep(p.W.y/k,.112,.170))*MathUtils.smoothstep(-p.handZ.y,.56,.84)
+        const laengs=Math.max(0,p.ua.dot(a.handY))
+        o.addScaledVector(a.handY,-.5*(klein?.0048:.0042)*k*streckung*auflage*laengs)
+      }
       return rahmen(o,richtung,a.handX,s)
     }
     for(const id of ['CAPITATE','HAMATE','LUNATE','PISIFORM','SCAPHOID','TRAPEZIUM','TRAPEZOID','TRIQUETRUM'])
@@ -509,7 +526,7 @@ export function skelett(haut,atlas){
     }
     gruppe.add(objekt);bewegung.push({objekt,pose})
   }
-  extremitaeten(start,anlegen)
+  extremitaeten(start,anlegen,haut)
   rumpf(start,daten,anlegen)
   // Die Ausdehnung jedes Handknochens wird einmal in der Bindepose
   // bestimmt. Der Zeitpunkt, an dem die Schicht erstmals eingeblendet

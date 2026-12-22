@@ -2,7 +2,8 @@
 // Übersicht und Rückblick nach Fachkonzept 07_Jahresrueckblick. Gemeinsam für Server und App, ohne Abhängigkeit.
 // Eingabe wie beim Coach: {tabelle: [{id, daten}]} ohne Grabsteine.
 import { lokal } from './coach/zeit.js'
-import { gueltig, reihenMerkmale, richtung } from './coach/tests.js'
+import { aufbauUnklar, gueltig, reihenMerkmale, richtung } from './coach/tests.js'
+import { umfang } from './umfang.js'
 
 /** FNV-1a (32 Bit) als Hex, für kurze stabile Schlüssel. */
 const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h.toString(16).padStart(8, '0') + s.length.toString(16) }
@@ -17,7 +18,8 @@ export const KURVENFARBEN = ['#6D4ED8', '#C2410C']
 
 /**
  * Verlauf je Übung: je Einheit ein Punkt mit Summe der Wiederholungen, höchster Last, Summe der Dauer, Zahl der Sätze und
- * der Rückmeldung. Schlüssel: Quelle und ID (freie Aktivitäten nach Namen). Nur Einheiten mit erfassten Sätzen.
+ * der Rückmeldung (Umfang nach umfang.js: eingetragene Sätze, sonst der mit „Erledigt“ oder „Zu einfach“ bestätigte Plan).
+ * Schlüssel: Quelle und ID (freie Aktivitäten nach Namen). Übungen ohne Sätze und ohne Bestätigung fehlen.
  */
 export function uebungsReihen(z, { zone = 'Europe/Berlin', von = null, bis = null } = {}) {
   const einheiten = new Map((z.einheit || []).map(e => [e.id, e.daten]))
@@ -27,8 +29,8 @@ export function uebungsReihen(z, { zone = 'Europe/Berlin', von = null, bis = nul
   const reihen = new Map()
   for (const u of z.einheit_uebung || []) {
     const e = einheiten.get(u.daten.einheit_id)
-    const s = saetze.get(u.id) || []
-    if (!e || !s.length) continue
+    const m = e ? umfang(u.daten.soll, saetze.get(u.id), rm.get(u.id)) : null
+    if (!m) continue
     const tag = lokal(e.begonnen_am, zone).datum
     if (!imZeitraum(tag, von, bis)) continue
     const d = u.daten
@@ -36,13 +38,68 @@ export function uebungsReihen(z, { zone = 'Europe/Berlin', von = null, bis = nul
     if (!reihen.has(schluessel)) reihen.set(schluessel, { schluessel, quelle: d.uebung_quelle, uebung_id: d.uebung_id, name: d.name, punkte: [] })
     const r = reihen.get(schluessel)
     r.name = d.name
-    const summe = (k) => s.reduce((a, x) => (x[k] == null ? a : (a ?? 0) + Number(x[k])), null)
-    const lasten = s.map(x => x.last_kg).filter(x => x != null).map(Number)
-    r.punkte.push({ tag, zeit: e.begonnen_am, einheit_id: u.daten.einheit_id, saetze: s.length, wdh: summe('wiederholungen'), dauer_s: summe('dauer_s'),
-      last_max: lasten.length ? Math.max(...lasten) : null, antwort: rm.get(u.id) || null })
+    r.punkte.push({ tag, zeit: e.begonnen_am, einheit_id: u.daten.einheit_id, saetze: m.saetze, wdh: m.wdh, dauer_s: m.dauer_s, last_max: m.last,
+      werte: m.werte, bestaetigt: m.quelle === 'bestaetigt', antwort: rm.get(u.id) || null, soll: d.soll || {} })
   }
   for (const r of reihen.values()) r.punkte.sort((a, b) => ms(a.zeit) - ms(b.zeit))
   return [...reihen.values()].sort((a, b) => b.punkte.length - a.punkte.length || a.name.localeCompare(b.name, 'de'))
+}
+
+/** Termine, die als Bestwert zählen: „Zu schwer“ heißt, die Zahl war nicht geschafft oder die Haltung ging verloren. */
+const gelungen = (reihe) => reihe.punkte.filter(p => p.antwort !== 'zu_schwer' && p.werte.length)
+const hoechster = (werte) => werte.reduce((m, v) => (v === null || v === undefined || v <= m ? m : v), -Infinity)
+
+/**
+ * Bestwert einer Übung über ihre Termine (aus uebungsReihen): die Last, sobald sie sich geändert hat, sonst der längste Halt oder die
+ * meisten Wiederholungen eines Satzes. Der Verlauf steigt oder bleibt; ein leichterer Tag zieht ihn nicht herunter.
+ * @returns {{mass: 'last'|'dauer'|'wdh'|'haenge', last: number|null, punkte: {tag: string, zeit: string, wert: number}[]}|null}
+ */
+export function bestwert(reihe) {
+  const termine = gelungen(reihe)
+  const lasten = new Set(termine.flatMap(p => p.werte.map(w => w.last)).filter(v => v !== null && v !== undefined))
+  const zuletzt = termine.at(-1)
+  if (!zuletzt) return null
+  const mass = lasten.size > 1 ? 'last' : zuletzt.soll?.intervall ? 'haenge' : termine.some(p => p.werte.some(w => w.wdh !== null)) ? 'wdh' : 'dauer'
+  const feld = mass === 'last' ? 'last' : mass === 'dauer' ? 'dauer_s' : 'wdh'
+  let beste = -Infinity
+  const punkte = []
+  for (const p of termine) {
+    const wert = hoechster(p.werte.map(w => w[feld]))
+    if (wert === -Infinity) continue
+    beste = Math.max(beste, wert)
+    punkte.push({ tag: p.tag, zeit: p.zeit, wert: beste })
+  }
+  return punkte.length ? { mass, last: lasten.size === 1 ? [...lasten][0] : null, punkte } : null
+}
+
+/** Der beste Satz je Last derselben Ausführung, schwerste zuerst: [{last, wdh, dauer_s, tag, einheit_id}]. Kein geschätztes Maximum. */
+export function besteSaetze(reihe) {
+  const je = new Map(), mass = (w) => w.wdh ?? w.dauer_s
+  for (const p of gelungen(reihe)) for (const w of p.werte) {
+    if (mass(w) === null || mass(w) === undefined) continue
+    const k = w.last ?? null, alt = je.get(k)
+    if (!alt || mass(w) > mass(alt)) je.set(k, { last: k, wdh: w.wdh, dauer_s: w.dauer_s, tag: p.tag, einheit_id: p.einheit_id, soll: p.soll })
+  }
+  return [...je.values()].sort((a, b) => (b.last ?? -1) - (a.last ?? -1))
+}
+
+const TAG_MS = 86400000
+/**
+ * Mittel der letzten sieben Kalendertage je Wert (für das Gewicht): erst ab fünf Werten in den letzten 14 Tagen der Reihe, sonst null.
+ * Ergebnis: Strecken [[{zeit, wert}]]; nach einer Lücke von mehr als sieben Tagen beginnt eine neue.
+ */
+export function mittelSieben(punkte) {
+  const zeiten = punkte.map(p => ms(p.zeit)), ende = zeiten.at(-1)
+  if (zeiten.filter(z => z > ende - 14 * TAG_MS).length < 5) return null
+  const strecken = []
+  let ab = 0, summe = 0
+  punkte.forEach((p, i) => {
+    if (!i || zeiten[i] - zeiten[i - 1] > 7 * TAG_MS) strecken.push([])
+    summe += p.wert
+    while (zeiten[ab] <= zeiten[i] - 7 * TAG_MS) summe -= punkte[ab++].wert
+    strecken.at(-1).push({ zeit: p.zeit, wert: Math.round(summe / (i - ab + 1) * 100) / 100 })
+  })
+  return strecken
 }
 
 /**
@@ -59,7 +116,8 @@ export function testReihen(z, { zone = 'Europe/Berlin', von = null, bis = null }
     if (String(d.test).startsWith('zusatz_') ? !gueltig(d) : !['abgeschlossen', 'teilweise'].includes(d.status)) continue
     const tag = lokal(d.gemessen_am, zone).datum
     if (!imZeitraum(tag, von, bis)) continue
-    const merkmale = reihenMerkmale(d)
+    // Anderer oder ungeklärter Aufbau (gleich_wie_letztes): eigene Reihe, wie in der Rückmeldung nach dem Test
+    const merkmale = [...reihenMerkmale(d), ...(aufbauUnklar(d) ? [['aufbau', tag]] : [])]
     const zusatz = [...merkmale.map(([a, b]) => a + '=' + b), ...(String(d.test).startsWith('zusatz_') && d.einheit ? ['einheit=' + d.einheit] : [])]
     // Höchstens 200 Zeichen (Bezug eines Höhepunkts); ein längerer Schlüssel endet mit einer Prüfsumme des ganzen, damit lange
     // Freitexte (B5–B7) nie zwei Reihen zusammenlegen.
@@ -87,7 +145,15 @@ export function messReihen(z, { zone = 'Europe/Berlin', von = null, bis = null, 
   const reihen = new Map()
   // Sichtbare Werte je Reihe über alle Zeit: Ausgangswert heißt nur eine einzige Messung überhaupt (07_Entwicklung §4)
   const gesamt = new Map()
-  for (const m of z.messwert || []) if (!m.daten.ausgeblendet) gesamt.set(messSchluessel(m.daten), (gesamt.get(messSchluessel(m.daten)) || []).concat(m))
+  // Jüngste Messung je Reihe (auch ausgeblendet; bei gleicher Zeit die erste): die Anzeige nimmt ihre Schreibweise
+  const juengste = new Map()
+  for (const m of z.messwert || []) {
+    const k = messSchluessel(m.daten), j = juengste.get(k)
+    if (!j || ms(m.daten.gemessen_am) > ms(j.daten.gemessen_am)) juengste.set(k, m)
+    if (m.daten.ausgeblendet) continue
+    const l = gesamt.get(k)
+    if (l) l.push(m); else gesamt.set(k, [m])
+  }
   for (const m of z.messwert || []) {
     const d = m.daten
     if ((d.ausgeblendet && !mitAusgeblendeten) || (gruppen && !gruppen.includes(messGruppe(d.art)))) continue
@@ -99,8 +165,7 @@ export function messReihen(z, { zone = 'Europe/Berlin', von = null, bis = null, 
   }
   for (const r of reihen.values()) {
     r.punkte.sort((a, b) => ms(a.zeit) - ms(b.zeit))
-    // Anzeige mit der Schreibweise der jüngsten Messung
-    const jung = (z.messwert || []).filter(m => messSchluessel(m.daten) === r.schluessel).sort((a, b) => ms(b.daten.gemessen_am) - ms(a.daten.gemessen_am))[0]
+    const jung = juengste.get(r.schluessel)
     if (jung) r.stelle = jung.daten.stelle ? String(jung.daten.stelle).replace(/\s+/g, ' ').trim() : null
     const a = r.punkte[0], b = r.punkte.at(-1)
     const alle = (gesamt.get(r.schluessel) || []).sort((x, y) => ms(x.daten.gemessen_am) - ms(y.daten.gemessen_am))
@@ -136,17 +201,9 @@ function bestaetigteTermine(z, zone) {
     const e = einheiten.get(u.daten.einheit_id)
     if (!e || !BESTAETIGT.includes(rm.get(u.id))) continue
     const d = u.daten, soll = d.soll || {}
-    const s = saetze.get(u.id) || []
-    let p
-    if (s.length) {
-      const summe = (k) => s.reduce((a, x) => (x[k] == null ? a : (a ?? 0) + Number(x[k])), null)
-      const lasten = s.map(x => x.last_kg).filter(x => x != null).map(Number)
-      p = { saetze: new Set(s.map(x => x.nr)).size, wdh: summe('wiederholungen'), dauer_s: summe('dauer_s'), last: lasten.length ? Math.max(...lasten) : null }
-    } else {
-      const n = soll.wdh_saetze?.length || soll.saetze || 1
-      const wdh = soll.wdh_saetze ? soll.wdh_saetze.reduce((a, b) => a + b, 0) : soll.wiederholungen != null ? soll.wiederholungen * n : null
-      p = { saetze: n, wdh, dauer_s: soll.dauer_s != null ? soll.dauer_s * n : null, last: soll.last_kg ?? null }
-    }
+    const m = umfang(soll, saetze.get(u.id), rm.get(u.id))
+    if (!m) continue
+    const p = { saetze: m.saetze, wdh: m.wdh, dauer_s: m.dauer_s, last: m.last }
     const k = d.uebung_quelle + ':' + (d.uebung_id || d.name.toLowerCase())
     if (!reihen.has(k)) reihen.set(k, { schluessel: k, quelle: d.uebung_quelle, uebung_id: d.uebung_id, name: d.name, punkte: [] })
     const r = reihen.get(k)
@@ -167,20 +224,30 @@ function bestaetigteTermine(z, zone) {
 export function uebungsFortschritt(z, { zone = 'Europe/Berlin', von = null, bis = null, vollstaendig = true } = {}) {
   const out = []
   for (const r of bestaetigteTermine(z, zone)) {
-    const imZr = r.punkte.filter(p => imZeitraum(p.tag, von, bis))
-    const letzter = imZr.at(-1)
-    if (!letzter) continue
-    const mass = letzter.wdh !== null ? 'wdh' : letzter.dauer_s !== null ? 'dauer_s' : null
-    if (!mass) continue
-    const gleich = (p) => p[mass] !== null && p.saetze === letzter.saetze && (p.last ?? null) === (letzter.last ?? null) && p.bedingungen === letzter.bedingungen
-    const erster = imZr.find(gleich)
-    const start = vollstaendig ? r.punkte.find(gleich) : null
-    const diff = letzter[mass] - erster[mass]
-    const seit = start && start.zeit !== erster.zeit ? letzter[mass] - start[mass] : null
-    if (!(diff > 0) && !(seit > 0)) continue
-    out.push({ schluessel: r.schluessel, quelle: r.quelle, uebung_id: r.uebung_id, name: r.name, mass, last_kg: letzter.last ?? null, saetze: letzter.saetze,
-      erster: { tag: erster.tag, wert: erster[mass] }, letzter: { tag: letzter.tag, wert: letzter[mass] }, veraenderung: diff > 0 ? diff : null,
-      start: seit > 0 ? { tag: start.tag, wert: start[mass] } : null, seit_start: seit > 0 ? seit : null })
+    // Je vergleichbarer Ausführung (Maß, Sätze, Last, Bedingungen) eine Reihe; gemeldet wird der jüngste belegte Zuwachs
+    const gruppen = new Map()
+    for (const p of r.punkte) {
+      const mass = p.wdh !== null ? 'wdh' : p.dauer_s !== null ? 'dauer_s' : null
+      if (!mass) continue
+      const k = JSON.stringify([mass, p.saetze, p.last ?? null, p.bedingungen])
+      if (!gruppen.has(k)) gruppen.set(k, { mass, punkte: [] })
+      gruppen.get(k).punkte.push(p)
+    }
+    let best = null
+    for (const { mass, punkte } of gruppen.values()) {
+      const imZr = punkte.filter(p => imZeitraum(p.tag, von, bis))
+      const erster = imZr[0], letzter = imZr.at(-1)
+      if (!letzter) continue
+      const start = vollstaendig ? punkte[0] : null
+      const diff = letzter[mass] - erster[mass]
+      const seit = start && start.zeit !== erster.zeit ? letzter[mass] - start[mass] : null
+      if (!(diff > 0) && !(seit > 0)) continue
+      if (best && ms(best.zeit) >= ms(letzter.zeit)) continue
+      best = { zeit: letzter.zeit, wert: { schluessel: r.schluessel, quelle: r.quelle, uebung_id: r.uebung_id, name: r.name, mass, last_kg: letzter.last ?? null, saetze: letzter.saetze,
+        erster: { tag: erster.tag, wert: erster[mass] }, letzter: { tag: letzter.tag, wert: letzter[mass] }, veraenderung: diff > 0 ? diff : null,
+        start: seit > 0 ? { tag: start.tag, wert: start[mass] } : null, seit_start: seit > 0 ? seit : null } }
+    }
+    if (best) out.push(best.wert)
   }
   return out.sort((a, b) => (b.veraenderung ?? 0) - (a.veraenderung ?? 0) || a.name.localeCompare(b.name, 'de'))
 }
@@ -211,13 +278,18 @@ export function rueckblickDaten(z, { zone = 'Europe/Berlin', von = null, bis = n
   const rm = (z.rueckmeldung || []).filter(r => uIds.has(r.id))
   const rmIds = new Set(rm.map(r => r.id))
   const bestaetigtE = new Set(uebungen.filter(u => rmIds.has(u.id)).map(u => u.daten.einheit_id))
-  const saetze = (z.satz || []).filter(s => uIds.has(s.daten.einheit_uebung_id))
+  const saetzeJe = new Map()
+  for (const s of z.satz || []) if (uIds.has(s.daten.einheit_uebung_id)) { const l = saetzeJe.get(s.daten.einheit_uebung_id) || []; l.push(s.daten); saetzeJe.set(s.daten.einheit_uebung_id, l) }
+  // Einheiten mit mindestens einer Rückmeldung oder einem erfassten Satz (wie „begonnen“ im Rückblick der sieben Tage), nicht nur gestartete
+  const begonnen = new Set(uebungen.filter(u => rmIds.has(u.id) || saetzeJe.has(u.id)).map(u => u.daten.einheit_id))
+  const wert = new Map(rm.map(r => [r.id, r.daten.wert]))
+  const saetze = uebungen.reduce((n, u) => n + (umfang(u.daten.soll, saetzeJe.get(u.id), wert.get(u.id))?.saetze || 0), 0)
   const tage = new Set(einheiten.filter(e => bestaetigtE.has(e.id)).map(e => lokal(e.daten.begonnen_am, zone).datum))
   const boulder = (z.sporttag || []).filter(s => s.daten.art === 'bouldern' && s.daten.status === 'stattgefunden' && imZeitraum(s.daten.datum, von, bis))
   const tests = testReihen(z, { zone, von, bis })
   const alleTests = new Map(testReihen(z, { zone }).map(r => [r.schluessel, r]))
   return {
-    einheiten: einheiten.length, trainingstage: tage.size, uebungen_bestaetigt: rm.length, saetze: saetze.length, bouldertage: new Set(boulder.map(s => s.daten.datum)).size,
+    einheiten: begonnen.size, trainingstage: tage.size, uebungen_bestaetigt: rm.length, saetze, bouldertage: new Set(boulder.map(s => s.daten.datum)).size,
     rueckmeldungen: { erledigt: rm.filter(r => r.daten.wert === 'erledigt').length, zu_einfach: rm.filter(r => r.daten.wert === 'zu_einfach').length, zu_schwer: rm.filter(r => r.daten.wert === 'zu_schwer').length },
     erreichte_ziele: erreichteZiele(z, im),
     // Aktive Ziele (07_Jahresrueckblick §4): Kriterium (beobachtung, „Erreicht, wenn …“) und Ausgangswert getrennt; als letzter
@@ -234,7 +306,7 @@ export function rueckblickDaten(z, { zone = 'Europe/Berlin', von = null, bis = n
     tests: tests.map(r => {
       const start = alleTests.get(r.schluessel).punkte[0]
       const erster = r.punkte[0], letzter = r.punkte.at(-1)
-      return { schluessel: r.schluessel, test: r.test, seite: r.seite, einheit: r.einheit, variante: r.variante, merkmale: r.merkmale, erster, letzter: r.punkte.length > 1 ? letzter : null,
+      return { schluessel: r.schluessel, test: r.test, seite: r.seite, einheit: r.einheit, variante: r.variante, merkmale: r.merkmale, erster, letzter: r.punkte.length > 1 ? letzter : null, bester: r.punkte.reduce((a, p) => (p.wert > a.wert ? p : a), erster),
         veraenderung: r.punkte.length > 1 ? letzter.wert - erster.wert : null, start: start.zeit !== erster.zeit ? start : null,
         seit_start: start.zeit !== erster.zeit ? letzter.wert - start.wert : null }
     })
@@ -298,10 +370,47 @@ export function hoehepunktAufloesen(h, r) {
   if (!h) return null
   if (h.art === 'eigener') return h.text ? { art: 'eigener', text: h.text } : null
   if (h.art === 'ziel') { const g = r.erreichte_ziele.find(x => x.ref === h.ref); return g ? { art: 'ziel', ziel: g } : null }
-  if (h.art === 'test') { const x = r.tests.find(y => y.schluessel === h.ref && testVerbessert(y)); return x ? { art: 'test', test: x } : null }
+  if (h.art === 'test') {
+    // Ein späterer schwächerer Test ändert einen belegten Erfolg nicht (08): dann erster → bester Wert des Zeitraums
+    const x = r.tests.find(y => y.schluessel === h.ref)
+    if (!x || richtung(x.test) !== 'hoeher') return null
+    if (testVerbessert(x)) return { art: 'test', test: x }
+    return x.bester.wert > x.erster.wert ? { art: 'test', test: { ...x, letzter: x.bester, veraenderung: Math.round((x.bester.wert - x.erster.wert) * 100) / 100 } } : null
+  }
   if (h.art === 'uebung') { const f = r.fortschritt.find(y => y.schluessel === h.ref && y.veraenderung > 0); return f ? { art: 'uebung', fortschritt: f } : null }
   if (h.art === 'wiedereinstieg') return r.wiedereinstieg?.tag === h.ref ? { art: 'wiedereinstieg', wiedereinstieg: r.wiedereinstieg } : null
   return null
+}
+
+/**
+ * Ein belegter Erfolg der Einheit id, höchstens einer: dieselbe Übung am letzten früheren Termin, gleiche Stufe, gleicher Aufbau und
+ * gleich viele vollständig eingetragene Sätze. Mehr Last bei mindestens gleicher Menge geht vor, sonst zählt der größte Zuwachs an
+ * Wiederholungen oder Sekunden (ab 5 s) bei gleicher Last. Mehr Einträge oder mehr Sätze allein sind kein Erfolg.
+ * einheiten: verlaufAusZeilen. Ergebnis {art: 'last'|'wiederholungen'|'sekunden', name, am, neu, vorher} oder null.
+ */
+export function erfolg(einheiten, id) {
+  const i = einheiten.findIndex(e => e.id === id)
+  if (i < 0) return null
+  const lage = (u) => ['stufe', 'griff', 'board_seite', 'neigung_grad'].map(k => u.soll?.[k] ?? '').join('|')
+  const menge = (u) => {
+    const l = u.eingetragen || [], art = l.every(s => s.wiederholungen > 0) ? 'wiederholungen' : l.every(s => s.dauer_s > 0) ? 'sekunden' : null
+    return !art || !l.length || u.soll?.intervall ? null : { art, saetze: l.length, summe: l.reduce((n, s) => n + (art === 'sekunden' ? s.dauer_s : s.wiederholungen), 0), kg: u.kg ?? null }
+  }
+  const gut = []
+  for (const u of einheiten[i].uebungen) {
+    const neu = u.uebung_id && u.antwort !== 'zu_schwer' && menge(u)
+    if (!neu) continue
+    const frueher = einheiten.slice(0, i).reverse().flatMap(e => e.uebungen.filter(x => x.uebung_id === u.uebung_id && (x.saetze || x.antwort)).map(x => ({ x, am: e.begonnen_am })))[0]
+    const alt = frueher && lage(frueher.x) === lage(u) && menge(frueher.x)
+    if (!alt || alt.art !== neu.art || alt.saetze !== neu.saetze) continue
+    const satz = { name: u.name, am: frueher.am }
+    if (alt.kg !== null && neu.kg > alt.kg && neu.summe >= alt.summe) gut.push({ rang: 10 + neu.kg / alt.kg, art: 'last', ...satz, neu: neu.kg, vorher: alt.kg })
+    else if (neu.kg === alt.kg && neu.summe - alt.summe >= (neu.art === 'sekunden' ? 5 : 1)) gut.push({ rang: neu.summe / alt.summe, art: neu.art, ...satz, neu: neu.summe, vorher: alt.summe })
+  }
+  gut.sort((a, b) => b.rang - a.rang)
+  if (!gut.length) return null
+  const { rang: _, ...bester } = gut[0]
+  return bester
 }
 
 /** Zahl im deutschen Format (Komma, höchstens zwei Nachkommastellen). */
@@ -312,7 +421,11 @@ export function zahlDe(v) {
 
 /** Schöne Achsenwerte (1, 2, 5 × 10^n) zwischen min und max, etwa n Stück. */
 export function achse(min, max, n = 4) {
+  const ab0 = min >= 0 // gemessene Größen: keine Achse unter 0
   if (min === max) { const d = Math.abs(min) || 1; min -= d / 2; max += d / 2 }
+  // Mindestspanne, damit gerundete Beschriftungen (zwei Stellen) sich nicht wiederholen
+  if (max - min < 0.1) { const m = (min + max) / 2; min = m - 0.05; max = m + 0.05 }
+  if (ab0) { if (min < 0) min = 0 }
   const roh = (max - min) / n
   const p = 10 ** Math.floor(Math.log10(roh))
   const schritt = [1, 2, 5, 10].map(f => f * p).find(s => s >= roh)

@@ -2,174 +2,318 @@
 
 [Overview](../../README.en.md) · [Installation](installation.md) · [Operations](operations.md) · [Administration](administration.md) · User guide · [API](api.md) · [Development](development.md)
 
-Kellersthenic runs in the browser, on the phone as on the computer. On the phone, you can put the page on your home screen like an app via "Add to Home Screen".
+Kellersthenic runs in the browser, on the phone as on the computer. You say how much time you have, and the coach puts together a session with your equipment. You can also choose yourself what you train.
 
-**Layout of the app:** At the bottom on the phone (at the top on a large screen) are **Heute** ("Today"), **Training**, **Übungen** ("Exercises"), **Geräte** ("Equipment") and **Mehr** ("More", "⋯"). Under Mehr you find **Ziele** ("Goals"), **Profil** ("Profile"), **Tests**, **Auswertung und Export** ("Evaluation and export"), **Ausgeblendet** ("Hidden"), **Konto** ("Account"), **Lizenzen und Nennungen** ("Licenses and credits") and, if you are an admin, the [administration](administration.md).
+The app is in German. This guide gives each German name in „German quotation marks“, followed by what it means.
 
-## First steps
+**Contents:** [First start](#first-start) · [Layout of the app](#layout-of-the-app) · [Train today](#train-today) · [During the session](#during-the-session) · [After the session](#after-the-session) · [How the coach plans](#how-the-coach-plans) · [Choose yourself](#choose-yourself) · [Grip training with timer](#grip-training-with-timer) · [Find exercises](#find-exercises) · [Custom exercises](#custom-exercises) · [Goals and target exercise](#goals-and-target-exercise) · [Bouldering and other activities](#bouldering-and-other-activities) · [Complaints and protection](#complaints-and-protection) · [Tests](#tests) · [Progress and export](#progress-and-export) · [Equipment](#equipment) · [Without a network and on several devices](#without-a-network-and-on-several-devices) · [Account](#account)
 
-1. **Sign in** with the name and one-time password from the admin (or through Nextcloud), set a password of your own and set up the **second factor**: scan the QR code with an authenticator app (e.g. your phone's password app, Aegis, 2FAS, Google or Microsoft Authenticator), confirm with a code and keep the 10 recovery codes in a safe place (print them or store them in a password manager). From then on the app asks for the 6-digit code after the password. With sign-in through Nextcloud this step does not apply.
-2. **Choose equipment** (see below). Without a selection, the app shows only exercises without equipment.
-3. **Set a goal** under Ziele. One main goal is enough.
-4. Under **Heute** the app asks once: **Direkt starten** ("Start right away") or **Eingangstest machen** ("Take the entry test"). Both are optional; "Direkt starten" only briefly asks what you have done regularly lately. You can catch up on the entry test at any time under **Tests**.
-5. Under **Heute**, look at the coach's suggestion and start the session.
+## First start
 
-## Equipment
+1. Open the address of your installation and sign in with „Benutzername“ (user name) and „Passwort“ (password). You get both from the admin; the first password works only once. If the installation has a sign-in service, there is also a button such as „Mit Nextcloud anmelden“ (sign in with Nextcloud); steps 2 to 4 then do not apply.
+2. „Eigenes Passwort festlegen“ (set your own password): at least 10 characters, ideally a sentence of several words. The app rejects common passwords and ones that contain your name.
+3. „Zweiten Faktor einrichten“ (set up the second factor): open an authenticator app (for example your phone's password app, Aegis, 2FAS, Google or Microsoft Authenticator) and scan the QR code. If you are on the phone itself, tap the code. Enter the „6-stelliger Code“ (6-digit code) and tap „Bestätigen“ (confirm).
+4. Save the „Wiederherstellungscodes“ (recovery codes): put the ten codes in a safe place with „Kopieren“ (copy) or „Als Datei speichern“ (save as a file) and tap „Ich habe die Codes gesichert“ (I have saved the codes). They let you in when the phone is missing. They are shown only once.
+5. Answer three questions: what you want to achieve first, where and with what you train, and how much experience you have. „Überspringen“ (skip) always works, and you can change everything later under „Mehr“ (more).
+6. „Ersten Vorschlag holen“ (get the first suggestion).
 
-Under **Geräte** you find, for each place, all equipment that exercises exist for, grouped by area (weights, power station, hanging and pulling …). Tick what you can and want to train with; nothing is ticked at first. If a piece of equipment has several functions, you choose them individually (e.g. on the power station only the upper cable pull, not the guided bar). If the admin enters manufacturer, model and link, you see them next to the equipment. „Alle hier wählen“ ("Select all here") and „Keine hier“ ("None here") apply to a whole place.
+From then on, sign-in asks for the code from your authenticator app after the password.
 
-Without equipment: **Nur mit dem eigenen Körper und Alltagshilfen** ("Only with your own body and everyday aids") selects wall, step and a sturdy edge and nothing else.
+**Put it on the home screen like an app:** on the iPhone in Safari via "Share" and "Add to Home Screen", on Android in the browser menu via "Add to Home screen" or "Install app".
 
-If a piece of equipment is unusable only today (in use, lent out), open **Heute nicht verfügbar** ("Not available today") at the end of the place and tap it. This applies only to you and only until the end of the day; the coach then plans without it.
+## Layout of the app
 
-Exercises and suggestions show only what works with your selection at the chosen place. The page of an exercise and the list **Alle Übungen** ("All exercises") show its status at the place, e.g. „verfügbar“ ("available"), „Aufbau prüfen“ ("check setup"; works if the setup on site fits) or „Gerät fehlt“ ("equipment missing"). A piece of equipment that the admin has blocked appears as „derzeit nicht verfügbar“ ("currently not available").
+At the bottom on the phone, at the top on the computer, there are five areas, each with its own colour:
 
-Which equipment the project itself uses and where to get it: [Equipment](equipment.md).
+| Area | What you find there |
+|---|---|
+| „Heute“ (today, green) | the question about your time, the coach's suggestion, the last 14 days |
+| „Training“ (training, indigo) | free training, custom sessions, calendar and history |
+| „Übungen“ (exercises, blue) | the whole catalog |
+| „Fortschritt“ (progress, turquoise) | what has changed, tests, look back and export |
+| „Mehr“ (more, violet) | goals, profile, bouldering and dates, tests, custom exercises, equipment, account and settings; for admins the [administration](administration.md) |
 
-## Profile
+- Every page has at most one large button. If its outline is dashed, something is still missing, and it says what.
+- What you change applies immediately. A short line at the bottom says what happened, mostly with „Rückgängig“ (undo).
+- While a session is running, you see it on every page; „Öffnen“ (open) takes you back.
+- The app is light or dark, like your device. Under „Mehr → Hell oder dunkel“ (more, light or dark) you fix it for this device.
 
-All information in the profile is **optional**. It helps you see your progress and helps the coach choose suitable exercises. At the top of the profile it says who sees your information: the admins of the installation and, if set up, connections to other apps.
+## Train today
 
-- **Basic data:** year of birth, height, experience (new, some, regular, experienced), whether you boulder.
-- **Das soll ich berücksichtigen** ("Things to take into account"):
-  - **Complaints** (e.g. shoulder, elbow, wrist, finger, back, knee, dizziness): exercises that are excluded for this complaint or only possible after clarification are no longer suggested by the coach. You can still look at them yourself.
-  - **Confirmed conditions:** Some exercises apply only under a condition, e.g. "only with a load you can put down safely at any time" or "only if you safely master an easier variant". The coach asks you once before suggesting such an exercise for the first time. Here you see what you have confirmed and can withdraw it if it is no longer true. The recommendation of an instructed second person (e.g. for pressing with dumbbells on the bench) is only a safety note: the coach also suggests such exercises when you train alone, and shows the note with them.
-  - **Protect body areas:** muscles that the coach should spare.
-- **Measurements:** hidden by default. Switch on only what you want to record: **Gewicht** ("Weight"), **Umfang** ("Circumference") or **Weitere** ("More": body fat, resting heart rate). You enter a circumference with its own measuring site (e.g. "upper arm, flexed"), side and measuring condition (e.g. "in the morning, fasted"); only the same site on the same side is compared. If there is only one measurement, it is shown as the starting value. You can correct each value individually, hide it (it stays stored; the list **Ausgeblendet** brings it back) or delete it. If you switch a group off, its values stay stored.
-- **Links:** from here you reach the **Tests** and the page **Ausgeblendet** (exercises you have hidden for yourself).
+1. Under „Heute“, tap how much time you have: 15, 20, 30, 45 or 60 minutes, or any other value from 5 to 240 with the pencil.
+2. If you train in several places, choose the place.
+3. Tap „Training vorschlagen“ (suggest training).
+4. Look at the suggestion. For every exercise it shows sets, repetitions or time, weight and how well you know it, for example „neu“ (new) or „vertraut“ (familiar).
+5. Tap „Einheit starten“ (start session).
 
-For complaints: have them looked at. The app does not replace advice.
+### When something is different today
 
-## Goals, sport days and tests
+Before the suggestion, open „Heute ist etwas anders“ (today is different). Everything there applies immediately and only today:
 
-- **Goals:** strength, weight, balancing a weakness, endurance, flexibility, balance, bouldering or a goal of your own, optionally with a specific muscle. The first goal is your main goal; the order expresses importance. Goals can be paused. Optionally you write how you will know you have reached it („Erreicht, wenn …“, "Reached when …") and where you stand today (starting value).
-- **Goal reached:** Tap **Ziel erreicht** ("Goal reached") and choose **Abschließen** ("Complete"), **Beibehalten** ("Keep") or **Weiterentwickeln** ("Develop further", with a new criterion). Every success stays in the look back with its date. After completing the main goal you choose a new one; reached goals are in a list of their own.
-- **Not working yet:** If you train for a goal appropriately for a longer time without progress, the coach offers: **Andere Vorbereitung versuchen** ("Try a different preparation"), **Ziel präzisieren** ("Refine the goal") or **So weitermachen** ("Carry on like this").
-- **Preferred days and time window:** optional. Preferred days, a usual time window and how often you want to train per week. Within the current time window the app suggests the minutes; „Diese Woche 2 von 3“ ("This week 2 of 3") shows where you stand. It is not a limit.
-- **Sport days:** Enter your other sport days (bouldering or another activity with a name of your own), fixed, spontaneous or afterwards. For another activity you give the intensity (light, regular, very demanding) and the areas it loads; the coach counts it as load. The coach plans the supplementary training around them: before a bouldering day it spares fingers, pulling and shoulders. If you bouldered spontaneously, tap **Heute gebouldert** ("Bouldered today") under Heute; a second tap opens the entry, where you add the end time and intensity. If a bouldering date was unclear and blocks something today, the app asks once: „Warst du gestern wie geplant bouldern?“ ("Did you go bouldering yesterday as planned?")
-- **Personal intervals:** If you need longer recovery than the coach assumes for a familiar exercise, set your own interval under Ziele (60 to 120 hours). The app shows until when it applies; you can withdraw it at any time.
-- **Returning after a break:** After a longer break, a new comparison period begins; earlier results are kept.
+- „Ich bin müde“ (I am tired): there is only light work that you already know. If only some areas are tired, tick them below, for example grip or legs.
+- „Heute lieber ruhig“ (rather quiet today): everything stays as it was, without an increase.
+- „Etwas tut weh“ (something hurts): there is no suggestion today.
+- „Ein Gerät ist heute nicht da“ (a piece of equipment is not there today): the coach plans without it.
 
-## Tests
+„Heute frei“ (free today) enters a day off. „Doch trainieren“ (train after all) takes that back.
 
-Under **Mehr → Tests**. Without a result it says **Eingangstest nachholen** ("Catch up on the entry test"), afterwards **Test wiederholen** ("Repeat test", all or only selected tasks), plus the additional tests and a preview of all tasks with duration.
+### Adjust the suggestion
 
-- **Baseline test (Grundtest):** optional, takes a few minutes and is the same for everyone (knee to wall, wall push-up, standing up in 30 seconds). Beforehand the app asks „Wie fühlst du dich heute?“ ("How do you feel today?"). With „Ich bin unsicher“ ("I am unsure") it shows only the preview. If an aid is missing (wall, chair, tape measure), you skip the task. Each task gets a status: completed, partial, unsure, skipped or aborted. You can correct stored values. For standing up in 30 seconds there is a 5-second lead-in before the start tone.
-- **Warning signs:** **Beschwerden: aufhören** ("Complaints: stop") ends the run. For the rest of the day all physical tests are blocked and the coach plans no training. For chest pain, chest pressure or acute shortness of breath: call 112.
-- **Additional tests A1–A7 and B1–B7:** „Was möchtest du heute wissen?“ ("What would you like to know today?") suggests cards by your goals and equipment; „Andere Bereiche entdecken“ ("Discover other areas") shows the rest. For physical cards the same daily rules apply as for training (bouldering day, recovery, next bouldering date). The observations B1–B4 run without this check.
-- **Pulling strength (A2):** guided. First the question what you want to achieve, then the setup and the load: the app shows the last comparable set of five with its date and asks whether it still fits today. Up to three practice pulls help you get started; they do not count as a measurement. After the set there is about 2 minutes of rest without an automatic start. „Ohne Zusatzscheiben“ ("Without extra plates") is a value of its own.
-- **Dein Stand** ("Your status"): per task „zuletzt geprüft“ ("last checked") or „noch nicht geprüft“ ("not checked yet"), plus the values since the start, since the return and since the last test. Different variants of a card (e.g. lat pulldown in kg and pull-ups in repetitions) are separate series. If two dates on different days show a clear difference between left and right, the app suggests it as a secondary goal; you decide.
+- „Ändern“ (change, at the top): a different time or place.
+- „Andere Einheit“ (another session): the coach puts together a new one, as far as other suitable exercises exist.
+- „Kenne ich schon“ (I know this already) next to a new exercise: it starts with the normal target right away instead of one set for getting to know it.
+- „Nächster Schritt … (freiwillig)“ (next step, optional): the coach offers a little more, for example one repetition or a higher weight. „Dabei bleiben“ (stay with it) is preselected, „Übernehmen“ (accept) takes the offer. After an easy first time it says „Geplant: …“ (planned), and the normal target is already selected.
+- „Warum diese Einheit?“ (why this session?) shows the reason for each exercise, what is still recovering and from when it is possible again.
+- „Mehr Übungen mit Auflage“ (more exercises with a condition): some exercises are released only under a condition, for example with a load you can put down safely at any time. Confirm only what is true for you; you withdraw it in the profile.
 
-## Coach
+A suggestion is valid for three hours. After that, or when something has changed, „Neuer Vorschlag“ (new suggestion) gets a fresh one.
 
-Under **Heute**, the coach suggests today's session. It goes by your goals, sport days, equipment at the chosen place, your history and the time you state. Every suggestion gives its reason. Sometimes it also advises a day off or first asks about time or goal.
+### When there is no suggestion
 
-- **Heute frei** ("Free today"): a switch on the start page. It applies only to today, withdraws an open suggestion and can be undone.
-- **Heute ist etwas anders** ("Today is different"): tiredness (general or in one area), acute complaints (with a note on 112), equipment not available today or a free entry. The coach plans more carefully accordingly.
-- **Session in progress:** If a session started today is still open, the coach suggests nothing new and links to it.
-- **Look back at the last 7 days:** confirmed working sets and training days per area, bouldering and other activities.
-- **Gap between bouldering days too short:** If no demanding session fits between two bouldering days, the coach explains this instead of just reporting "no block".
+| It says | What you can do |
+|---|---|
+| „Heute ist dein Bouldertag“ (today is your bouldering day) | „Heute trotzdem trainieren“ (train today anyway): only light work you know, without fingers, pulling and shoulders |
+| „Für dein Hauptziel passt heute nichts“ (nothing suits your main goal today) | „Heute für „…“ trainieren“ (train for … today): the session then serves a secondary goal |
+| „Heute kein passender Baustein“ (nothing suitable today) | „Selbst wählen“ (choose yourself) or „Angaben für heute ändern“ (change today's details) |
+| „… Minuten reichen heute nicht“ (… minutes are not enough today) | „Mit … Minuten planen“ (plan with … minutes) |
+| „Sind deine Beschwerden geklärt?“ (are your complaints settled?) | see [Complaints and protection](#complaints-and-protection) |
 
-**Levels:** Every exercise has up to three dosage levels: **leicht** ("light"), **regulär** ("regular") and **hoch** ("high") (sets, repetitions or hold time, rest).
+## During the session
 
-- A **new exercise** always begins with the level light and at most one set.
-- After that, the coach takes over what you last confirmed.
-- **Next steps are optional:** one more repetition up to the upper end of the level, later the change from light to regular. The level high exists only for familiar heavy work with experience and the goal strength or bouldering.
-- After „Zu schwer“ ("Too hard") at a higher level, or more than 14 days without the exercise, it starts again with light; the block then shows „Zuletzt am …“ ("Last on …").
-- You accept an offer for more with **Übernehmen** ("Accept") or **Bei der bisherigen Stufe bleiben** ("Stay at the current level"). If you stay, a level offer comes back only after two new confirmed dates on different days.
-- After „Zu schwer“ twice, the coach sets a variant aside. Under Ziele, **Zurückgestellte Übungen** ("Exercises set aside"), you release it for **Neubewertung** ("Reassessment"); it then starts again with light.
+1. **Warm up:** move loosely until you are warm and tap „Aufgewärmt, weiter“ (warmed up, continue).
+2. **Do the set:** at the top you see the exercise, what you managed last time and the setup. „Anleitung“ (instructions) explains the movement; if there is a 3D view, „Bewegung zeigen“ (show movement) opens it.
+3. **Record it:** set what you managed with − and + and tap „Satz 1 bestätigen“ (confirm set 1). The numbers are filled in with the target; you can also tap a number and type.
+4. **Rest:** the clock runs by itself, „+30 s“ extends it. When it has run out, tap „Satz 2 starten“ (start set 2); „Pause überspringen“ (skip rest) lets you continue earlier.
+5. **Answer:** after the last set the app asks „Wie war das für dich?“ (how was that for you?)
+   - „Erledigt“ (done): managed, it fits. The same again next time.
+   - „Zu einfach“ (too easy): all sets clean, you would have liked to do more. This counts towards a next step.
+   - „Zu schwer“ (too hard): number not reached or form lost. Lighter next time.
 
-**Feedback:** After every exercise „Erledigt“ ("Done"), „Zu einfach“ ("Too easy") or „Zu schwer“ ("Too hard"). The coach learns from this.
+   „Noch ein Satz“ (one more set) adds one.
+6. **Finish:** after the last exercise tap „Einheit beenden“ (end session).
 
-**Geprüft, mit Belegen** ("Reviewed, with evidence"): The coach automatically suggests only exercises that have passed the technical review; exercises with a condition only once you have confirmed the condition (the recommendation of a second person is only a note, see Profile). Exercises that are not approved (advanced skills with high risk) you can look at and log yourself; the coach does not plan them. On every exercise page, the box **Fachliche Prüfung** ("Technical review") says what was reviewed: result, conditions, dosage per level, who the exercise is meant for, exclusions, warning signs and evidence. How the review works: [How the exercises are reviewed](exercise-review.md).
+### Holding for time
 
-Without a network, the app plans with the same rules on the device.
+„Satz 1 starten“ (start set 1) gives you ten seconds („Bereit machen“, get ready), then the time runs. Tones mark the start, the change of side and the end. If you stop earlier, tap „Fertig“ (done): the time you held counts. If an exercise takes longer than five minutes, the clock counts up and signals the target with a tone. „Ohne Uhr bestätigen“ (confirm without the clock) always works.
 
-## Exercises
+### Change something
 
-Under **Übungen** you find the whole catalog. At the top you search by name; next to it, **Filter** opens all options:
+Through „⋯“ at the top right:
 
-- **Zeigen** ("Show"): „Mit meinen Geräten“ ("With my equipment"), „Mit weiteren Geräten“ ("With further equipment", i.e. from the inventory but not ticked by you) or „Alle Übungen“ ("All exercises")
-- **Schwierigkeit** ("Difficulty"): level 1 (easy) to 5 (very hard), several possible
-- **Technik** ("Technique"): 1 (simple) to 5 (demanding), several possible
-- **Animation:** only exercises with a 3D animation
-- **Bereich, Gerät, Muskel** ("Area, equipment, muscle") and, with several places, **Ort** ("Place")
+| Button | Effect |
+|---|---|
+| „Heute tauschen“ (swap today) | similar exercises with your equipment, the most similar first; „Andere Übung wählen“ (choose another exercise) opens the whole list |
+| „Heute auslassen“ (skip today) | comes back as usual |
+| „Nach hinten verschieben“ (move back) | another exercise first |
+| „Ausblenden“ (hide) | no longer appears in any suggestion |
+| „Notiz zur Übung“ (note on the exercise) | is shown with this exercise in every session, for example "seat at 4" |
+| „Stopp, etwas tut weh“ (stop, something hurts) | see [Complaints and protection](#complaints-and-protection) |
 
-Below the search you see how many exercises match. To the right you choose the order: „Nach Katalog“ ("By catalog"), „Leichteste zuerst“ ("Easiest first"), „Schwerste zuerst“ ("Hardest first"), „Einfache Technik zuerst“ ("Simple technique first"), „Schwere Technik zuerst“ ("Demanding technique first"), „Name A–Z“ or „Name Z–A“. Active filters appear as tags above the list, a tap removes them; their number is shown on the „Filter“ button. Search, filters and order also work without a network.
+Further down on the page:
 
-Every exercise has instructions with starting position, phases of the movement including breathing and tempo, dos and don'ts, levels, signs to stop and space required.
+- „Alle Übungen“ (all exercises): bring another exercise forward, change a finished one, take up a skipped one again. In a custom session this also offers „Änderungen in … übernehmen“ (apply changes to …) after a change; what you swapped, skipped or added today then applies next time as well.
+- „Übung hinzufügen“ (add exercise) and „Notiz“ (note).
+- „Einheit beenden“ (end session) works at any time. What you have confirmed is kept. If your last entry was a while ago, the app asks when you finished.
 
-If a single variant comes from a specific work (e.g. a learning step), the exercise page names the source with work, author and place; generally known basic exercises and mere variants have no individual source. With **Für mich ausblenden** ("Hide for me") the coach no longer suggests an exercise; the page **Ausgeblendet** under Mehr brings it back.
+After „Zu schwer“ the app asks „Auch auslassen?“ (skip as well?) if a later exercise loads the same area.
 
-For selected exercises there is a **3D view** with two figures and the equipment at the same scale. The timeline shows the phases; a cue says in every phase when you breathe in and when you breathe out. The muscle map highlights the muscles involved.
+The arrow at the top left leaves the session open; you find it again under „Heute“. Under „Mehr → Beim Training“ (more, while training) you set „Ton am Ende der Pause“ (tone at the end of the rest) and „Bildschirm anlassen“ (keep the screen on) for each device.
 
-## Training
+## After the session
 
-- **Session from the coach:** under Heute „Einheit starten“ ("Start session").
-- **Meine Einheiten** ("My sessions"): create and start your own templates with exercises, rests and notes.
-- **Freies Training** ("Free training"): start without a template and add exercises as needed, including free activities with a name of your own.
+At the end you see how long you trained, what you confirmed and, if there is one, an improvement over the last comparable time.
 
-During the session you enter repetitions, load, duration or distance per set and give feedback per exercise. **Mein Verlauf** ("My progress") on every exercise page shows your values so far as a curve.
+- „Etwas ändern“ (change something): correct sets and answers, add an exercise, change „Tag und Uhrzeit“ (day and time), reopen the session up to one hour after its end, „Als eigene Einheit behalten“ (keep as a custom session) or delete it.
+- „Notiz schreiben“ (write a note), then „Fertig“ (done).
 
-### Own sessions
+**Forgot to end it?** „Heute“ then says „Eine Einheit ist noch offen“ (a session is still open). Enter when you finished and tap „Einheit abschließen“ (close session). If something is left to do, „Heute als neue Einheit fortsetzen“ (continue today as a new session) gives you the rest.
 
-- **Preview in the editor:** equipment needed, body areas loaded and the duration of the whole session (with changes and rests; if a value is missing it says „Dauer offen“, "duration open"). Contradictory blocks (e.g. 0 repetitions, or hangs without hang time) are marked. Optionally you assign the template to a goal.
-- **Versions:** Every change to the blocks creates a new version („Fassung 3“, "Version 3"). Earlier sessions keep their plan.
-- **Heute verwenden** ("Use today"): Before the start the app checks the template like a suggestion from the coach: daily decision (e.g. warning signs, bouldering day), recovery, equipment at the place, complaints and suitability per exercise. What does not fit for safety reasons is blocked; „ungeprüft“ ("unreviewed"), „ausgeblendet“ ("hidden") or a condition are only notes. You start the suitable parts or, if time is short, a short version, both only after a preview.
-- **Repeat:** „Wie zuletzt geplant“ ("As planned last time") or „Mit meinen bestätigten Änderungen“ ("With my confirmed changes"; takes over confirmed values and swapped exercises of the last session of this template; „Zu schwer“ and skipped items change nothing).
-- **In the running session** every exercise has **Heute tauschen** ("Swap today"; first variants of the same basic exercise, only those suitable today), **Heute auslassen** ("Skip today") and **Ausblenden** ("Hide"; this variant or explicitly the whole basic exercise).
-- **Too hard:** The app marks the remaining open exercises that load the same areas and offers to skip them for today.
-- **Als neue Version speichern** ("Save as new version"): takes the open rest of the running session as a new version of the template, only after confirmation.
-- **End:** a short summary (confirmed, too hard, skipped), then back to the history.
-- **Another device:** If you open a running session on a second device, the app syncs first and shows the status with the time. A set confirmed on both devices counts once.
+**Trained without the app?** „Training → Training nachtragen“ (add training afterwards): enter day, start and duration, then the exercises.
 
-### Grip training with timer
+**The same again?** Open the old session under „Training“ and choose „Noch einmal trainieren“ (train again).
 
-For hangs and interval sequences on the fingerboard, create a template of type **Grifftraining** ("Grip training") under **Meine Einheiten**. For each exercise you enter sets, hang time, hangs per set, rest between hangs and rest between sets. The app does not suggest a hang time: only enter times you know to be safe for that grip. Without a hang time it shows „Dauer offen“ ("duration open"). If the coach plans a finger exercise with intervals, it gets the same timer.
+## How the coach plans
 
-In the editor, for the MonkeyTail you choose the **side** (1–4), the **grip** and the **angle**; the timer shows them during preparation.
+The coach always plans only the next session, at the time when you have time. There is no weekly plan and nothing to catch up on. It takes your goals, the equipment at the place, your history and your dates into account. On its own it uses only exercises that have been reviewed ([How the exercises are reviewed](exercise-review.md)).
 
-In the session, **Timer** opens a large display:
+- **New means easy:** a new exercise starts with one easy set. After that, what you last actually managed applies: if you enter 6 instead of 8, the coach plans with 6 next time.
+- **Exercises stay for a while:** the most important exercises return so that you can progress. After 8 confirmed dates, or 12 with more experience, the coach switches to others. It never switches fingerboard exercises on its own.
+- **More is optional:** it offers a next step when an exercise was too easy for you on two days, or when you managed the same on four days. There is at most one optional step per session, two from 45 minutes.
+- **Too hard means back:** the exercise returns lighter, and a new attempt comes only after two confirmed days. If it was too hard twice in a row, the coach sets it aside until you release it under „Mehr → Ziele → Zurückgestellte Übungen“ (more, goals, exercises set aside) with „Neu bewerten“ (reassess).
+- **Lighter after a break:** if you have not done an exercise for more than two weeks, it starts light again. If you kept training the movement with other exercises, this applies only after four weeks.
+- **Recovery:** an area you have challenged gets around 48 hours of rest, 72 after high load, and half of that if it only assisted. If that is not enough for you on an exercise, extend it under „Mehr → Ziele → Persönliche Abstände“ (more, goals, personal intervals).
+- **Quiet week:** if something was too hard three times within seven days, there is no increase and nothing new.
+- **Grip:** the fingerboard and other demanding grip work, such as the lat pulldown, are never in the same session; they alternate.
 
-1. **Vorbereiten** ("Prepare"): **Ton prüfen** ("Test sound") plays the four tone sequences (hang high and long, release low and double, rest descending, done ascending). The timer can only be started after you have confirmed them.
-2. **Bereit** ("Ready"): a 10-second lead-in, the last three are counted. Then **Halten** ("Hang") and **Entlasten** ("Release") alternate by themselves; the phase is always shown as a large word, colour only supplements it. Releases and rests can be extended by 15 seconds, **Stopp** works at any time. The rest between sets replaces the release after the last hang of a set; every new set starts with a 5-second lead-in. For exercises per side the timer waits for **Bereit** after the first side.
-3. **Interruptions:** if you lock the screen, switch apps, the sound fails or the page reloads, the timer stops and shows „Unterbrochen · sicher entlasten“ ("Interrupted · release safely"). It does not replay missed signals. A hang in progress counts as interrupted and is not made up; you continue from a safe position with a new lead-in before the next hang. Where the browser supports it, the screen stays on while the timer runs.
-4. **Fertig** ("Done"): the timer alone confirms nothing. You see the hangs played per set, can correct them and then give one piece of feedback for the whole exercise. **Erledigt** ("Done") and **Zu einfach** ("Too easy") write the sets (hangs and hang time) to your history, **Zu schwer** ("Too hard") stores no number. Without feedback nothing is added to the history.
+## Choose yourself
 
-The timer works without a network. Only one timer can be open on a device at a time.
+**Free training:** „Training → Freies Training starten“ (start free training), then choose exercises one by one. If something is not in the catalog, you can enter it freely under its name; the coach then does not know which areas it loads. You can also start from the page of an exercise: „Jetzt trainieren“ (train now), or „Zur Einheit hinzufügen“ (add to the session) while a session is running.
 
-### Training without a network
+**Create a custom session:**
 
-There is often no reception in the basement. That is why training works entirely without a network:
+1. „Training → Neue Einheit anlegen“ (create new session) and enter a name.
+2. „Übung hinzufügen“ (add exercise). With „Mehrere wählen“ (choose several) you tick several at once.
+3. Tap a line to set sets, repetitions, time, weight and rest, to move it or to remove it. Write different numbers per set with commas: `10, 10, 8`.
+4. If you like: „Pause hinzufügen“ (add rest), „Hinweis hinzufügen“ (add note), place and goal. Duration and areas are always shown at the top.
+5. „Speichern“ (save). If it is not finished yet, tick „Entwurf (noch nicht fertig)“ (draft) first. If you leave the page without saving, your work stays on this device.
 
-1. With a network, start the session or, in a planned session, tap **Für Training ohne Netz laden** ("Load for training without network"). The app stores the catalog, the plan and the 3D files of the planned exercises on the device.
-2. Train without a network and record everything. At the top it says „Ohne Netz“ ("Offline") and the number of changes not yet transferred.
-3. As soon as there is a network again, the app syncs by itself. If you changed the same thing on two devices at the same time, the later change wins; the other version is not lost but appears in the history.
+**Start a custom session:** tap it under „Training“. The app checks it for today like a suggestion and says what does not work and why. You can shorten it to your time, take the values from last time („wie zuletzt“) or „Ohne die markierten starten“ (start without the marked ones). „⋯“ holds „Bearbeiten“ (edit), „Kopieren“ (copy) and „Löschen“ (delete).
 
-When you sign out, the app deletes your data from the device; if changes have not yet been transferred, it warns you first.
+## Grip training with timer
+
+For hang and interval sequences on the fingerboard, create a custom session of the type „Grifftraining“ (grip training). Enter only times that you know safely for this grip; the app does not give a hang time. For the project's rotating fingerboard, the MonkeyTail, set side, grip and angle under „Griff und Halterung“ (grip and mount).
+
+In the session, „Timer“ opens a large display:
+
+1. „Ton prüfen“ (check sound) plays the four tone sequences (hang, release, rest, done). The timer can only be started once you confirm them with „Ja, gehört“ (yes, heard). This is required every time.
+2. „Starten“ (start): ten seconds of lead-in, then „Halten“ (hang) and „Entlasten“ (release) alternate by themselves. You extend the release and the rest by 15 seconds, „Stopp“ works at any time. At the change of side the timer waits for „Bereit“ (ready).
+3. „Unterbrochen“ (interrupted): if you lock the screen, switch apps or the sound fails, the timer stops. Release safely. You continue with „Aus sicherer Position fortsetzen“ (continue from a safe position) and a new lead-in; a hang you had started is not made up.
+4. „Fertig“ (done): check the hangs per set, correct them if needed and answer for the whole exercise. Only the answer writes to the history; „Zu schwer“ stores no number.
+
+The timer works without a network. Only one can be open on a device at a time.
+
+## Find exercises
+
+1. Under „Übungen“, type an exercise, muscle or piece of equipment at the top, for example „Klimmzug“ (pull-up) or „Waden“ (calves).
+2. Choose „Alle“ (all), „Favoriten“ (favourites) or „Zuletzt“ (recent).
+3. The button next to it opens filters and order: equipment, place, body area, difficulty, piece of equipment, and under „Weitere Filter“ (more filters) muscle, technique and „Nur mit 3D-Animation“ (only with a 3D animation). The large button shows how many exercises match. Active filters are listed above the results; a tap removes them.
+
+By default you see what works with your equipment. The star makes an exercise a favourite.
+
+**The page of an exercise** shows the movement with breathing and tempo, what to watch and what to avoid, the setup („Das brauchst du“, what you need) with the status for each place, safety, easier and harder exercises, your history, the muscles and „Fachliche Prüfung“ (technical review) with conditions, dosage and evidence. Also:
+
+- „Deine Notiz“ (your note) is shown with this exercise in every session.
+- „Für mich ausblenden“ (hide for me) takes it out of the suggestions, either only this variant or the whole basic exercise. You bring it back under „Mehr → Ausgeblendete Übungen“ (more, hidden exercises).
+
+**3D view:** for 370 exercises a figure (man or woman) shows the movement. Drag to turn it. The timeline shows the phases and when to breathe in and out; tapping a phase in the description jumps to it. Under „⋯“ you choose view, speed and figure. For the lat pulldown you choose the grip above it.
 
 ## Custom exercises
 
-If an exercise is missing, create it under **Übungen** among the custom exercises with **Neue eigene Übung** ("New custom exercise"): name, type, execution, level, starting position, phases with movement, breathing and tempo, dos and don'ts, main muscles and further muscles (the muscle map shows them), equipment needed, indoors or outdoors. There is no animation for custom exercises.
+If something is missing in the catalog, create it under „Mehr → Eigene Übungen“ (more, custom exercises) with „Neue eigene Übung“ (new custom exercise): name, muscles, places and equipment, movement, safety, sets and rests. There is no animation for it, and the coach does not suggest custom exercises on its own. You use them in custom sessions or in free training.
 
-You set the language of the exercise texts (default German). Only you see a custom exercise. With **Zur Freigabe einreichen** ("Submit for approval") you send it to an admin. They approve it for everyone in this installation or reject it with a reason; you can then change it and resubmit it. The coach does not suggest custom exercises on its own; you add them to your sessions or to free training.
+A custom exercise appears only in your list; admins can look at it. With „Zur Freigabe einreichen“ (submit for approval) you send it to an admin. They approve it for everyone or reject it with a reason.
 
-## Evaluation and export
+## Goals and target exercise
 
-Under **Auswertung und Export**:
+„Mehr → Ziele“ (more, goals) shows what you train for. One goal is enough. The first is your main goal, the others are secondary goals.
 
-- **Rückblick** ("Look back") for a period: sessions, training days, confirmed exercises, sets, bouldering days (only if you boulder), goals reached and successes, return after a break, change in the tests with the value since the start, progress in words („eine Wiederholung mehr bei gleicher Last“, "one more repetition at the same load", only from comparable, confirmed dates) and active goals with their status. Each year you choose a **Höhepunkt** ("highlight") of your own.
-- **Progress curves** for tests, exercises and, if you want, body data. Every curve can be expanded as a table.
-- **Export:** choose a period and areas (profile and measurements, training history, progress per exercise, tests, goals and sport days, custom exercises).
-  - **CSV** as a ZIP with one file per area. The files open directly in Excel (semicolon, German number format, UTF-8).
-  - **PDF report** with overview, look back, progress curves and tables. Body data is included only if you choose so.
+1. „Ziel hinzufügen“ (add goal) and choose the type, for example „Kraft aufbauen“ (build strength), „Beim Bouldern etwas verbessern“ (improve something in bouldering) or „Eigenes Ziel“ (a goal of your own).
+2. Optionally add your own words, a specific muscle, how you will notice that you have reached it, and how it is today.
 
-The export needs a network. Admins can export for any person; this is in the log.
+Tap a goal to change it, move it up or pause it. With „Ziel erreicht“ (goal reached) you complete it, keep it or develop it further. „Klappt noch nicht“ (not working yet) offers a different preparation.
 
-## Licenses and credits
+**Work towards one exercise:** if you want to work towards a certain exercise, for example the pull-up, open the goal, tap „Zielübung“ (target exercise) and then „Zielübung wählen“ (choose target exercise). „Dein Weg zu“ (your way to) shows the steps, at most four preparatory ones and the exercise itself at the end, marked „Geschafft“ (done), „Jetzt dran“ (now) or „Kommt später“ (later). The coach includes at most one of these steps per session („Auf dem Weg zu „…““, on the way to …). The next step comes after two confirmed days if it was too easy for you once, otherwise after four. If the next step needs a confirmation, the app asks for it.
 
-Under **Mehr → Lizenzen und Nennungen** are the license of the platform, the credits (e.g. CC BY, font under OFL) and the licenses of the bundled libraries, also without a network.
+Below you find what else the coach can know, all optional:
+
+- „Wunschtage und Zeiten“ (preferred days and times): weekdays, days per week and time windows. A time window fills in the minutes on that day. These are preferences, not a plan.
+- „Persönliche Abstände“ (personal intervals): more recovery for single exercises, 60 to 120 hours. Shorter than the basic rule is not possible.
+- „Ich steige nach einer Pause wieder ein“ (I am returning after a break): exercises start lighter again, and comparisons start anew. Earlier results are kept.
+
+## Bouldering and other activities
+
+The coach neither plans nor rates bouldering. It only keeps free what you need for it.
+
+**Already bouldered today:** under „Heute“, tap „Heute gebouldert“ (bouldered today). A second tap opens the entry: enter how demanding it was and when you finished, or take it back with „Doch nicht gebouldert“ (did not boulder after all).
+
+**Enter a date:**
+
+1. „Mehr → Bouldern und Termine → Termin hinzufügen“ (more, bouldering and dates, add date).
+2. Choose „Bouldern“ (bouldering) or „Andere Aktivität“ (another activity, for example running or a bike tour), the day and, if you like, start and effort.
+3. For another activity, tick the areas it loads, otherwise it does not count for recovery.
+4. After the date, tap „Fand statt“ (took place) or „Fiel aus“ (was cancelled). If you forget and something depends on it, the app asks with the next suggestion.
+
+**What follows from it:** on the day before a bouldering date, fingers, pulling and shoulders stay free. Before a date the session is sometimes shorter so that enough time to recover remains. On the bouldering day itself the coach plans only if you ask for it explicitly. After light or normal bouldering these areas rest for 48 hours, after very demanding bouldering or without details for 72. Other activities count in the same way for the areas you tick; light ones do not count.
+
+If you do not boulder, switch it off in the profile. Everything about it then disappears, and the page is called „Andere Aktivitäten“ (other activities).
+
+## Complaints and protection
+
+Kellersthenic does not replace medical, physiotherapy or coaching advice. **For chest pain, shortness of breath, fainting or paralysis, call the emergency number, 112 in the EU.**
+
+**Something hurts while training:**
+
+1. Finish the movement safely.
+2. „⋯ → Stopp, etwas tut weh → Wegen Beschwerden beenden“ (stop, something hurts; end because of complaints). What you managed stays saved.
+3. The coach makes a suggestion again only when you tap „Geklärt, wieder trainieren“ (settled, train again) under „Heute“.
+
+**Take something into account permanently:** „Mehr → Profil“ (more, profile) has „Das soll ich berücksichtigen“ (things to take into account):
+
+- „Beschwerden“ (complaints), for example in the shoulder, back or knee: the coach leaves out exercises that are excluded with them or should be clarified first. If you have discussed it with a doctor or physiotherapist, tick „Schon abgeklärt?“ (already clarified?).
+- „Einschränkungen“ (restrictions): single muscles or a whole area that the coach should not challenge.
+- „Bestätigte Auflagen“ (confirmed conditions): the conditions you agreed to. Withdraw what is no longer true.
+- „Notiz“ (note): only for you, the coach does not evaluate it.
+
+If you first have to clarify training with a doctor because of a cardiovascular disease, fainting or a pregnancy, switch on „Das trifft auf mich zu, ich kläre es noch“ (this applies to me, I am still clarifying it) under „Gesundheit“ (health). The coach makes no suggestion until you switch it off.
+
+Everything in the profile is optional. The coach uses the year of birth for two things: exercises on the fingerboard are for adults only, and from 65 it offers balance as a secondary goal.
+
+## Tests
+
+Tests show you where you stand. They are optional.
+
+1. Open „Mehr → Tests“ (more, tests) and choose: the „Grundtest“ (basic test: knee to wall, five wall push-ups, standing up from a chair for 30 seconds; about 14 minutes) or tasks that suit your goals.
+2. „Test starten“ (start test) and answer how you feel today.
+3. Measure each task and save it with „Speichern und weiter“ (save and continue). „Nicht oder nur zum Teil geschafft“ (not or only partly managed) works too.
+4. „Stopp, etwas tut weh“ (stop, something hurts) ends the test. There is then no further test task and no suggestion on that day.
+
+„Dein Stand“ (your status) shows the last value and the change for each task; you correct a wrong value there. If two days show a clear difference between left and right, you can adopt it as a secondary goal.
+
+## Progress and export
+
+„Fortschritt“ shows the current week, the „Körperbereiche“ (body areas) of the last four weeks, „Sätze je Bereich“ (sets per area), the „Entwicklung“ (development) of each exercise with a curve, your tests and „Dein Jahr“ (your year) with a highlight that you record yourself.
+
+„Gewicht und Umfänge“ (weight and circumferences) is off by default. Switch on only what you want to observe and tap „Wert eintragen“ (enter value). The app compares a circumference only with the same site and side.
+
+„Daten mitnehmen“ (take your data with you; needs a network):
+
+1. Choose „Alles als Tabelle sichern“ (save everything as a table, CSV) or „Bericht für einen Zeitraum“ (report for a period, PDF) and set the period.
+2. Tick the areas. Body data is included in the report only if you choose so.
+3. „Tabelle erstellen“ (create table) or „Bericht erstellen“ (create report), on the phone followed by „Datei sichern“ (save file).
+
+The table is a ZIP file with one CSV file per area that opens directly in Excel (semicolon, German number format, UTF-8). Admins can also export for other people; this is recorded in the log.
+
+## Equipment
+
+„Mehr“ shows for each place how many pieces of equipment you have chosen. Tap the place and tick what you can and want to train with. The exercise list and the coach follow immediately. If a piece of equipment has several functions, you choose them one by one, for example only the cable pull of the power station.
+
+- „Alle hier wählen“ (select all here) and „Keine hier“ (none here) apply to the whole place.
+- „Nur mit dem eigenen Körper und Alltagshilfen“ (only with your own body and everyday aids) deselects everything else in all places.
+- If something is missing only today, set it under „Heute ist etwas anders“.
+
+The page of an exercise says for each place whether it works: „Mit deinen Geräten möglich“ (possible with your equipment), „Aufbau prüfen“ (check setup; works if the setup on site fits), „Gerät nicht gewählt“ (equipment not chosen) or „Gerät fehlt“ (equipment missing). An admin creates places and equipment and can also block them. Changing the selection needs a network.
+
+Which equipment the project itself uses: [Equipment](equipment.md).
+
+## Without a network and on several devices
+
+The app starts with the state on your device, even without reception. Suggestion, session, exercise list and timer work without a network.
+
+- **Before:** open the app once with a network. It then loads all instructions in the background; „Mehr → Anleitungen auf dem Gerät“ (more, instructions on the device) shows how far it is. It loads the 3D views of a session when the session starts.
+- **Without a network:** a crossed-out cloud appears at the top. Everything you enter stays on the device.
+- **Afterwards:** as soon as there is a network again, the app syncs by itself. „Mehr → Abgleich“ (more, sync) shows what is still open; „Jetzt abgleichen“ (sync now) starts it.
+
+If you changed something on two devices, the later change applies. The other version is listed under „Gleichzeitig geändert“ (changed at the same time), so nothing is lost. If you have a form open that was changed elsewhere, the page says so and offers „Neu laden“ (reload).
+
+Two rare notes under „Abgleich“:
+
+- „Bleibt vorerst auf diesem Gerät“ (stays on this device for now): a protective rule on the way to the server holds the entry back, mostly because of an unusual character sequence in a note. Change the text; otherwise the app tries again later.
+- „Nicht übernommen“ (not accepted): the server rejected the entry. The reason is shown with it.
+
+„Neue Fassung ist da“ (a new version is here): tap „Neu laden“ (reload) when it suits you. The app does not ask during a session.
 
 ## Account
 
-Under **Konto** ("Account"): change your own password (local accounts only), see your role, sign out. **Zweiter Faktor** ("Second factor") shows how many recovery codes are left; with your password you set it up again for a new phone or get new codes (the old ones expire). Phone not at hand: at sign-in choose „Handy nicht da? Wiederherstellungscode“ ("Phone not at hand? Recovery code"); each code works once. Phone and codes gone: an admin resets the second factor. **Angemeldete Geräte** ("Signed-in devices") shows where you are signed in; sign out a lost phone there. A one-time password created by an admin is valid for 72 hours. If you want your data deleted, contact an admin; when the account is deleted, all of the person's data goes with it.
+Under „Mehr → Konto“ (more, account):
+
+- „Passwort ändern“ (change password; only for sign-in with a password).
+- „Zweiter Faktor“ (second factor): „Neu einrichten“ (set up again) for a new phone, or get „Neue Wiederherstellungscodes“ (new recovery codes); the old ones then no longer work.
+- „Angemeldete Geräte“ (signed-in devices): sign out a lost phone here, individually or with „Alle anderen Geräte abmelden“ (sign out all other devices).
+
+**Phone not at hand?** At sign-in choose „Handy nicht da? Wiederherstellungscode“ (phone not here? recovery code). Each code works once. If phone and codes are gone, an admin resets the second factor. A one-time password from the admin is valid for 72 hours.
+
+„Abmelden“ (sign out) deletes your data from this device. If something has not been transferred yet, the app asks first.
+
+Admins of this installation see your profile, your progress and your training data. If you want your data deleted, contact an admin; all of the person's data goes with the account.
+
+Licenses, credits and the licenses of the bundled libraries are under „Mehr → Lizenzen und Nennungen“ (more, licenses and credits), also without a network.

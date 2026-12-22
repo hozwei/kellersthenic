@@ -33,7 +33,7 @@ export async function sichern(e, art = 'sicherung', zusatz = '', behalte = null)
   const ziel = join(e.sicherung.ordner, name)
   const teil = ziel + '.teil'
   try {
-    await ausfuehren(werkzeug(e, 'pg_dump'), ['--format=custom', '--no-owner', '--no-privileges', '--file', teil], { env: pgUmgebung(e.db), maxBuffer: 1 << 20 })
+    await ausfuehren(werkzeug(e, 'pg_dump'), ['--format=custom', '--no-owner', '--no-privileges', '--exclude-table-data=public.anmeldeversuch', '--file', teil], { env: pgUmgebung(e.db), maxBuffer: 1 << 20 })
     await rename(teil, ziel)
   } catch (err) {
     await rm(teil, { force: true })
@@ -98,11 +98,16 @@ export async function pfad(e, name) {
  * Bricht ab, solange der Server noch mit der Datenbank verbunden ist.
  */
 /** @param {(s: string) => void} [log] */
-export async function wiederherstellen(e, datei, log = () => {}, pool = null) {
+export async function wiederherstellen(e, datei, log = () => {}, pool = null, { warten = 5000 } = {}) {
   const env = pgUmgebung(e.db)
   if (pool) {
-    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'kellersthenic' AND pid <> pg_backend_pid()`)
-    if (rows[0].n) throw new Error('Der Server läuft noch. Erst den Dienst stoppen: docker compose stop kellersthenic')
+    // PostgreSQL führt eine gerade beendete Verbindung noch einen Augenblick; deshalb kurz warten statt sofort abzulehnen
+    const verbunden = async () => (await pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'kellersthenic' AND pid <> pg_backend_pid()`)).rows[0].n
+    const bis = Date.now() + warten
+    while (await verbunden()) {
+      if (Date.now() >= bis) throw new Error('Der Server läuft noch. Erst den Dienst stoppen: docker compose stop kellersthenic')
+      await new Promise(r => setTimeout(r, 100))
+    }
   }
   let sql
   try { sql = (await ausfuehren(werkzeug(e, 'pg_restore'), ['--no-owner', '--no-privileges', '--file', '-', datei], { env, maxBuffer: 1 << 30, encoding: 'buffer' })).stdout }
@@ -116,11 +121,37 @@ export async function wiederherstellen(e, datei, log = () => {}, pool = null) {
     p.on('error', fehler)
     p.on('close', code => code === 0 ? ok() : fehler(new Error(`Zurückspielen fehlgeschlagen, Datenbank unverändert: ${err.trim().split('\n').slice(-3).join(' ')}`)))
     p.stdin.on('error', () => {})
-    p.stdin.write('DROP SCHEMA IF EXISTS public CASCADE;\nCREATE SCHEMA public;\n')
-    p.stdin.end(sql)
+    p.stdin.write(NUMMER_MERKEN + 'DROP SCHEMA IF EXISTS public CASCADE;\nCREATE SCHEMA public;\n')
+    p.stdin.write(sql)
+    p.stdin.end(NUMMER_WEITER + ANMELDUNGEN_BEENDEN)
   })
   return vorher
 }
+
+// Sitzungen, angefangene Anmeldungen und Gerätekennungen aus der Sicherung gelten nicht weiter: Sonst öffnete ein Cookie wieder, das
+// seitdem abgemeldet oder gesperrt wurde. Ältere Sicherungen haben nicht alle drei Tabellen.
+const ANMELDUNGEN_BEENDEN = `DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['sitzung', 'anmeldeschritt', 'anmeldegeraet'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN EXECUTE format('DELETE FROM public.%I', t); END IF;
+  END LOOP;
+END $$;\n`
+
+// Nach dem Zurückspielen beginnt die Folge der Änderungsnummern hinter jeder Nummer, die ein Gerät kennen kann, und alle
+// Personen bekommen beim nächsten Abgleich „voll“ (abgleich.js, aenderungenLesen): Sonst hielten Geräte mit einem neueren
+// Stand das Zurückgespielte nie ab. Der Sprung deckt eine neue, leere Datenbank ab (die alte Nummer ist dann unbekannt).
+const NUMMER_MERKEN = `DO $$ BEGIN
+  IF to_regclass('public.aenderung_nr_folge') IS NOT NULL THEN
+    PERFORM set_config('ks.alte_nr', (SELECT last_value::text FROM public.aenderung_nr_folge), true);
+  END IF;
+END $$;\n`
+const NUMMER_WEITER = `\nDO $$ DECLARE n bigint; BEGIN
+  IF to_regclass('public.aenderung_nr_folge') IS NULL THEN RETURN; END IF;
+  SELECT setval('public.aenderung_nr_folge', GREATEST(last_value, coalesce(nullif(current_setting('ks.alte_nr', true), ''), '0')::bigint) + 1000000000) INTO n FROM public.aenderung_nr_folge;
+  IF to_regclass('public.abgleich_bereinigt') IS NOT NULL THEN
+    INSERT INTO public.abgleich_bereinigt (benutzer_id, bis_nr) SELECT id, n FROM public.benutzer
+      ON CONFLICT (benutzer_id) DO UPDATE SET bis_nr = EXCLUDED.bis_nr;
+  END IF;
+END $$;\n`
 
 /** Millisekunden bis zur nächsten Uhrzeit HH:MM in lokaler Zeit (TZ). */
 export function bisNaechste(uhrzeit, jetzt = new Date()) {
@@ -131,11 +162,39 @@ export function bisNaechste(uhrzeit, jetzt = new Date()) {
   return ziel.getTime() - jetzt.getTime()
 }
 
-/** Startet den täglichen Zeitplan; gibt eine Stopp-Funktion zurück. */
+/** Letzte fällige Uhrzeit HH:MM vor jetzt (lokale Zeit). */
+export function letzteFaellige(uhrzeit, jetzt = new Date()) {
+  const [h, m] = uhrzeit.split(':').map(Number)
+  const ziel = new Date(jetzt)
+  ziel.setHours(h, m, 0, 0)
+  if (ziel > jetzt) ziel.setDate(ziel.getDate() - 1)
+  return ziel
+}
+
+/** Fehlt die nächtliche Sicherung seit der letzten fälligen Uhrzeit (Server war aus oder sie ist gescheitert)? */
+async function faellig(e, jetzt = new Date()) {
+  const letzte = (await liste(e)).find(s => artVon(s.name) === 'sicherung')
+  return !letzte || new Date(letzte.zeit) < letzteFaellige(e.sicherung.uhrzeit, jetzt)
+}
+
+const NACHHOLEN = 5 * 60_000, NACH_FEHLER = 3600_000
+
+/**
+ * Startet den täglichen Zeitplan; gibt eine Stopp-Funktion zurück. War der Server zur Uhrzeit aus, holt er die Sicherung
+ * kurz nach dem Start nach; scheitert sie, versucht er es jede Stunde wieder.
+ */
 export function zeitplan(e, pool, log) {
-  let timer
-  const planen = () => { timer = setTimeout(lauf, bisNaechste(e.sicherung.uhrzeit)); timer.unref() }
+  let timer, ende = false
+  const planen = async () => {
+    const naechste = bisNaechste(e.sicherung.uhrzeit)
+    const fehlt = await faellig(e).catch(() => true)
+    if (ende) return
+    timer = setTimeout(lauf, fehlt ? Math.min(naechste, gelaufen ? NACH_FEHLER : NACHHOLEN) : naechste)
+    timer.unref()
+  }
+  let gelaufen = false
   async function lauf() {
+    gelaufen = true
     const c = await pool.connect().catch(() => null)
     try {
       if (!c) throw new Error('keine Datenbankverbindung')
@@ -149,8 +208,8 @@ export function zeitplan(e, pool, log) {
         const weg = await (await import('./aufbewahrung.js')).aufraeumen(pool)
         log.info(`Aufbewahrung: ${weg.grabsteine} gelöschte Einträge, ${weg.konflikte} Konfliktfassungen, ${weg.protokoll} Protokollzeilen entfernt`)
       } finally { await c.query('SELECT pg_advisory_unlock($1)', [SPERRE]) }
-    } catch (err) { log.error(err.message) } finally { c?.release(); planen() }
+    } catch (err) { log.error(err.message) } finally { c?.release(); await planen() }
   }
   planen()
-  return () => clearTimeout(timer)
+  return () => { ende = true; clearTimeout(timer) }
 }

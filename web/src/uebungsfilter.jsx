@@ -1,21 +1,25 @@
-// Kopf der Übungsliste: Suche, Filterblatt, Sortierung und die gesetzten Filter als Marken (Befund 7 des Handytests:
-// die Übungen beginnen gleich unter einer Suchzeile, alle Filter liegen in einem Blatt).
-import { useEffect, useRef } from 'preact/hooks'
+// Filter der Übungsliste: gemerkter Stand, das Blatt und die gesetzten Filter als Marken (Befund 7 des Handytests: Die Übungen
+// beginnen gleich unter der Suche, alle Filter liegen in einem Blatt).
+import { useState } from 'preact/hooks'
 import { t } from './sprache.js'
 import { Auswahl, Symbol } from './teile.jsx'
+import { Blatt, Wahl } from './seite.jsx'
 import { FUNKTIONEN } from '../../gemeinsam/coach/geraete.js'
+import { BEREICHE, MUSKEL_BEREICH } from '../../gemeinsam/coach/katalog.js'
 import { OHNE_GERAET, RICHTUNGEN, SORTIERUNGEN, STUFEN, stufenLesen } from '../../gemeinsam/uebungsliste.js'
 
-export const OHNE_FILTER = { ort: '', muskel: '', bereich: '', funktion: '', stufe: [], technik: [], animation: false }
-const VORGABE = { ...OHNE_FILTER, status: 'verfuegbar', q: '', sortierung: 'katalog', richtung: 'auf' }
+export const OHNE_FILTER = { ort: '', region: [], muskel: '', bereich: '', funktion: '', stufe: [], technik: [], animation: false }
+const VORGABE = { ...OHNE_FILTER, liste: 'alle', status: 'verfuegbar', q: '', sortierung: 'katalog', richtung: 'auf' }
 const MERKEN = 'ks.filter'
 const STATUS = ['verfuegbar', 'nicht_gewaehlt', 'alle']
+export const LISTEN = ['alle', 'favoriten', 'zuletzt']
 
 export function filterLesen() {
   let g = null
   try { g = JSON.parse(sessionStorage.getItem(MERKEN)) } catch {}
   const f = { ...VORGABE, ...(g && typeof g === 'object' ? g : {}) }
-  return { ...f, stufe: stufenLesen(f.stufe), technik: stufenLesen(f.technik), animation: f.animation === true, status: STATUS.includes(f.status) ? f.status : 'verfuegbar',
+  return { ...f, stufe: stufenLesen(f.stufe), technik: stufenLesen(f.technik), region: Array.isArray(f.region) ? f.region.filter(r => BEREICHE.includes(r)) : [], animation: f.animation === true,
+    liste: LISTEN.includes(f.liste) ? f.liste : 'alle', status: STATUS.includes(f.status) ? f.status : 'verfuegbar',
     sortierung: SORTIERUNGEN.includes(f.sortierung) ? f.sortierung : 'katalog', richtung: RICHTUNGEN.includes(f.richtung) ? f.richtung : 'auf' }
 }
 export function filterMerken(f) { try { sessionStorage.setItem(MERKEN, JSON.stringify(f)) } catch {} }
@@ -23,110 +27,68 @@ export function filterMerken(f) { try { sessionStorage.setItem(MERKEN, JSON.stri
 /** Suchtext erst ab zwei Zeichen. */
 export const suche = (f) => { const q = f.q.trim(); return q.length < 2 ? '' : q }
 
-/** Abfrage für GET /katalog/uebungen; Vorgaben des Servers bleiben weg. */
-export function abfrage(f) {
-  const p = new URLSearchParams()
-  for (const [k, v] of Object.entries({ ...f, q: suche(f) })) {
-    if (!(k in VORGABE) || v === '' || v === false || (Array.isArray(v) && !v.length) || (k === 'sortierung' && v === 'katalog') || (k === 'richtung' && v === 'auf')) continue
-    p.set(k, String(v))
-  }
-  return p
-}
-
 const geraetName = (f, b) => (f === OHNE_GERAET ? t('uebungen.ohne_geraet') : b?.funktionen?.[f] || FUNKTIONEN[f]?.name || f)
 
-/** Gesetzte Filter: [Schlüssel, Text], alles, was von der Vorgabe abweicht. Suche und Reihenfolge stehen nicht darin (immer sichtbar). */
+/** Gesetzte Filter: [Schlüssel, Text], alles, was von der Vorgabe abweicht. Suche und Liste stehen nicht darin (immer sichtbar). */
 export function gesetzt(f, b, orte) {
   const l = []
-  if (f.status !== 'verfuegbar') l.push(['status', t('uebungen.umfang.' + f.status)])
+  if (f.status !== 'verfuegbar' && f.liste === 'alle') l.push(['status', t('uebungen.umfang.' + f.status)])
+  if (f.ort) l.push(['ort', orte.find(o => o.id === f.ort)?.name || t('uebungen.ort')])
+  if (f.region.length) l.push(['region', f.region.map(r => t('bereich.kurz.' + r)).join(', ')])
+  if (f.muskel) l.push(['muskel', b?.muskeln?.[f.muskel] || f.muskel])
   if (f.stufe.length) l.push(['stufe', t('uebungen.stufe_kurz') + ' ' + [...f.stufe].sort().join(', ')])
+  if (f.funktion) l.push(['funktion', geraetName(f.funktion, b)])
+  if (f.bereich) l.push(['bereich', f.bereich])
   if (f.technik.length) l.push(['technik', t('uebung.technik') + ' ' + [...f.technik].sort().join(', ')])
   if (f.animation) l.push(['animation', t('uebungen.mit_animation')])
-  if (f.bereich) l.push(['bereich', f.bereich])
-  if (f.funktion) l.push(['funktion', geraetName(f.funktion, b)])
-  if (f.muskel) l.push(['muskel', b?.muskeln?.[f.muskel] || f.muskel])
-  if (f.ort) l.push(['ort', orte.find(o => o.id === f.ort)?.name || t('uebungen.ort')])
   return l
 }
+export const zuruecksetzen = (f) => ({ ...f, ...OHNE_FILTER, status: 'verfuegbar' })
+const einenEntfernen = (f, k) => ({ ...f, [k]: k === 'status' ? 'verfuegbar' : OHNE_FILTER[k] })
 
-function Stufenwahl({ titel, hinweis, werte, setzen, farbig }) {
-  return <fieldset class="chips"><legend>{titel} <small class="leise">{hinweis}</small></legend>
-    <div class="chip-reihe gleich">{STUFEN.map(n => <label key={n} class="chip" data-stufe={farbig ? n : undefined}>
-      <input type="checkbox" class="nur-vorleser" checked={werte.includes(n)} onChange={e => setzen(e.currentTarget.checked ? [...werte, n].sort() : werte.filter(x => x !== n))} />
-      <span>{n}</span></label>)}</div>
-  </fieldset>
+/** Mehrere Marken zum An- und Abwählen; ohne Wahl gilt alles. */
+function Marken({ titel, hinweis, name, werte, gewaehlt, setzen }) {
+  return <fieldset><legend>{titel}{hinweis && <small class="leise"> {hinweis}</small>}</legend>
+    <div class="chips">{werte.map(([w, text]) => <label key={w}><input type="checkbox" name={name} value={w} checked={gewaehlt.includes(w)} onChange={e => setzen(e.currentTarget.checked ? [...gewaehlt, w].sort() : gewaehlt.filter(x => x !== w))} /><span>{text}</span></label>)}</div></fieldset>
 }
-
-/** Geräte je Bereich (Gewichte, Kraftstation, Hängen …), nur die im Katalog benutzten. */
-function GeraetWahl({ b, wert, setzen }) {
-  const genutzt = (b?.funktionen_genutzt || Object.keys(FUNKTIONEN)).filter(f => FUNKTIONEN[f])
-  const bereiche = [...new Set(genutzt.map(f => FUNKTIONEN[f].bereich))]
-  return <label class="feld"><span>{t('uebungen.geraet')}</span>
-    <select value={wert} onChange={e => setzen(e.currentTarget.value)}>
-      <option value="">{t('uebungen.alle_geraete')}</option>
-      <option value={OHNE_GERAET}>{t('uebungen.ohne_geraet')}</option>
-      {bereiche.map(x => <optgroup key={x} label={t('bereich.' + x)}>{genutzt.filter(f => FUNKTIONEN[f].bereich === x).map(f => <option key={f} value={f}>{geraetName(f, b)}</option>)}</optgroup>)}
-    </select></label>
-}
-
-function Blatt({ filter, setze, setFilter, b, orte, anzahl, schliessen }) {
-  const d = useRef(null)
-  useEffect(() => { const x = d.current; if (!x.open) x.showModal(); return () => { if (x.open) x.close() } }, [])
-  const muskeln = b ? Object.entries(b.muskeln).sort((x, y) => x[1].localeCompare(y[1], 'de')) : []
-  const zu = () => d.current.close()
-  return <dialog ref={d} class="blatt" aria-labelledby="filter-titel" onClose={schliessen} onClick={e => { if (e.target === e.currentTarget) zu() }}>
-    <div class="blatt-kopf"><h2 id="filter-titel">{t('uebungen.filter')}</h2>
-      <button type="button" class="zweit rund" aria-label={t('allgemein.schliessen')} onClick={zu}><Symbol name="zu" /></button></div>
-    <div class="blatt-inhalt">
-      <fieldset class="chips"><legend>{t('uebungen.zeigen')}</legend>
-        <div class="chip-reihe">{STATUS.map(s => <label key={s} class="chip"><input type="radio" class="nur-vorleser" name="status" checked={filter.status === s} onChange={() => setze('status')(s)} />
-          <span>{t('uebungen.umfang.' + s)}</span></label>)}</div>
-      </fieldset>
-      <Stufenwahl titel={t('uebungen.schwierigkeit')} hinweis={t('uebungen.schwierigkeit_hinweis')} werte={filter.stufe} setzen={setze('stufe')} farbig />
-      <Stufenwahl titel={t('uebung.technik')} hinweis={t('uebungen.technik_hinweis')} werte={filter.technik} setzen={setze('technik')} />
-      <fieldset class="chips"><legend>{t('uebungen.animation')}</legend>
-        <div class="chip-reihe"><label class="chip"><input type="checkbox" class="nur-vorleser" checked={filter.animation} onChange={e => setze('animation')(e.currentTarget.checked)} />
-          <span>{t('uebungen.nur_animation')}</span></label></div>
-      </fieldset>
-      <div class="raster">
-        <Auswahl label={t('uebungen.bereich')} wert={filter.bereich} setzen={setze('bereich')} optionen={[['', t('uebungen.alle_bereiche')], ...(b?.bereiche || []).map(x => [x, x])]} />
-        <GeraetWahl b={b} wert={filter.funktion} setzen={setze('funktion')} />
-        <Auswahl label={t('uebungen.muskel')} wert={filter.muskel} setzen={setze('muskel')} optionen={[['', t('uebungen.alle_muskeln')], ...muskeln]} />
-        {orte.length > 1 && <Auswahl label={t('uebungen.ort')} wert={filter.ort} setzen={setze('ort')} optionen={[['', t('uebungen.alle_orte')], ...orte.map(o => [o.id, o.name])]} />}
-      </div>
-    </div>
-    <div class="blatt-fuss">
-      <button type="button" class="zweit" onClick={() => setFilter({ ...filter, ...OHNE_FILTER, status: 'verfuegbar' })}>{t('uebungen.zuruecksetzen')}</button>
-      <button type="button" class="los" onClick={zu}>{anzahl === null ? t('uebungen.filter_fertig') : anzahl === 0 ? t('uebungen.keine_treffer') : t(anzahl === 1 ? 'uebungen.eine_zeigen' : 'uebungen.alle_zeigen', { n: anzahl })}</button>
-    </div>
-  </dialog>
+/** Auswahl mit Gruppen: Geräte je Bereich (Gewichte, Kraftstation, Hängen …), Muskeln je Körperbereich. */
+function Gruppenwahl({ label, name, wert, setzen, oben, gruppen }) {
+  return <label class="feld"><span>{label}</span><select name={name} value={wert} onChange={e => setzen(e.currentTarget.value)}>
+    {oben.map(([w, text]) => <option key={w} value={w}>{text}</option>)}
+    {gruppen.map(([titel, werte]) => <optgroup key={titel} label={titel}>{werte.map(([w, text]) => <option key={titel + w} value={w}>{text}</option>)}</optgroup>)}</select></label>
 }
 
 /** Reihenfolge als ein Feld in Klartext: [Sortierung, Richtung]; der Text steht in uebungen.sortierung.<sortierung>_<richtung>. */
 const REIHENFOLGEN = [['katalog', 'auf'], ['stufe', 'auf'], ['stufe', 'ab'], ['technik', 'auf'], ['technik', 'ab'], ['name', 'auf'], ['name', 'ab']]
-const folgeText = (n, r) => t(`uebungen.sortierung.${n}_${r}`)
 
-export function Listenkopf({ filter, setFilter, b, orte, anzahl, offen, setOffen }) {
+export function FilterBlatt({ filter, setFilter, b, orte, anzahl, zu }) {
   const setze = (k) => (v) => setFilter({ ...filter, [k]: v })
-  const marken = gesetzt(filter, b, orte)
-  const folge = REIHENFOLGEN.some(([n, r]) => n === filter.sortierung && r === filter.richtung) ? [filter.sortierung, filter.richtung] : REIHENFOLGEN[0]
-  return <>
-    <form class="suchleiste" role="search" onSubmit={e => { e.preventDefault(); document.activeElement?.blur?.() }}>
-      <label class="suchfeld"><span class="nur-vorleser">{t('uebungen.suche')}</span><Symbol name="suche" />
-        <input type="search" enterkeyhint="search" autocomplete="off" value={filter.q} maxLength={80} onInput={e => setze('q')(e.currentTarget.value)} placeholder={t('uebungen.suche_platz')} /></label>
-      <button type="button" class="zweit filter-knopf" aria-haspopup="dialog" onClick={() => setOffen(true)}>
-        <Symbol name="filter" /><span>{t('uebungen.filter')}</span>{marken.length > 0 && <span class="zahl">{marken.length}<span class="nur-vorleser"> {t('uebungen.filter_aktiv')}</span></span>}</button>
-    </form>
-    <div class="listenkopf">
-      <p class="anzahl" aria-live="polite">{anzahl !== null && t(anzahl === 1 ? 'uebungen.eine' : 'uebungen.anzahl', { n: anzahl })}</p>
-      {/* Sichtbar ist nur der Text der Wahl; die Auswahl des Systems liegt unsichtbar darüber und behält Tastatur und Vorleseprogramm */}
-      <label class="sortierung"><span class="nur-vorleser">{t('uebungen.sortieren')}</span>
-        <span class="wahl" aria-hidden="true">{folgeText(...folge)}</span><Symbol name="mehr_unten" />
-        <select value={folge.join('_')} onChange={e => { const [sortierung, richtung] = e.currentTarget.value.split('_'); setFilter({ ...filter, sortierung, richtung }) }}>
-          {REIHENFOLGEN.map(([n, r]) => <option key={n + r} value={n + '_' + r}>{folgeText(n, r)}</option>)}</select></label>
-    </div>
-    {marken.length > 0 && <div class="filter-aktiv">{marken.map(([k, text]) => <button key={k} type="button" class="gesetzt" aria-label={t('uebungen.filter_entfernen', { wer: text })}
-      onClick={() => setze(k)(k === 'status' ? 'verfuegbar' : OHNE_FILTER[k])}><span>{text}</span><Symbol name="zu" /></button>)}</div>}
-    {offen && <Blatt filter={filter} setze={setze} setFilter={setFilter} b={b} orte={orte} anzahl={anzahl} schliessen={() => setOffen(false)} />}
-  </>
+  const genutzt = (b?.funktionen_genutzt || Object.keys(FUNKTIONEN)).filter(f => FUNKTIONEN[f]), geraetBereiche = [...new Set(genutzt.map(f => FUNKTIONEN[f].bereich))]
+  const muskeln = b?.muskeln || {}
+  // „Weitere Filter“ sind beim Öffnen des Blatts aufgeklappt, wenn dort einer gesetzt ist; ihn wegzunehmen klappt sie nicht zu.
+  const [auf] = useState(filter.technik.length > 0 || !!filter.muskel || !!filter.bereich || filter.animation)
+  return <Blatt titel={t('uebungen.filter')} zu={zu} fuss={(schliessen) => <>
+    <button type="button" class="nebenknopf" data-filter-zurueck onClick={() => setFilter({ ...zuruecksetzen(filter), sortierung: 'katalog', richtung: 'auf' })}>{t('uebungen.zuruecksetzen')}</button>
+    <button type="button" class="hauptknopf" onClick={schliessen}>{anzahl === null ? t('uebungen.filter_fertig') : anzahl === 0 ? t('uebungen.keine_treffer') : t(anzahl === 1 ? 'uebungen.eine_zeigen' : 'uebungen.alle_zeigen', { n: anzahl })}</button></>}>
+    {filter.liste === 'alle' && <Wahl name="status" legende={t('uebungen.zeigen')} wert={filter.status} setzen={setze('status')} werte={STATUS.map(s => [s, t('uebungen.umfang_kurz.' + s)])} />}
+    {orte.length > 1 && <Wahl name="ort" legende={t('uebungen.ort')} wert={filter.ort} setzen={setze('ort')} werte={[['', t('uebungen.alle_orte')], ...orte.map(o => [o.id, o.name])]} />}
+    <Marken titel={t('uebungen.koerperbereich')} name="region" werte={BEREICHE.map(r => [r, t('bereich.kurz.' + r)])} gewaehlt={filter.region} setzen={setze('region')} />
+    <Marken titel={t('uebungen.schwierigkeit')} hinweis={t('uebungen.schwierigkeit_hinweis')} name="stufe" werte={STUFEN.map(n => [n, String(n)])} gewaehlt={filter.stufe} setzen={setze('stufe')} />
+    <Gruppenwahl label={t('uebungen.geraet')} name="funktion" wert={filter.funktion} setzen={setze('funktion')} oben={[['', t('uebungen.alle_geraete')], [OHNE_GERAET, t('uebungen.ohne_geraet')]]}
+      gruppen={geraetBereiche.map(x => [t('bereich.' + x), genutzt.filter(f => FUNKTIONEN[f].bereich === x).map(f => [f, geraetName(f, b)])])} />
+    <label class="feld"><span>{t('uebungen.sortieren')}</span><select name="folge" value={filter.sortierung + '_' + filter.richtung} onChange={e => { const [sortierung, richtung] = e.currentTarget.value.split('_'); setFilter({ ...filter, sortierung, richtung }) }}>
+      {REIHENFOLGEN.map(([n, r]) => <option key={n + r} value={n + '_' + r}>{t(`uebungen.sortierung.${n}_${r}`)}</option>)}</select></label>
+    <details open={auf}><summary>{t('uebungen.weitere_filter')}</summary><div class="auf-inhalt">
+      <Gruppenwahl label={t('uebungen.muskel')} name="muskel" wert={filter.muskel} setzen={setze('muskel')} oben={[['', t('uebungen.alle_muskeln')]]}
+        gruppen={Object.entries(MUSKEL_BEREICH).map(([r, l]) => [t('coach.bereich.' + r), l.filter(m => muskeln[m]).map(m => [m, muskeln[m]])])} />
+      <Auswahl label={t('uebungen.bereich')} name="bereich" wert={filter.bereich} setzen={setze('bereich')} optionen={[['', t('uebungen.alle_bereiche')], ...(b?.bereiche || []).map(x => [x, x])]} />
+      <Marken titel={t('uebung.technik')} hinweis={t('uebungen.technik_hinweis')} name="technik" werte={STUFEN.map(n => [n, String(n)])} gewaehlt={filter.technik} setzen={setze('technik')} />
+      <label class="schalter"><input type="checkbox" name="animation" checked={filter.animation} onChange={e => setze('animation')(e.currentTarget.checked)} /><span>{t('uebungen.nur_animation')}</span></label>
+    </div></details>
+  </Blatt>
+}
+/** Gesetzte Filter unter der Wahl; ein Tipp entfernt einen. */
+export const Gesetzte = ({ filter, setFilter, b, orte }) => {
+  const l = gesetzt(filter, b, orte)
+  return l.length > 0 && <div class="gesetzte">{l.map(([k, text]) => <button key={k} type="button" class="gesetzt" data-gesetzt={k} aria-label={t('uebungen.filter_entfernen', { wer: text })} onClick={() => setFilter(einenEntfernen(filter, k))}><span>{text}</span><Symbol name="zu" /></button>)}</div>
 }

@@ -12,7 +12,7 @@
 //   zählen nicht gegen die Grenze (abgleich.js, gezaehlt).
 // - Unterlegene Fassungen aus Konflikten 90 Tage, Protokoll 365 Tage, abgelaufene Sitzungen und Gerätekennungen sofort,
 //   Fehlversuche 1 Tag. Sicherungen enthalten gelöschte Daten noch so lange, wie sie aufbewahrt werden (KS_SICHERUNG_ANZAHL).
-import { TABELLEN, GRENZEN, benutzerSperre } from './module/abgleich.js'
+import { TABELLEN, GRENZEN, alleBenutzerSperren, benutzerSperre } from './module/abgleich.js'
 import { transaktion } from './db.js'
 import { VERLAUF_TAGE } from '../gemeinsam/coach/index.js'
 
@@ -64,11 +64,16 @@ async function eigeneGrabsteine(pool, jetzt) {
 export async function aufraeumen(pool, jetzt = 'now()') {
   const ergebnis = { grabsteine: 0 }
   // Kinder vor Eltern, damit jede entfernte Zeile ihre Nummer in den Stand einträgt (sonst nähme sie die Kaskade mit).
-  for (const t of Object.keys(TABELLEN).reverse()) {
-    if (OHNE.has(t)) continue
-    const { rows: [r] } = await pool.query(entfernen(`DELETE FROM ${t} WHERE geloescht_am < ${jetzt} - make_interval(days => $1)`), [FRISTEN.grabstein])
-    ergebnis.grabsteine += r.n
-  }
+  // Unter der Sperre aller Personen: Verweise auf eine Vorlage oder ein Ziel werden dabei leer (ON DELETE SET NULL) und bekommen
+  // neue Änderungsnummern; ohne Sperre könnte ein Gerät, das gerade abgleicht, sie überspringen.
+  await transaktion(pool, async (c) => {
+    await alleBenutzerSperren(c)
+    for (const t of Object.keys(TABELLEN).reverse()) {
+      if (OHNE.has(t)) continue
+      const { rows: [r] } = await c.query(entfernen(`DELETE FROM ${t} WHERE geloescht_am < ${jetzt} - make_interval(days => $1)`), [FRISTEN.grabstein])
+      ergebnis.grabsteine += r.n
+    }
+  })
   const eigene = await eigeneGrabsteine(pool, jetzt)
   ergebnis.grabsteine += eigene.entfernt
   ergebnis.verschlankt = eigene.verschlankt

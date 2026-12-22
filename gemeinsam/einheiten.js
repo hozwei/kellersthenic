@@ -1,8 +1,10 @@
 // Eigene Einheiten und laufende Einheit (Paket A der Fertigstellung; 06_Eigene_Einheiten, 06_Einheit §4–§5, 06_Grifftraining):
 // reine Funktionen für App und Tests. Feste Kennungen der Sätze, Übungen einer Vorlage beim Start, Wiederholen mit bestätigten
 // Änderungen, kurze Version, Dauer und Widersprüche der Vorschau, Tausch, „Zu schwer“, Zusammenfassung, neue Fassung.
-import { blockMinuten, FIX_MINUTEN, WECHSEL_MINUTEN } from './coach/planung.js'
+import { blockMinuten, WECHSEL_MINUTEN } from './coach/planung.js'
+import { mitFestemTeil } from './coach/aufbau.js'
 import { sollAusStufe } from './coach/katalog.js'
+import { musterVon } from './coach/muster.js'
 
 const BESTAETIGT = ['erledigt', 'zu_einfach']
 
@@ -32,16 +34,24 @@ export async function satzId(euId, nr, seite = null) {
 
 /**
  * Übungen einer Vorlage beim Start: je Übungsblock eine Übung der Einheit mit dem Index ihres Blocks (einheit_uebung.heute.block).
- * Hinweise vor einer Übung (Aufbau, Griff, Seite) werden ihre Notiz, damit der Timer sie beim Vorbereiten zeigt.
+ * Hinweise vor einer Übung (Aufbau, Griff, Seite) werden ihre Notiz, damit der Timer sie beim Vorbereiten zeigt, ebenso eine Pause davor
+ * (Text aus pause). Hinweise nach der letzten Übung gelten für das Ende (schluss); eine Pause danach hat nichts mehr vor sich.
+ * @param {any[]} [bloecke]
+ * @param {{stelle?: (i: number) => number, pause?: (s: number) => string | null}} [opt] stelle: Index in der Vorlage, wenn bloecke nur ein Teil davon ist
+ * @returns {{uebungen: {block: number, b: any, notiz: string | null}[], schluss: string | null}}
  */
-export function uebungenAusBloecken(bloecke = []) {
-  const aus = []
-  let hinweise = []
+export function uebungenAusBloecken(bloecke = [], { stelle = (i) => i, pause = () => null } = {}) {
+  const uebungen = []
+  let hinweise = [], sekunden = 0
   bloecke.forEach((b, i) => {
     if (b.art === 'hinweis' && b.text?.trim()) hinweise.push(b.text.trim())
-    if (b.art === 'uebung') { aus.push({ block: i, b, notiz: hinweise.join(' · ').slice(0, 1000) || null }); hinweise = [] }
+    if (b.art === 'pause') sekunden += b.dauer_s || 0
+    if (b.art !== 'uebung') return
+    const davor = sekunden ? pause(sekunden) : null
+    uebungen.push({ block: stelle(i), b, notiz: [davor, ...hinweise].filter(Boolean).join(' · ').slice(0, 1000) || null })
+    hinweise = []; sekunden = 0
   })
-  return aus
+  return { uebungen, schluss: hinweise.join('\n').slice(0, 2000) || null }
 }
 
 const gleich = (a, b) => JSON.stringify(sortiert(a)) === JSON.stringify(sortiert(b))
@@ -53,27 +63,34 @@ function sortiert(v) {
 
 /**
  * Soll aus den bestätigten Sätzen (06_Einheit §4: angezeigte oder vorher korrigierte Werte sind bestätigt). Je Satznummer zählt
- * bei „je Seite“ die schwächere Seite; Last und Dauer: der kleinste erfasste Wert (kein stilles Steigern). Ohne Sätze bleibt es
- * bei der Vorgabe. Mit Intervall sind die Wiederholungen die Hänge je Satz.
+ * bei „je Seite“ die schwächere Seite; Last und Dauer: der kleinste erfasste Wert (kein stilles Steigern). Ein Satz mit 0 zählt nirgends.
+ * Geplante Sätze, die nicht eingetragen sind, gelten wie angezeigt, höchstens so viel wie der schwächste eingetragene (wie im Coach,
+ * gemacht.js). Ohne Sätze bleibt es bei der Vorgabe. Mit Intervall sind die Wiederholungen die Hänge je Satz.
  */
 /** @param {Record<string, any>} soll @param {Record<string, any>[]} saetze @returns {Record<string, any>} */
 export function bestaetigtesSoll(soll = {}, saetze = []) {
   if (!saetze.length) return { ...soll }
   const jeNr = new Map()
   for (const s of saetze) { const l = jeNr.get(s.nr) || []; l.push(s); jeNr.set(s.nr, l) }
-  const nrn = [...jeNr.keys()].sort((a, b) => a - b)
   const minimum = (werte) => { const w = werte.filter(x => x !== null && x !== undefined); return w.length ? Math.min(...w) : null }
+  const wert = (n, feld) => minimum(jeNr.get(n).map(s => s[feld]))
+  const nrn = [...jeNr.keys()].filter(n => wert(n, 'wiederholungen') !== 0 && wert(n, 'dauer_s') !== 0).sort((a, b) => a - b)
+  if (!nrn.length) return { ...soll }
   /** @type {Record<string, any>} */
-  const neu = { ...soll, saetze: Math.min(20, nrn.length) }
-  const wdh = nrn.map(n => minimum(jeNr.get(n).map(s => s.wiederholungen)))
+  const neu = { ...soll, saetze: Math.min(20, Math.max(nrn.length, soll.saetze || 0)) }
+  const wdh = nrn.map(n => wert(n, 'wiederholungen'))
   if (wdh.every(x => x !== null)) {
-    if (soll.intervall) neu.intervall = { ...soll.intervall, haenge: Math.max(1, Math.min(50, Math.min(...wdh))) }
+    const kleinste = Math.min(...wdh)
+    for (let i = wdh.length; i < neu.saetze; i++) wdh.push(Math.min(soll.wdh_saetze?.[i] ?? soll.wiederholungen ?? kleinste, kleinste))
+    wdh.length = neu.saetze
+    if (soll.intervall) neu.intervall = { ...soll.intervall, haenge: Math.max(1, Math.min(50, kleinste)) }
     else if (new Set(wdh).size === 1) { neu.wiederholungen = wdh[0]; delete neu.wdh_saetze }
     else { neu.wdh_saetze = wdh; neu.wiederholungen = Math.max(...wdh) }
   }
-  const last = minimum(saetze.map(s => s.last_kg))
+  const gezaehlt = nrn.flatMap(n => jeNr.get(n))
+  const last = minimum(gezaehlt.map(s => s.last_kg))
   if (last !== null) neu.last_kg = last
-  const dauer = minimum(saetze.map(s => s.dauer_s))
+  const dauer = minimum(gezaehlt.map(s => s.dauer_s))
   if (dauer !== null) neu.dauer_s = dauer
   if (neu.saetze <= 1) delete neu.pause_s
   return neu
@@ -111,8 +128,34 @@ export function wiederholenPlan(vorlage, letzte) {
   return aenderungen.length ? { bloecke, aenderungen } : null
 }
 
+/**
+ * Blöcke einer schon trainierten Einheit („Noch einmal“, „Als Vorlage speichern“): in ihrer Reihenfolge, ohne Ausgelassenes; Bestätigtes
+ * mit den eingetragenen Werten, sonst wie geplant. Eine Notiz kommt als Hinweis vor ihre Übung.
+ * uebungen: [{id, daten}], rueckmeldungen: Map eu-id → wert, saetze: [{daten}]
+ */
+export function bloeckeAusEinheit(uebungen, rueckmeldungen, saetze) {
+  const aus = []
+  for (const { id, daten: u } of [...uebungen].sort((a, b) => a.daten.reihenfolge - b.daten.reihenfolge)) {
+    const eigene = saetze.filter(s => s.daten.einheit_uebung_id === id).map(s => s.daten)
+    if (u.heute?.ausgelassen && !eigene.length) continue
+    const soll = BESTAETIGT.includes(rueckmeldungen.get(id)) ? bestaetigtesSoll(u.soll || {}, eigene) : { ...u.soll }
+    delete soll.last_ab // „schwerer als …“ war ein einmaliger Schritt
+    if (u.notiz) aus.push({ art: 'hinweis', text: u.notiz.slice(0, 500) })
+    aus.push({ art: 'uebung', uebung_quelle: u.uebung_quelle, ...(u.uebung_id ? { uebung_id: u.uebung_id } : {}), name: u.name, soll })
+  }
+  return aus.slice(0, 60)
+}
+
+/**
+ * Art von Blöcken aus einer trainierten Einheit („Noch einmal“, „Als eigene Einheit behalten“): Grifftraining bleibt Grifftraining, sonst fiele
+ * die Prüfung der freien Griffarbeit für heute weg. vorlage: Daten der Vorlage von damals; ohne sie zeigt es eine freie Übung mit Hängen,
+ * Seite oder Griff des Boards.
+ */
+export const artAus = (bloecke, vorlage = null) => (vorlage?.art === 'grifftraining'
+  || bloecke.some(b => b.art === 'uebung' && (b.uebung_quelle || 'frei') === 'frei' && (b.soll?.intervall || b.soll?.board_seite || b.soll?.griff)) ? 'grifftraining' : 'einheit')
+
 /** Ist der Zeitbedarf eines Übungsblocks bekannt? Ohne Wiederholungen, Haltezeit oder Dauer: „Dauer offen“. */
-export const dauerBekannt = (soll = {}) => soll.wiederholungen != null || !!soll.wdh_saetze?.length || soll.dauer_s != null
+const dauerBekannt = (soll = {}) => soll.wiederholungen != null || !!soll.wdh_saetze?.length || soll.dauer_s != null
 
 /**
  * Dauer der ganzen Einheit wie beim Vorschlag (06_Eigene_Einheiten Schritt 3): fester Teil, je Übung blockMinuten, Wechsel
@@ -120,7 +163,7 @@ export const dauerBekannt = (soll = {}) => soll.wiederholungen != null || !!soll
  */
 export function vorlageDauer(bloecke = []) {
   const uebungen = bloecke.map((b, i) => ({ b, i })).filter(x => x.b.art === 'uebung')
-  let minuten = uebungen.length ? FIX_MINUTEN : 0
+  let minuten = 0
   const offen = []
   for (const { b, i } of uebungen) {
     if (!dauerBekannt(b.soll)) offen.push(i)
@@ -128,6 +171,8 @@ export function vorlageDauer(bloecke = []) {
   }
   minuten += Math.max(0, uebungen.length - 1) * WECHSEL_MINUTEN
   minuten += Math.ceil(bloecke.filter(b => b.art === 'pause').reduce((a, b) => a + (b.dauer_s || 0), 0) / 60)
+  // Der feste Teil (Aufwärmen, Aufbau, Ausklang) wächst wie beim Vorschlag mit der Länge der Einheit.
+  if (uebungen.length) minuten = mitFestemTeil(minuten).minuten
   return { minuten, offen }
 }
 
@@ -150,6 +195,17 @@ export function widersprueche(soll = {}) {
 }
 
 /**
+ * Wiederholungen aus dem Text eines Felds: eine Zahl für alle Sätze oder eine je Satz („10“, „10, 8, 6“, „10 + 8 + 6“). null: nicht lesbar,
+ * etwa eine Spanne („8 bis 12“) oder „3x8“; daraus wird nie still etwas anderes.
+ * @returns {number[] | null}
+ */
+export function wdhLesen(text) {
+  const s = String(text ?? '').trim().replace(/[\s,;+]+$/, '')
+  if (!s) return []
+  return /^\d+(?:[\s,;+]+\d+)*$/.test(s) ? s.split(/[\s,;+]+/).map(x => Math.min(1000, Number(x))).slice(0, 20) : null
+}
+
+/**
  * Kurze Version bei knapper Zeit (06_Eigene_Einheiten, Sonderfälle): Übungen von hinten entfernen, bis die Einheit in die
  * Minuten passt; mit einer Übung gehen die Hinweise und eine Pause direkt davor (ihr Aufbau). Vorbereitung früherer Blöcke
  * bleibt, die erste Übung nie. Ergebnis: {bloecke, entfernt: [Index], minuten} oder null (passt schon oder nie).
@@ -169,21 +225,31 @@ export function kurzeVersion(bloecke = [], minuten) {
   return null
 }
 
+/** Reihenfolge beim Tauschen: dieselbe Grundübung, dieselbe Bewegung, dieselben Bereiche, dieselbe Art Arbeit am selben Hauptbereich. */
+export const TAUSCH_STUFEN = ['grund', 'muster', 'bereiche', 'aehnlich']
+/** Wie nah eine andere Ausführung kommt: eine der TAUSCH_STUFEN, 'ziel' (nur dieselbe Zielart) oder null. */
+export function tauschStufe(aktuell, z) {
+  const a = aktuell.merkmale || aktuell.coach, b = z.merkmale || z.coach
+  if (aktuell.grund_id && z.grund_id === aktuell.grund_id) return 'grund'
+  if (!a?.bereiche?.length || !b?.bereiche?.length) return null
+  const klasse = (a.klasse ?? null) === (b.klasse ?? null), haupt = (m) => (m.haupt?.length ? m.haupt : m.bereiche)
+  const bewegung = (x, m) => musterVon({ grund_id: x.grund_id, coach: m }).muster
+  if (klasse && a.art && a.art === b.art && bewegung(aktuell, a) === bewegung(z, b)) return 'muster'
+  if (klasse && [...a.bereiche].sort().join() === [...b.bereiche].sort().join()) return 'bereiche'
+  if (a.art !== b.art) return null
+  return klasse && haupt(b).some(x => haupt(a).includes(x)) ? 'aehnlich' : 'ziel'
+}
 /**
- * Kandidaten für „Heute tauschen“ (06_Einheit §5): zuerst dieselbe Grundübung (nächstes Niveau zuerst), dann Ausführungen mit
- * denselben belasteten Bereichen; nie die aktuelle, nie für heute verworfene (kein Kreis). Eignung prüft der Aufrufer (Coach).
+ * Kandidaten für „Heute tauschen“ (06_Einheit §5): das Nächste zuerst, in jeder Stufe das ähnlichste Niveau; nie die aktuelle, nie
+ * für heute verworfene (kein Kreis). Eignung prüft der Aufrufer (Coach).
  * zeilen: Übersicht [{id, grund_id, level, merkmale|coach}]
  */
-export function tauschKandidaten(aktuell, zeilen, { verworfen = [], hoechstens = 12 } = {}) {
-  const aus = new Set([aktuell.id, ...verworfen])
-  const m = (z) => z.merkmale || z.coach || null
-  const bereiche = (z) => [...(m(z)?.bereiche || [])].sort().join(',')
-  const level = aktuell.level ?? 0
-  const gleicheGrund = aktuell.grund_id ? zeilen.filter(z => z.grund_id === aktuell.grund_id && !aus.has(z.id))
-    .sort((a, b) => Math.abs((a.level ?? 0) - level) - Math.abs((b.level ?? 0) - level) || (a.level ?? 0) - (b.level ?? 0)) : []
-  const b0 = bereiche(aktuell)
-  const gleicheBereiche = b0 ? zeilen.filter(z => !aus.has(z.id) && z.grund_id !== aktuell.grund_id && bereiche(z) === b0 && (m(z)?.klasse ?? null) === (m(aktuell)?.klasse ?? null)) : []
-  return [...gleicheGrund, ...gleicheBereiche].slice(0, hoechstens).map(z => z.id)
+export function tauschKandidaten(aktuell, zeilen, { verworfen = [], hoechstens = 12, stufen = TAUSCH_STUFEN } = {}) {
+  const aus = new Set([aktuell.id, ...verworfen]), level = aktuell.level ?? 0
+  // Bei derselben Bewegung geht dieselbe Richtung vor: für den Latzug erst der Klimmzug, dann das Rudern.
+  const linie = (z) => musterVon({ grund_id: z.grund_id, coach: z.merkmale || z.coach }).linie, hier = linie(aktuell)
+  return zeilen.filter(z => !aus.has(z.id)).map(z => ({ id: z.id, rang: stufen.indexOf(tauschStufe(aktuell, z)), quer: linie(z) === hier ? 0 : 1, level: z.level ?? 0 })).filter(x => x.rang >= 0)
+    .sort((a, b) => a.rang - b.rang || a.quer - b.quer || Math.abs(a.level - level) - Math.abs(b.level - level) || a.level - b.level).slice(0, hoechstens).map(x => x.id)
 }
 
 /**
@@ -193,7 +259,27 @@ export function tauschKandidaten(aktuell, zeilen, { verworfen = [], hoechstens =
  */
 export function tauschSoll(zeile) {
   const dos = (zeile?.merkmale || zeile?.coach)?.dosierung
-  return (dos ? sollAusStufe(dos, 'leicht', { hoechstens_saetze: 1 }) : null) || {}
+  return (dos ? sollAusStufe(dos, 'leicht', { hoechstens_saetze: 1 }) : null) || eigenesSoll(zeile) || {}
+}
+/** Vorgabe aus den Angaben zu einer eigenen Übung (Sätze, Wiederholungen oder Dauer, Pause, je Seite); ohne Angaben null. */
+function eigenesSoll(zeile) {
+  const x = zeile?.training
+  if (!x?.wiederholungen && !x?.dauer_s) return null
+  return { saetze: x.saetze || 1, ...(x.wiederholungen ? { wiederholungen: x.wiederholungen } : { dauer_s: x.dauer_s }),
+    ...(x.pause_s === undefined || x.pause_s === null ? {} : { pause_s: x.pause_s }), ...(zeile.coach?.seitenweise ? { seitenweise: true } : {}) }
+}
+/**
+ * Vorgabe einer Übung, die eben in eine Vorlage kommt: leichte Stufe des Katalogs mit zwei Sätzen, bei eigenen Übungen ihre
+ * Angaben, sonst 2 × 8. Beim Grifftraining bleibt die Haltezeit offen (06_Grifftraining: nie eine automatische Menge).
+ */
+export function vorlageSoll(zeile, griff = false) {
+  if (griff) return { saetze: 1 }
+  const dos = (zeile?.merkmale || zeile?.coach)?.dosierung, soll = dos && sollAusStufe(dos, 'leicht', { hoechstens_saetze: 2 })
+  if (!soll) return eigenesSoll(zeile) || { saetze: 2, wiederholungen: 8 }
+  // Eine Dauer in Minuten bleibt ein Durchgang
+  if (dos.messgroesse === 'dauer_min') return { ...soll, saetze: 1 }
+  const pause_s = soll.pause_s ?? dos.stufen.leicht.pause_s
+  return { ...soll, saetze: Math.max(2, soll.saetze), ...(pause_s == null ? {} : { pause_s }) }
 }
 
 /**
@@ -207,23 +293,6 @@ export function zuSchwerBetroffen(schwer, offene, merkmale) {
     const m = merkmale(eu)
     return m && m.klasse !== 'leicht' && (m.bereiche || []).some(b => m0.bereiche.includes(b))
   }).map(eu => eu.id)
-}
-
-/**
- * Zusammenfassung am Ende (06_Einheit §5): bestätigte Übungen, zu schwer, zu einfach, ausgelassen, ohne Rückmeldung.
- * uebungen: [{id, daten: {name, heute}}], rueckmeldungen: Map eu-id → wert, saetze: Map eu-id → Anzahl.
- */
-export function zusammenfassung(uebungen, rueckmeldungen, saetze = new Map()) {
-  const z = { bestaetigt: 0, zu_schwer: [], zu_einfach: [], ausgelassen: 0, ohne: 0 }
-  for (const u of uebungen) {
-    const w = rueckmeldungen.get(u.id)
-    if (w === 'erledigt') z.bestaetigt++
-    else if (w === 'zu_einfach') { z.bestaetigt++; z.zu_einfach.push(u.daten.name) }
-    else if (w === 'zu_schwer') z.zu_schwer.push(u.daten.name)
-    else if (u.daten.heute?.ausgelassen && !(saetze.get(u.id) > 0)) z.ausgelassen++
-    else z.ohne++
-  }
-  return z
 }
 
 /**

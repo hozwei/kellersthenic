@@ -87,18 +87,20 @@ test('Pflicht: Passwort, Pflichtseite mit nur nötigen Routen, Einrichten, danac
   assert.match([].concat(z.headers['set-cookie']).find(x => x.startsWith('ksz=')), /HttpOnly/i)
   assert.equal((await roh(app, 'GET', '/api/v1/ich', { cookie: zc })).status, 401, 'Zwischenschritt ist keine Sitzung')
   uhrVor()
-  const ok = await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: zc, daten: { code: TOTP.hotp(key, TOTP.schritt()) } })
+  // Den Zeitschritt einmal merken: Springt die Uhr zwischen zwei Anfragen weiter, wäre „derselbe Code“ sonst schon der nächste.
+  const nr = TOTP.schritt()
+  const ok = await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: zc, daten: { code: TOTP.hotp(key, nr) } })
   assert.equal(ok.status, 200)
   assert.equal(ok.json.totp, true)
   assert.equal(ok.json.totp_einrichten, false)
   assert.ok(ok.cookie)
   // derselbe Zwischenschritt gilt nur einmal
-  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: zc, daten: { code: TOTP.hotp(key, TOTP.schritt() + 1) } })).json.fehler, 'anmeldung.schritt_abgelaufen')
+  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: zc, daten: { code: TOTP.hotp(key, nr + 1) } })).json.fehler, 'anmeldung.schritt_abgelaufen')
   // derselbe Code nicht noch einmal (neuer Zwischenschritt, gleicher Zeitschritt)
   const z2 = await roh(app, 'POST', '/api/v1/anmeldung', { daten: { name: 'chef', passwort: 'Eigenes-Passwort-2' } })
-  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(z2), daten: { code: TOTP.hotp(key, TOTP.schritt()) } })).json.fehler, 'anmeldung.code_falsch', 'Code nur einmal (ASVS 6.5.1)')
+  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(z2), daten: { code: TOTP.hotp(key, nr) } })).json.fehler, 'anmeldung.code_falsch', 'Code nur einmal (ASVS 6.5.1)')
   // ein älterer Code als der zuletzt angenommene auch nicht
-  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(z2), daten: { code: TOTP.hotp(key, TOTP.schritt() - 1) } })).json.fehler, 'anmeldung.code_falsch')
+  assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { cookie: schritt(z2), daten: { code: TOTP.hotp(key, nr - 1) } })).json.fehler, 'anmeldung.code_falsch')
   // ohne Zwischenschritt
   assert.equal((await roh(app, 'POST', '/api/v1/anmeldung/code', { daten: { code: '123456' } })).json.fehler, 'anmeldung.schritt_abgelaufen')
   // Zwischenschritt abgelaufen

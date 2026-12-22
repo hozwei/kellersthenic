@@ -52,7 +52,7 @@ Kellersthenic runs as two containers from **one** Compose file: `kellersthenic` 
 
    Do not cache responses and do not set a Content-Security-Policy of your own; the app brings its own security headers. Uploads are at most 4 MB (the app's sync).
 
-6. **Sign in:** open `https://sport.example.org`, sign in with the first admin and the password from the log, set a password of your own (at least 10 characters) and set up the second factor: scan the QR code with an authenticator app (e.g. the phone's password app, Aegis, 2FAS), confirm with a code and keep the 10 recovery codes in a safe place. Then tick under **Geräte** what you train with (all equipment is already there to choose from) and set up users ([Administration](administration.md)).
+6. **Sign in:** open `https://sport.example.org`, sign in with the first admin and the password from the log, set a password of your own (at least 10 characters) and set up the second factor: scan the QR code with an authenticator app (e.g. the phone's password app, Aegis, 2FAS), confirm with a code and keep the 10 recovery codes in a safe place. The app then asks for your goal, equipment (all of it is already there to choose from) and experience. You create users under **Mehr → Benutzer** ("More → Users", [Administration](administration.md)).
 
 Check the state: `curl https://sport.example.org/api/v1/gesundheit` answers `{"ok":true,"version":"…"}`. The container reports the same state to Docker (`docker compose ps` shows `healthy`).
 
@@ -108,7 +108,7 @@ All settings are environment variables of the `kellersthenic` service. Values co
 | `KS_OIDC_ALG` | no | `RS256` | Signature algorithm of the ID token; the app verifies the signature with the provider's keys. Asymmetric algorithms only (`RS256`, `PS256`, `ES256`, `EdDSA` …). |
 | `KS_OIDC_SITZUNG_TAGE` | no | `14` | After this many days a session that started via OIDC ends and the app sends the person to sign in at the provider (1–90). A blocked account or a group left takes effect at the latest then. |
 | `KS_OIDC_SCOPE` | no | `openid profile email groups` | Requested scopes. |
-| `KS_OIDC_NAME` | no | `Nextcloud` | Label of the "Sign in with …" button. |
+| `KS_OIDC_NAME` | no | `Nextcloud` | Name on the button „Mit … anmelden“ ("Sign in with …"). |
 
 For development and tests only: `KS_KATALOG_ORDNER`, `KS_MODELLE_ORDNER`, `KS_SICHERUNG_ORDNER`, `KS_PG_BIN`, `KS_OIDC_UNSICHER_HTTP`. In the image, the catalog, 3D files and backup folder are fixed.
 

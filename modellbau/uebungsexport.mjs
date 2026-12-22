@@ -1,3 +1,6 @@
+import {wandBauen} from './wand.mjs'
+import {vorfussStellen} from './vorfuss.mjs'
+import {ballensohlen} from './sohlenbogen.mjs'
 // Übungsdateien (Fassung 1) aus den geprüften Szenen-GLBs schreiben und
 // gegen das Original prüfen. Format: Uebungsformat.md
 // Aufruf: node uebungsexport.mjs [szene,…]   ohne Angabe alle Szenen aus
@@ -16,7 +19,9 @@ import {dateiLesen,uebungAufbauen,UEBUNG_VERSION} from './uebungsdatei.mjs'
 globalThis.self??=globalThis
 const ordner=path.dirname(fileURLToPath(import.meta.url))
 const basis=path.join(ordner,'../Ansichten/')
-const RATE=60,RASTER=2e-5,NORMALEN=127,SKALA_ORT=1e4,SKALA_DREH=32767,FEIN_SKALA=1e6
+let RATE=60
+export const abtastung=r=>{RATE=r}
+const RASTER=+(process.env.RASTER||2e-5),NORMALEN=+(process.env.NORMALEN||127),SKALA_ORT=1e4,SKALA_DREH=32767,FEIN_SKALA=1e6
 
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 export const roh=async p=>{const b=await fs.readFile(basis+p);return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
@@ -100,6 +105,31 @@ export async function exportieren(szeneId){
   const grund=(await einlesen(basisDatei)).scene
   scene.updateMatrixWorld(true);grund.updateMatrixWorld(true)
   const haut=scene.getObjectByName('Koerper'),ghaut=grund.getObjectByName('Koerper')
+  // Alte Szenen behalten ihre ursprüngliche Sohle. Für neue Clips die
+  // Grundfigur vor dem Punktvergleich mit demselben Bogen ausstatten.
+  const abrollsohle=!!scene.getObjectByName('SchuhL')?.children[0]?.userData.abrollsohle
+  if(abrollsohle)ballensohlen(ghaut)
+  const vorfuss={}
+  for(const seite of ['L','R']){
+    const w=scene.getObjectByName('Schuh'+seite)?.userData.vorfuss
+    if(!w)continue
+    if(![w.y,w.z,w.winkel].every(Number.isFinite))throw Error(szeneId+' · Vorfußdaten fehlen')
+    vorfuss[seite]=w
+  }
+  if(Object.keys(vorfuss).length)vorfussStellen(ghaut,figur==='weiblich',vorfuss)
+  const wandnetz=scene.getObjectByName('Wand')
+  const wand=wandnetz?.userData.wand
+  if(wandnetz){
+    if(!wand||!['x','z'].includes(wand.achse)||![1,-1].includes(wand.richtung)||!Number.isFinite(wand.ort))throw Error(szeneId+' · Wanddaten fehlen')
+    const soll=meshes(wandBauen(wand)),ist=meshes(wandnetz)
+    if(ist.length!==soll.length)throw Error(szeneId+' · Wandteile fehlen')
+    for(const [j,m] of ist.entries()){
+      const n=soll[j]
+      if(m.name!==n.name||!gleich(m.geometry.attributes.position.array,n.geometry.attributes.position.array)
+        ||!gleich(m.geometry.index.array,n.geometry.index.array)||m.matrixWorld.elements.some((x,i)=>Math.abs(x-n.matrixWorld.elements[i])>1e-6))
+        throw Error(szeneId+' · Wandgeometrie weicht ab')
+    }
+  }
   for(const a of ['position','normal','color'])
     if(!gleich(haut.geometry.attributes[a].array,ghaut.geometry.attributes[a].array))throw Error(szeneId+' · Körper ist nicht die Grundfigur ('+a+')')
   if(!gleich(haut.geometry.index.array,ghaut.geometry.index.array))throw Error(szeneId+' · Dreiecke weichen ab')
@@ -107,7 +137,8 @@ export async function exportieren(szeneId){
   if(!gleich(knochen.map(k=>k.name),ghaut.skeleton.bones.map(k=>k.name)))throw Error(szeneId+' · Skelett weicht ab')
   // Figurteil: alle Wurzelkinder der Grundfigur. Rest sind Gerätehüllen.
   const figurNamen=new Set(grund.children.map(o=>o.name))
-  const huellen=scene.children.filter(o=>!figurNamen.has(o.name))
+  const blick=scene.getObjectByName('Blicksignal')
+  const huellen=scene.children.filter(o=>!figurNamen.has(o.name)&&o!==blick&&o!==wandnetz)
   const figurTeil=scene.children.filter(o=>figurNamen.has(o.name))
   const fm=figurTeil.flatMap(meshes),gm=grund.children.flatMap(meshes)
   if(fm.length!==gm.length)throw Error(szeneId+' · Netze der Figur weichen ab')
@@ -150,8 +181,8 @@ export async function exportieren(szeneId){
   const fo=formenKodieren(haut.geometry,szeneId),{F,m}=fo
   // Bewegung
   const clip=animations[0]
-  const bw=bewegungKodieren(clip,F,knoten=>knochen.some(k=>k.name===knoten)||geraete.some(gr=>gr.teile.some(([,n])=>n===knoten)),szeneId)
-  const kopf={format:'boulder-uebung',version:UEBUNG_VERSION,id,figur,
+  const bw=bewegungKodieren(clip,F,knoten=>knochen.some(k=>k.name===knoten)||Boolean(blick?.getObjectByName(knoten))||geraete.some(gr=>gr.teile.some(([,n])=>n===knoten)),szeneId)
+  const kopf={format:'boulder-uebung',version:UEBUNG_VERSION,id,figur,...(blick?{blicksignal:1}:{}),...(wand?{wand}:{}),...(Object.keys(vorfuss).length?{vorfuss}:{}),...(abrollsohle?{abrollsohle:1}:{}),
     quelle:{datei:quelleDatei,sha256:sha(qb)},basis:{datei:basisDatei,sha256:sha(bb)},bindung,namen,
     knochen:knochen.length,formen:{netz:'Koerper',anzahl:F,punkte:m,raster:RASTER,normalen:NORMALEN},geraete,
     clip:bw.clip}
@@ -247,6 +278,10 @@ export async function vergleichen(szeneId,inhalt,original){
   paare.ma.clipAction(original.animations[0]).play();paare.mb.clipAction(neu.animations[0]).play()
   const ha=original.scene.getObjectByName('Koerper'),hb=neu.scene.getObjectByName('Koerper')
   const geraetA=[],geraetB=[]
+  for(const name of [...(neu.kopf.wand?['Wand']:[]),...Object.keys(neu.kopf.vorfuss||{}).map(k=>'Schuh'+k)]){
+    geraetA.push(...meshes(original.scene.getObjectByName(name)))
+    geraetB.push(...meshes(neu.scene.getObjectByName(name)))
+  }
   for(const g of neu.kopf.geraete){geraetA.push(...meshes(original.scene.getObjectByName(g.huelle)));geraetB.push(...meshes(neu.scene.getObjectByName(g.huelle)))}
   if(geraetA.length!==geraetB.length)throw Error(szeneId+' · Geräteteile fehlen')
   const zt=original.animations[0].tracks.find(t=>t.name.endsWith('.morphTargetInfluences')).times
@@ -298,7 +333,9 @@ export async function aktuellPruefen(){
     if(b.length!==e.bytes)throw Error('szenen.js veraltet · '+s)
     const {kopf}=dateiLesen(zlib.gunzipSync(b))
     const pruefe=async(d,h,gz)=>{if(!existsSync(basis+d))throw Error(s+' · fehlt '+d);if(sha(await entpackt(d))!==h&&!(gz===false&&sha(await fs.readFile(basis+d))===h))throw Error(s+' · veraltet gegenüber '+d+' (node uebungsexport.mjs '+s+')')}
-    await pruefe(kopf.quelle.datei,kopf.quelle.sha256,false)
+    // ohne_szene (appuebungen.mjs): Die GLB-Szene ist nach dem Vergleich gelöscht worden (50 MB je Figur).
+    if(e.ohne_szene){if(e.quelle!==kopf.quelle.sha256)throw Error(s+' · Quelle in szenen.js weicht ab')}
+    else await pruefe(kopf.quelle.datei,kopf.quelle.sha256,false)
     await pruefe(kopf.basis.datei,kopf.basis.sha256,false)
     await pruefe(kopf.bindung.datei,kopf.bindung.sha256)
     for(const g of kopf.geraete)await pruefe(g.datei,g.sha256,false)

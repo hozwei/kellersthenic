@@ -1,9 +1,8 @@
-// Coach im Server (Konzept Abschnitt 6, Fachkonzept 1.7): plant mit Netz aus den Daten in der Datenbank mit demselben Code
+// Coach im Server (Konzept Abschnitt 6, Fachkonzept 1.8): plant mit Netz aus den Daten in der Datenbank mit demselben Code
 // wie die App (gemeinsam/coach/), speichert die Entscheidung als Zeile `entscheidung` (abgeglichen wie alle Daten) und gibt
 // sie zurück. Die App startet daraus eine Einheit mit Quelle „coach“, die ohne Netz zu Ende läuft.
-import { transaktion } from '../db.js'
 import { Fehler } from '../hilfen.js'
-import { ausgabe, benutzerSperre } from './abgleich.js'
+import { KATALOG_ID, ausgabe, fuerPerson } from './abgleich.js'
 import { bewertungLesen, statusJeOrt } from './katalog.js'
 import { entscheide, eingabeAusZeilen, lokal, zoneGueltig, VERLAUF_TAGE } from '../../gemeinsam/coach/index.js'
 import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
@@ -28,7 +27,8 @@ export async function zeilenLesen(db, ich) {
     satz: `SELECT s.* FROM satz s JOIN einheit_uebung u ON u.id = s.einheit_uebung_id JOIN einheit e ON e.id = u.einheit_id WHERE s.benutzer_id = $1 AND s.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,
     rueckmeldung: `SELECT r.* FROM rueckmeldung r JOIN einheit_uebung u ON u.id = r.id JOIN einheit e ON e.id = u.einheit_id WHERE r.benutzer_id = $1 AND r.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,
     test_ergebnis: `SELECT * FROM test_ergebnis WHERE benutzer_id = $1 AND geloescht_am IS NULL AND gemessen_am >= now() - interval '${TAGE} days'`,
-    coach_zustand: 'SELECT * FROM coach_zustand WHERE benutzer_id = $1 AND geloescht_am IS NULL',
+    // Notizen und Favoriten braucht der Coach nicht
+    coach_zustand: `SELECT * FROM coach_zustand WHERE benutzer_id = $1 AND geloescht_am IS NULL AND schluessel !~ '^(notiz|favorit):'`,
     entscheidung: `SELECT d.* FROM entscheidung d JOIN einheit e ON e.id = d.einheit_id WHERE d.benutzer_id = $1 AND d.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`
   }
   const z = {}
@@ -100,9 +100,11 @@ export default async function (app) {
       body: { type: 'object', required: ['aktion', 'zone'], additionalProperties: false, properties: {
         aktion: { enum: ['vorschlag', 'test', 'verlauf'] }, minuten: { type: ['integer', 'null'], minimum: 0, maximum: 600 },
         ort_id: { ...UUID, type: ['string', 'null'] }, ziel_id: { ...UUID, type: ['string', 'null'] }, zone: { type: 'string', maxLength: 64 },
+        // „Andere Einheit“: diese Übungen treten für diese Anfrage zurück
+        andere: { type: 'array', maxItems: 60, uniqueItems: true, items: { type: 'string', pattern: KATALOG_ID } },
         heute: { type: 'object', additionalProperties: false, properties: {
           frei: { type: 'boolean' }, akute_beschwerden: { type: 'boolean' }, ausnahme: { enum: ['training_heute', 'test_heute'] },
-          notiz: { type: 'string', maxLength: 300, pattern: '^[^\\u0000]*$' },
+          notiz: { type: 'string', maxLength: 300, pattern: '^[^\\u0000]*$' }, ruhig: { type: 'boolean' },
           muede: { type: 'array', maxItems: 8, uniqueItems: true, items: { enum: ['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf', 'allgemein'] } } } } } },
       response: { 200: { type: 'object', properties: { entscheidung: { type: 'object', additionalProperties: true } } } }
     }
@@ -132,8 +134,7 @@ export default async function (app) {
     // Mehrere Orte und keiner gewählt: erst den Ort erfragen, damit eine Einheit nicht Keller und Garten mischt (08).
     const ortFehlt = !b.ort_id && orte.filter(o => o.id).length > 1
     const { rows: [k] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
-    return transaktion(pool, async (c) => {
-      await benutzerSperre(c, ich)
+    return fuerPerson(pool, ich, async (c) => {
       // Erst zählen, dann lesen (dieselben Bedingungen wie zeilenLesen)
       const { rows: [m] } = await c.query(`SELECT
           (SELECT count(*) FROM einheit_uebung u JOIN einheit e ON e.id = u.einheit_id WHERE u.benutzer_id = $1 AND u.geloescht_am IS NULL
@@ -144,7 +145,7 @@ export default async function (app) {
       const z = await zeilenLesen(c, ich)
       const jetzt = new Date().toISOString()
       const d = { ...entscheide(eingabeAusZeilen(z, { uebungen, verfuegbar, version: k?.wert.version ?? null, jetzt, zone: b.zone, anfrage: { ...b, ort_fehlt: ortFehlt } })),
-        ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, anfrage: { aktion: b.aktion, minuten: b.minuten ?? null, ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, heute: b.heute || {} } }
+        ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, anfrage: { aktion: b.aktion, minuten: b.minuten ?? null, ort_id: b.ort_id ?? null, ziel_id: b.ziel_id ?? null, heute: b.heute || {}, ...(b.andere?.length ? { andere: b.andere } : {}) } }
       // Nur ein offener Vorgang je Tag (08, Abschnitt 4): eine neue Anfrage ist eine neue Fassung desselben offenen Vorschlags.
       const { rows: offen } = await c.query(`SELECT id, zeit FROM entscheidung WHERE benutzer_id = $1 AND geloescht_am IS NULL AND einheit_id IS NULL
           AND zurueckgezogen_am IS NULL AND zeit >= now() - interval '36 hours' ORDER BY zeit DESC`, [ich])

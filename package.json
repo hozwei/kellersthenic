@@ -1,6 +1,6 @@
 {
   "name": "kellersthenic",
-  "version": "0.11.4",
+  "version": "0.12.0",
   "description": "Offene Plattform für den Sport zuhause",
   "license": "MIT",
   "private": true,
@@ -20,22 +20,22 @@
   "dependencies": {
     "@fastify/cookie": "11.1.6",
     "@fastify/helmet": "13.2.1",
-    "@fastify/rate-limit": "11.3.0",
+    "@fastify/rate-limit": "11.3.1",
     "@fastify/static": "11.0.0",
     "fastify": "5.12.10",
     "fflate": "0.8.4",
     "fontkit": "3.1.1",
     "openid-client": "6.9.1",
     "pdfkit": "0.21.0",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "preact": "11.3.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "esbuild": "0.28.2",
     "oidc-provider": "9.16.2",
-    "preact": "11.3.0",
-    "qrcode-generator": "2.0.4",
     "typescript": "7.1.2"
   }
 }

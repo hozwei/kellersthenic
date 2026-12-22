@@ -8,7 +8,8 @@ export const SPRACHEN = Object.fromEntries(readdirSync(ORDNER).filter(n => n.end
 
 export function t(schluessel, werte = {}, sprache = 'de') {
   const text = (Object.hasOwn(SPRACHEN, sprache) ? SPRACHEN[sprache][schluessel] : undefined) ?? SPRACHEN.de[schluessel] ?? schluessel
-  return text.replace(/\{(\w+)\}/g, (_, k) => (k in werte ? String(werte[k]) : `{${k}}`))
+  // Endet ein Wert mit Punkt („17.12.“), kommt am Satzende kein zweiter dazu (wie web/src/sprache.js).
+  return text.replace(/\{(\w+)\}(\.(?!\.))?/g, (_, k, punkt = '') => { const w = k in werte ? String(werte[k]) : `{${k}}`; return punkt && w.endsWith('.') ? w : w + punkt })
 }
 
 /** Erste Sprache aus Accept-Language, für die es eine Datei gibt; sonst Deutsch. */

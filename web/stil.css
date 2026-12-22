@@ -1,555 +1,712 @@
-/* Kellersthenic (Steuerung Nr. 3c2, 20.12.2026; Farben seit 21.12.2026 je Bereich nach der CI, siehe „Bereichsfarben“): Logo Indigo
-   #190C41 und Lila #B694FF wie die 3D-Ansicht (Ansichten/stil.css). Atmung: Einatmen Blau, Ausatmen Orange. Navigation auf dem Handy als Leiste unten, ab 900 px
-   eine Kopfzeile. */
+/* Kellersthenic: „Ein Schritt nach dem anderen“. Jede Seite beginnt mit einer farbigen Bühne, die genau eine Frage stellt oder eine Antwort
+   gibt; darunter steht, womit man handelt, danach, was man nachsehen kann. Der eine Hauptknopf liegt immer am Daumen.
+   Ordnung: 1 Grundgerüst, 2 Bühne, 3 Eingabe und Weiteres, 4 Knöpfe, 5 Wahl, 6 Posten, 7 Route, 8 Tagesband, 9 Satz und Uhr, 10 Antworten,
+   11 Monat und Tagebuch, 12 Verlauf und Übungen, 13 Felder und Meldungen, 14 Blatt von unten, 15 Fußleiste, 17 Übrige Bausteine
+   (Listen, Tabellen, Kurven, 3D-Ansicht, Timer), 16 Schreibtisch ab 900 px (steht am Ende, weil er die anderen ändert).
+   Abstände nur --a1 bis --a6 (4, 8, 12, 16, 20, 24 px). Die Farben je Bereich erzeugt werkzeuge/bereichsfarben.py. */
 @font-face { font-family: Manrope; src: url("./schrift/Manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 :root {
-  --nacht: #190C41; --nacht2: #2A1B5E; --marke: #B694FF; --lila2: #EDE5FF; --fokus: #7A52E0;
-  --grund: #F2F1F7; --text: #1B1530; --akzent: #190C41; --auf-akzent: #fff; --flaeche: #fff; --feld: #F2EFF6; --leise: #655E7A; --rand: #E4E0EA;
-  --fehler: #A02520; --gut: #08614A;
-  --ein: #3D9BE9; --ein-hg: #E3F0FC; --aus: #E8873A; --aus-hg: #FDEBDB; --ruhe-hg: #EFEDF4;
-  /* Ränder bedienbarer Elemente (Knöpfe, Felder) mit mindestens 3:1 zur Fläche (WCAG 1.4.11); Marke „mit deinen Geräten“ */
-  --rand-stark: #857E96; --ok-hg: #EDE5FF; --ok-text: #190C41;
-  --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23655E7A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23655E7A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
-  /* Abstände: ein Maß für alles (4, 8, 12, 16, 20, 24 px) */
   --a1: .25rem; --a2: .5rem; --a3: .75rem; --a4: 1rem; --a5: 1.25rem; --a6: 1.5rem;
-  --kopf: var(--nacht); --kopf-rand: transparent; --kopf-text: #D9D2F2;
+  --fehler: #A02520; --gut: #08614A;
+  /* Atmung wie in der 3D-Ansicht: Einatmen Blau, Ausatmen Orange */
+  --ein: #3D9BE9; --ein-hg: #E3F0FC; --aus: #E8873A; --aus-hg: #FDEBDB;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  /* Dunkel: Grundwerte, falls kein Bereich gesetzt ist; die Bereichsfarben unten haben Vorrang. Lila nur für Hauptknopf, aktive
-     Navigation und Marken; Ränder bedienbarer Elemente mit mindestens 3:1 */
-  :root { --grund: #0B0B0D; --text: #F4F4F5; --akzent: #B694FF; --auf-akzent: #190C41; --flaeche: #1A1A1E; --feld: #27272B; --leise: #ACACB4; --rand: #34343A;
-    --rand-stark: #77777F; --fehler: #FFB5AD; --gut: #82E5C7; --lila2: #2C2640; --ok-hg: #2C2640; --ok-text: #D8CCFF;
-    --ein-hg: #173252; --aus-hg: #4A2A12; --ruhe-hg: #27272B; --kopf: #1A1A1E; --kopf-rand: #34343A; --kopf-text: #D4D4D8;
-    --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B1ABC1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B1ABC1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root { --fehler: #FFB5AD; --gut: #82E5C7; --ein-hg: #173252; --aus-hg: #4A2A12; }
 }
 /* Bereichsfarben der CI (Heute grün, Training indigo, Übungen blau, Fortschritt türkis, Profil und Coach violett):
    aus Fläche, Text und Akzent je Modus abgeleitet (Linie 14–16 % Text, gedämpft 73 %, sanfte Fläche 14 % Akzent; Rand bedienbarer
-   Elemente so stark, dass er mindestens 3,2:1 erreicht). Erzeugt mit werkzeuge/bereichsfarben.py. Der Bereich steht in data-bereich an <html>. */
-:root[data-bereich=heute] { --grund: #F6F7F1; --flaeche: #FCFDFB; --feld: #F4F6F4; --rand: #D6DBD5; --rand-stark: #7C8B86; --text: #142F2B; --leise: #516560; --akzent: #006C55; --auf-akzent: #F6F7F1; --marke: #006C55; --fokus: #006C55; --lila2: #D9E9E4; --ok-hg: #D9E9E4; --ok-text: #006C55; --ruhe-hg: #F4F6F4; --kopf: #F6F7F1; --kopf-rand: #D6DBD5; --kopf-text: #364D49; --akzent2: #006C11; --panel: #E2ECE5; --soft: #D9E9E4; --sek: #E5E8E2; --schein: rgba(0, 108, 85, 0.16); --held1: #1C6B3F; --held2: #0B413B; --held-text: #EEF5EB; --held-leise: #D1E2D3; --held-knopf: #92E9B9; --held-knopf2: #A2E992; --held-knopf-text: #18201E; --funke: #9A4508; --funke-flaeche: #F3B666; --kontrast: #FF9A5C; --kontrast2: #FF6F61; --auf-kontrast: #15121C; --kontrast-text: #965B37; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23516560' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23516560' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-:root[data-bereich=training] { --grund: #E8ECF5; --flaeche: #F8F9FC; --feld: #F0F1F5; --rand: #CBCFDB; --rand-stark: #808499; --text: #191D3E; --leise: #51556F; --akzent: #4E42C8; --auf-akzent: #E8ECF5; --marke: #4E42C8; --fokus: #4E42C8; --lila2: #E0DFF5; --ok-hg: #E0DFF5; --ok-text: #4E42C8; --ruhe-hg: #F0F1F5; --kopf: #E8ECF5; --kopf-rand: #CBCFDB; --kopf-text: #383C59; --akzent2: #9542C8; --panel: #DCDEF1; --soft: #E0DFF5; --sek: #D8DCE7; --schein: rgba(78, 66, 200, 0.16); --held1: #301C78; --held2: #0B1441; --held-text: #F5F6FF; --held-leise: #D9D7EC; --held-knopf: #C0AFFF; --held-knopf2: #EBAFFF; --held-knopf-text: #131628; --funke: #9A4508; --funke-flaeche: #F3B666; --kontrast: #FFC94A; --kontrast2: #FF9F43; --auf-kontrast: #15121C; --kontrast-text: #6E5620; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2351556F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2351556F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-:root[data-bereich=uebungen] { --grund: #F3F6FA; --flaeche: #FBFCFE; --feld: #F3F5F7; --rand: #D4D9E0; --rand-stark: #7C8998; --text: #132941; --leise: #4F6073; --akzent: #1458AD; --auf-akzent: #F3F6FA; --marke: #1458AD; --fokus: #1458AD; --lila2: #DBE5F3; --ok-hg: #DBE5F3; --ok-text: #1458AD; --ruhe-hg: #F3F5F7; --kopf: #F3F6FA; --kopf-rand: #D4D9E0; --kopf-text: #35485D; --akzent2: #1476AD; --panel: #E1E9F4; --soft: #DBE5F3; --sek: #E2E7EC; --schein: rgba(20, 88, 173, 0.16); --held1: #1C4F78; --held2: #0B1841; --held-text: #EDF6FF; --held-leise: #D0DFEC; --held-knopf: #88CAFF; --held-knopf2: #88FFFC; --held-knopf-text: #18232E; --funke: #9A4508; --funke-flaeche: #F3B666; --kontrast: #FFB347; --kontrast2: #FF7F50; --auf-kontrast: #15121C; --kontrast-text: #875E26; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6073' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6073' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-:root[data-bereich=fortschritt] { --grund: #EDF9F9; --flaeche: #FAFDFD; --feld: #F2F6F6; --rand: #CEDEDF; --rand-stark: #6F8D90; --text: #103B40; --leise: #4C6E72; --akzent: #007278; --auf-akzent: #EDF9F9; --marke: #007278; --fokus: #007278; --lila2: #D7EAEA; --ok-hg: #D7EAEA; --ok-text: #007278; --ruhe-hg: #F2F6F6; --kopf: #EDF9F9; --kopf-rand: #CEDEDF; --kopf-text: #31585C; --akzent2: #007842; --panel: #DAEEEF; --soft: #D7EAEA; --sek: #DCEBEB; --schein: rgba(0, 114, 120, 0.16); --held1: #1A716D; --held2: #0B3141; --held-text: #ECFFFF; --held-leise: #CFEBEB; --held-knopf: #53E3DC; --held-knopf2: #53E394; --held-knopf-text: #092529; --funke: #9A4508; --funke-flaeche: #F3B666; --kontrast: #FF8FA3; --kontrast2: #FFB36B; --auf-kontrast: #15121C; --kontrast-text: #965560; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234C6E72' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234C6E72' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-:root[data-bereich=profil], :root:not([data-bereich]) { --grund: #F5F2FA; --flaeche: #FCFBFE; --feld: #F5F3F7; --rand: #D8D5E0; --rand-stark: #8B8598; --text: #29213E; --leise: #605971; --akzent: #644098; --auf-akzent: #F5F2FA; --marke: #644098; --fokus: #644098; --lila2: #E7E1F0; --ok-hg: #E7E1F0; --ok-text: #644098; --ruhe-hg: #F5F3F7; --kopf: #F5F2FA; --kopf-rand: #D8D5E0; --kopf-text: #48405A; --akzent2: #964098; --panel: #E9E4F2; --soft: #E7E1F0; --sek: #E6E2EC; --schein: rgba(100, 64, 152, 0.16); --held1: #3F1C78; --held2: #0B0C41; --held-text: #FAF6FF; --held-leise: #E0D7EC; --held-knopf: #CEB0FF; --held-knopf2: #FBB0FF; --held-knopf-text: #201C2B; --funke: #9A4508; --funke-flaeche: #F3B666; --kontrast: #D9F84A; --kontrast2: #8EF26B; --auf-kontrast: #15121C; --kontrast-text: #5E6B20; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23605971' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23605971' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+   Elemente so stark, dass er mindestens 3,2:1 erreicht; held1 und held2: Verlauf der Bühne; kontrast: Gegenfarbe aus dem Farbkreis). Erzeugt mit werkzeuge/bereichsfarben.py. Der Bereich steht in data-bereich an <html>. */
+:root[data-bereich=heute] { --grund: #EEF6F2; --flaeche: #FAFCFB; --feld: #F2F5F4; --rand: #CFDAD6; --rand-stark: #788B87; --text: #142F2B; --leise: #4F6561; --akzent: #006C55; --auf-akzent: #EEF6F2; --sanft: #D7E8E4; --held1: #1C6B3F; --held2: #0B413B; --held-text: #EEF5EB; --held-leise: #D1E2D3; --kontrast: #FF9A5C; --kontrast2: #FF6F61; --auf-kontrast: #15121C; --kontrast-text: #965B37; --kontrast-marke: #D9622B; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6561' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6561' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+:root[data-bereich=training] { --grund: #E8ECF5; --flaeche: #F8F9FC; --feld: #F0F1F5; --rand: #CBCFDB; --rand-stark: #808499; --text: #191D3E; --leise: #51556F; --akzent: #4E42C8; --auf-akzent: #E8ECF5; --sanft: #E0DFF5; --held1: #301C78; --held2: #0B1441; --held-text: #F5F6FF; --held-leise: #D9D7EC; --kontrast: #FFC94A; --kontrast2: #FF9F43; --auf-kontrast: #15121C; --kontrast-text: #7A6024; --kontrast-marke: #A97400; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2351556F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2351556F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+:root[data-bereich=uebungen] { --grund: #F3F6FA; --flaeche: #FBFCFE; --feld: #F3F5F7; --rand: #D4D9E0; --rand-stark: #7C8998; --text: #132941; --leise: #4F6073; --akzent: #1458AD; --auf-akzent: #F3F6FA; --sanft: #DBE5F3; --held1: #1C4F78; --held2: #0B1841; --held-text: #EDF6FF; --held-leise: #D0DFEC; --kontrast: #FFB347; --kontrast2: #FF7F50; --auf-kontrast: #15121C; --kontrast-text: #875E26; --kontrast-marke: #B56A00; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6073' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6073' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+:root[data-bereich=fortschritt] { --grund: #EDF9F9; --flaeche: #FAFDFD; --feld: #F2F6F6; --rand: #CEDEDF; --rand-stark: #6F8D90; --text: #103B40; --leise: #4C6E72; --akzent: #007278; --auf-akzent: #EDF9F9; --sanft: #D7EAEA; --held1: #1A716D; --held2: #0B3141; --held-text: #ECFFFF; --held-leise: #CFEBEB; --kontrast: #FF8FA3; --kontrast2: #FFB36B; --auf-kontrast: #15121C; --kontrast-text: #965560; --kontrast-marke: #D4506B; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234C6E72' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234C6E72' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+:root[data-bereich=profil], :root:not([data-bereich]) { --grund: #F5F2FA; --flaeche: #FCFBFE; --feld: #F5F3F7; --rand: #D8D5E0; --rand-stark: #8B8598; --text: #29213E; --leise: #605971; --akzent: #644098; --auf-akzent: #F5F2FA; --sanft: #E7E1F0; --held1: #3F1C78; --held2: #0B0C41; --held-text: #FAF6FF; --held-leise: #E0D7EC; --kontrast: #D9F84A; --kontrast2: #8EF26B; --auf-kontrast: #15121C; --kontrast-text: #5E6B20; --kontrast-marke: #6E8A00; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23605971' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23605971' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
 @media (prefers-color-scheme: dark) {
-  :root[data-bereich=heute] { --grund: #18201E; --flaeche: #232B28; --feld: #2D3532; --rand: #3A423F; --rand-stark: #7D847E; --text: #EEF5EB; --leise: #B4BBB4; --akzent: #92E9B9; --auf-akzent: #18201E; --marke: #92E9B9; --fokus: #92E9B9; --lila2: #33463C; --ok-hg: #33463C; --ok-text: #92E9B9; --ruhe-hg: #2D3532; --kopf: #18201E; --kopf-rand: #3A423F; --kopf-text: #CED5CC; --akzent2: #A2E992; --panel: #22302A; --soft: #33463C; --sek: #28302D; --schein: rgba(146, 233, 185, 0.2); --held1: #1C6B3F; --held2: #0B413B; --held-text: #EEF5EB; --held-leise: #D1E2D3; --held-knopf: #92E9B9; --held-knopf2: #A2E992; --held-knopf-text: #18201E; --funke: #FFB067; --funke-flaeche: #F3B666; --kontrast: #FF9A5C; --kontrast2: #FF6F61; --auf-kontrast: #15121C; --kontrast-text: #FF9A5C; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4BBB4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4BBB4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-  :root[data-bereich=training] { --grund: #131628; --flaeche: #1E2133; --feld: #2A2C3E; --rand: #373A4A; --rand-stark: #797B89; --text: #F5F6FF; --leise: #B8BAC5; --akzent: #C0AFFF; --auf-akzent: #131628; --marke: #C0AFFF; --fokus: #C0AFFF; --lila2: #353550; --ok-hg: #353550; --ok-text: #C0AFFF; --ruhe-hg: #2A2C3E; --kopf: #131628; --kopf-rand: #373A4A; --kopf-text: #D3D4DF; --akzent2: #EBAFFF; --panel: #212239; --soft: #353550; --sek: #242738; --schein: rgba(192, 175, 255, 0.2); --held1: #301C78; --held2: #0B1441; --held-text: #F5F6FF; --held-leise: #D9D7EC; --held-knopf: #C0AFFF; --held-knopf2: #EBAFFF; --held-knopf-text: #131628; --funke: #FFB067; --funke-flaeche: #F3B666; --kontrast: #FFC94A; --kontrast2: #FF9F43; --auf-kontrast: #15121C; --kontrast-text: #FFC94A; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8BAC5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8BAC5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-  :root[data-bereich=uebungen] { --grund: #18232E; --flaeche: #232E38; --feld: #2D3843; --rand: #3A454F; --rand-stark: #7C8690; --text: #EDF6FF; --leise: #B3BDC7; --akzent: #88CAFF; --auf-akzent: #18232E; --marke: #88CAFF; --fokus: #88CAFF; --lila2: #314454; --ok-hg: #314454; --ok-text: #88CAFF; --ruhe-hg: #2D3843; --kopf: #18232E; --kopf-rand: #3A454F; --kopf-text: #CDD6E0; --akzent2: #88FFFC; --panel: #21303F; --soft: #314454; --sek: #28333E; --schein: rgba(136, 202, 255, 0.2); --held1: #1C4F78; --held2: #0B1841; --held-text: #EDF6FF; --held-leise: #D0DFEC; --held-knopf: #88CAFF; --held-knopf2: #88FFFC; --held-knopf-text: #18232E; --funke: #FFB067; --funke-flaeche: #F3B666; --kontrast: #FFB347; --kontrast2: #FF7F50; --auf-kontrast: #15121C; --kontrast-text: #FFB347; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3BDC7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3BDC7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-  :root[data-bereich=fortschritt] { --grund: #092529; --flaeche: #143034; --feld: #203B3E; --rand: #2D484B; --rand-stark: #71898B; --text: #ECFFFF; --leise: #AFC4C5; --akzent: #53E3DC; --auf-akzent: #092529; --marke: #53E3DC; --fokus: #53E3DC; --lila2: #1D494C; --ok-hg: #1D494C; --ok-text: #53E3DC; --ruhe-hg: #203B3E; --kopf: #092529; --kopf-rand: #2D484B; --kopf-text: #CADEDF; --akzent2: #53E394; --panel: #0F3437; --soft: #1D494C; --sek: #1A3539; --schein: rgba(83, 227, 220, 0.2); --held1: #1A716D; --held2: #0B3141; --held-text: #ECFFFF; --held-leise: #CFEBEB; --held-knopf: #53E3DC; --held-knopf2: #53E394; --held-knopf-text: #092529; --funke: #FFB067; --funke-flaeche: #F3B666; --kontrast: #FF8FA3; --kontrast2: #FFB36B; --auf-kontrast: #15121C; --kontrast-text: #FF8FA3; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AFC4C5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AFC4C5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
-  :root[data-bereich=profil], :root:not([data-bereich]) { --grund: #201C2B; --flaeche: #2B2736; --feld: #363240; --rand: #433F4D; --rand-stark: #84808D; --text: #FAF6FF; --leise: #BFBBC6; --akzent: #CEB0FF; --auf-akzent: #201C2B; --marke: #CEB0FF; --fokus: #CEB0FF; --lila2: #423A52; --ok-hg: #423A52; --ok-text: #CEB0FF; --ruhe-hg: #363240; --kopf: #201C2B; --kopf-rand: #433F4D; --kopf-text: #D9D5DF; --akzent2: #FBB0FF; --panel: #2E283C; --soft: #423A52; --sek: #302C3B; --schein: rgba(206, 176, 255, 0.2); --held1: #3F1C78; --held2: #0B0C41; --held-text: #FAF6FF; --held-leise: #E0D7EC; --held-knopf: #CEB0FF; --held-knopf2: #FBB0FF; --held-knopf-text: #201C2B; --funke: #FFB067; --funke-flaeche: #F3B666; --kontrast: #D9F84A; --kontrast2: #8EF26B; --auf-kontrast: #15121C; --kontrast-text: #D9F84A; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BFBBC6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BFBBC6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root[data-bereich=heute] { --grund: #18201E; --flaeche: #232B28; --feld: #2D3532; --rand: #3A423F; --rand-stark: #7D847E; --text: #EEF5EB; --leise: #B4BBB4; --akzent: #92E9B9; --auf-akzent: #18201E; --sanft: #33463C; --held1: #1C6B3F; --held2: #0B413B; --held-text: #EEF5EB; --held-leise: #D1E2D3; --kontrast: #FF9A5C; --kontrast2: #FF6F61; --auf-kontrast: #15121C; --kontrast-text: #FF9A5C; --kontrast-marke: #FF9A5C; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4BBB4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B4BBB4' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root[data-bereich=training] { --grund: #131628; --flaeche: #1E2133; --feld: #2A2C3E; --rand: #373A4A; --rand-stark: #797B89; --text: #F5F6FF; --leise: #B8BAC5; --akzent: #C0AFFF; --auf-akzent: #131628; --sanft: #353550; --held1: #301C78; --held2: #0B1441; --held-text: #F5F6FF; --held-leise: #D9D7EC; --kontrast: #FFC94A; --kontrast2: #FF9F43; --auf-kontrast: #15121C; --kontrast-text: #FFC94A; --kontrast-marke: #FFC94A; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8BAC5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8BAC5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root[data-bereich=uebungen] { --grund: #18232E; --flaeche: #232E38; --feld: #2D3843; --rand: #3A454F; --rand-stark: #7C8690; --text: #EDF6FF; --leise: #B3BDC7; --akzent: #88CAFF; --auf-akzent: #18232E; --sanft: #314454; --held1: #1C4F78; --held2: #0B1841; --held-text: #EDF6FF; --held-leise: #D0DFEC; --kontrast: #FFB347; --kontrast2: #FF7F50; --auf-kontrast: #15121C; --kontrast-text: #FFB347; --kontrast-marke: #FFB347; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3BDC7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3BDC7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root[data-bereich=fortschritt] { --grund: #092529; --flaeche: #143034; --feld: #203B3E; --rand: #2D484B; --rand-stark: #71898B; --text: #ECFFFF; --leise: #AFC4C5; --akzent: #53E3DC; --auf-akzent: #092529; --sanft: #1D494C; --held1: #1A716D; --held2: #0B3141; --held-text: #ECFFFF; --held-leise: #CFEBEB; --kontrast: #FF8FA3; --kontrast2: #FFB36B; --auf-kontrast: #15121C; --kontrast-text: #FF8FA3; --kontrast-marke: #FF8FA3; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AFC4C5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23AFC4C5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  :root[data-bereich=profil], :root:not([data-bereich]) { --grund: #201C2B; --flaeche: #2B2736; --feld: #363240; --rand: #433F4D; --rand-stark: #84808D; --text: #FAF6FF; --leise: #BFBBC6; --akzent: #CEB0FF; --auf-akzent: #201C2B; --sanft: #423A52; --held1: #3F1C78; --held2: #0B0C41; --held-text: #FAF6FF; --held-leise: #E0D7EC; --kontrast: #D9F84A; --kontrast2: #8EF26B; --auf-kontrast: #15121C; --kontrast-text: #D9F84A; --kontrast-marke: #D9F84A; --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BFBBC6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BFBBC6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
 }
-* { box-sizing: border-box; }
-body { margin: 0; font-family: Manrope, Arial, sans-serif; background: var(--grund); color: var(--text); line-height: 1.5; }
-.schmal { max-width: 26rem; margin: 3rem auto; padding: 0 1rem; }
-.inhalt { max-width: 48rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
-.inhalt.breit { max-width: 80rem; }
-.marke { display: flex; align-items: center; gap: .6rem; font-weight: 800; letter-spacing: -.01em; }
-h1 { font-size: 1.6rem; letter-spacing: -.02em; line-height: 1.2; margin: var(--a2) 0 var(--a5); } h2 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 var(--a3); } h3 { font-size: 1.02rem; line-height: 1.3; margin: var(--a5) 0 var(--a2); } h4 { font-size: .95rem; margin: var(--a4) 0 var(--a1); }
-a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
-/* Nach einem Tipp oder Klick kein Ring um Knöpfe, die ein Blatt beim Öffnen und Schließen selbst fokussiert (WebKit zeigt ihn sonst); mit der Tastatur bleibt er (main.jsx, data-zeiger) */
-:root[data-zeiger] :is(a, button, summary, [tabindex]):focus-visible { outline: none; }
-
-/* Kopf und Navigation */
-.kopf { display: flex; align-items: center; gap: 1.25rem; padding: 0 1.25rem; height: 60px; background: var(--kopf); border-bottom: 1px solid var(--kopf-rand); color: var(--text); }
-.kopf .marke { color: var(--text); text-decoration: none; font-size: 1.1rem; }
-.hauptnav { display: flex; align-items: center; gap: .25rem; flex: 1; }
-.hauptnav > a, .menue summary { display: inline-flex; align-items: center; gap: .45rem; color: var(--kopf-text); text-decoration: none; padding: .45rem .85rem; border-radius: 999px; font-weight: 600; font-size: .95rem; min-height: 40px; }
-@media (hover: hover) { .hauptnav > a:hover, .menue summary:hover { background: var(--feld); } }
-.hauptnav > a[aria-current], .menue summary[aria-current] { background: var(--marke); color: var(--auf-akzent); font-weight: 750; }
-.symbol { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.hauptnav > a .symbol { display: none; }
-.menue { position: relative; }
-.menue summary { list-style: none; cursor: pointer; }
-.menue summary::-webkit-details-marker { display: none; }
-.menue summary .symbol { width: 18px; height: 18px; }
-.menue-liste { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 30; display: flex; flex-direction: column; gap: .15rem; min-width: 14rem; padding: .5rem; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 16px; box-shadow: 0 12px 32px rgba(10,4,30,.35); }
-.menue-liste a { color: var(--text); text-decoration: none; padding: .6rem .8rem; border-radius: 10px; min-height: 44px; display: flex; align-items: center; }
-@media (hover: hover) { .menue-liste a:hover { background: var(--feld); } }
-.menue-liste a[aria-current] { background: var(--marke); color: var(--auf-akzent); font-weight: 700; }
-.menue-liste .zweit { color: var(--text); margin-top: .3rem; }
-.nur-schmal { display: none !important; }
-.abgleich { display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; color: var(--kopf-text); white-space: nowrap; }
-.abgleich::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5BD68A; flex: none; }
-.abgleich.warn::before { background: #FFC24B; }
-.abgleich.warn { color: var(--text); }
-@media (max-width: 899px) {
-  .kopf { height: 52px; padding: 0 1rem; justify-content: space-between; }
-  .kopf .marke { font-size: 1rem; }
-  .hauptnav { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; gap: 0; justify-content: space-around; background: var(--flaeche); border-top: 1px solid var(--rand); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
-  .hauptnav > a, .menue summary { flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 0 2px; min-height: 54px; border-radius: 12px; font-size: .72rem; color: var(--leise); justify-content: center; }
-  @media (hover: hover) { .hauptnav > a:hover, .menue summary:hover { background: var(--feld); } }
-  .menue { flex: 1; display: flex; }
-  .hauptnav > a .symbol, .menue summary .symbol { display: block; width: 44px; height: 28px; padding: 4px 12px; border-radius: 14px; }
-  .hauptnav > a[aria-current], .menue summary[aria-current] { background: none; color: var(--text); font-weight: 750; }
-  .hauptnav > a[aria-current] .symbol, .menue summary[aria-current] .symbol, .menue[open] summary .symbol { background: var(--marke); color: var(--auf-akzent); }
-  .menue-liste { position: fixed; top: auto; right: .5rem; bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .nur-breit { display: none !important; }
-  .nur-schmal { display: flex !important; }
-  .inhalt { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-}
-
-/* Bausteine */
-.karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 20px; padding: var(--a5); margin: 0 0 var(--a4); }
-.feld { display: block; margin: 0 0 var(--a4); } .feld span { display: block; font-weight: 600; margin-bottom: var(--a2); font-size: .92rem; line-height: 1.35; }
-input, select, textarea { width: 100%; font: inherit; padding: .6rem .75rem; border: 1px solid var(--rand-stark); border-radius: 12px; background: var(--feld); color: var(--text); min-height: 44px; }
-input:focus, select:focus, textarea:focus { border-color: var(--fokus); }
-::placeholder { color: var(--leise); opacity: 1; }
-/* Auswahlfelder mit eigenem Pfeil 12 px vom Rand (wie in der 3D-Ansicht), statt des Pfeils des Systems */
-select { -webkit-appearance: none; appearance: none; padding-right: 2.6rem; cursor: pointer; background-repeat: no-repeat; background-position: right 12px center; background-size: 18px; background-image: var(--pfeil-runter); }
-button, .knopf { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: .6rem 1.1rem; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-.los { background: var(--akzent); color: var(--auf-akzent); width: 100%; }
-@media (hover: hover) { .los:hover { filter: brightness(1.15); } }
-.zweit { background: transparent; color: inherit; border: 1px solid var(--rand-stark); }
-@media (hover: hover) { .zweit:hover { background: var(--feld); } }
-.entfernen { background: transparent; color: var(--fehler); border: 1px solid var(--fehler); }
-.knopf.zweit { width: 100%; }
-.oder { text-align: center; color: var(--leise); }
+/* Ende Bereichsfarben */
+/* 1 Grundgerüst: Kopfzeile, Seite (scrollt selbst), Fußleiste. Eine Seite besteht immer aus denselben vier Teilen:
+   .buehne (die eine Aufgabe), .eingabe (womit man handelt), .daumen (der Hauptknopf) und .weiteres (zum Nachsehen).
+   Der Hauptknopf steht im Markup direkt hinter dem, was er bestätigt; so kommen Tastatur und Vorlesehilfe sofort zu ihm. Am Handy liegt er immer unten. */
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { --seitenrand: max(min(var(--a5), 5.2vw), calc((100% - 36rem) / 2)); margin: 0; height: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--grund); color: var(--text); font: 550 1rem/1.4 Manrope, Arial, sans-serif; overflow-wrap: break-word; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3, h4 { overflow-wrap: break-word; hyphens: auto; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.nur-vorleser { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.symbol { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .leise { color: var(--leise); }
-.meldung { padding: .65rem .85rem; border-radius: 12px; } .meldung.fehler { color: var(--fehler); border: 1px solid var(--fehler); } .meldung.ok { border: 1px solid var(--gut); color: var(--gut); overflow-wrap: anywhere; }
-.liste { list-style: none; padding: 0; } .marken, .aktionen { display: flex; flex-wrap: wrap; gap: var(--a2); margin: var(--a3) 0 var(--a4); }
-/* Knöpfe einer Reihe füllen die Zeile (Hauptknopf eigene Zeile, weitere teilen sich die nächste); kleine Werkzeugknöpfe behalten ihre Breite */
-.aktionen > :is(button, .knopf):not(.klein) { flex: 1 1 auto; }
-.marke-klein { font-size: .8rem; padding: .2rem .65rem; border-radius: 999px; background: var(--feld); border: 1px solid transparent; } .marke-klein.warn { color: var(--fehler); border-color: var(--fehler); background: transparent; }
-textarea { min-height: auto; }
-.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 .8rem; }
-/* Felder einer Zeile unten ausrichten (Eingaben auf einer Linie, auch wenn eine Beschriftung umbricht); Knöpfe in Feldhöhe statt über die
-   ganze Zeile. Zeilenabstand über gap (Raster mit Feldern), Listen von Schaltern ohne */
-.raster > .feld, .raster > button, .raster > .knopf { align-self: end; margin: 0; }
-.raster:has(> .feld, > button, > .knopf) { row-gap: var(--a4); }
-form.raster > p, .raster > .bereiche-wahl { grid-column: 1 / -1; margin: 0; }
-.bereiche-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 .8rem; } .bereiche-wahl > p { grid-column: 1 / -1; }
-.uebung a { color: inherit; text-decoration: none; }
-@media (hover: hover) { .uebung a:hover strong { text-decoration: underline; } }
-.uebung strong { font-size: 1.05rem; }
-.breit { width: 100%; }
-.marke-klein.status-verfuegbar { background: var(--ok-hg); color: var(--ok-text); font-weight: 600; }
-.marke-klein.status-verfuegbar::before { content: "✓"; margin-right: .4em; }
-.marke-klein.status-nicht_verfuegbar, .marke-klein.status-gesperrt_am_ort { color: var(--leise); }
-/* Schalter: Kästchen an der ersten Textzeile, mehrzeilige Texte mit Abstand zum nächsten Schalter */
-.schalter { display: flex; align-items: flex-start; gap: .6rem; min-height: 44px; padding: .6rem 0; }
-.schalter input { width: 1.3rem; min-height: 1.3rem; height: 1.3rem; flex: none; margin: .1rem 0 0; accent-color: var(--akzent); }
-.geraet { border-top: 1px solid var(--rand); padding: .6rem 0; }
-.unterkarte { border: 1px solid var(--rand); border-radius: 14px; padding: var(--a4); margin: 0 0 var(--a3); }
-fieldset { border: 1px solid var(--rand); border-radius: 12px; margin: 0 0 var(--a4); padding: var(--a2) var(--a4) var(--a3); } details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
-/* Aufklappbares mit Pfeil am Ende (display: flex nimmt den Marker des Systems); nicht das Menü der Navigation */
-details:not(.menue) > summary { padding-right: 2rem; background: var(--pfeil-runter) no-repeat right 2px center / 18px; } details[open]:not(.menue) > summary { background-image: var(--pfeil-hoch); }
-.titel { font-size: 1.5rem; letter-spacing: -.02em; margin: .3rem 0 .15rem; line-height: 1.2; }
+.klein { font-size: .875rem; }
+/* position: relative, damit absolut gesetzte Teile (.nur-vorleser) mit der Seite scrollen und nicht das Dokument verlängern. */
+.seite { position: relative; flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain; }
+
+/* 2 Bühne: die eine farbige Fläche der Seite. Sie beginnt mit der Kopfzeile und stellt eine Frage oder gibt eine Antwort.
+   Alle Bausteine funktionieren darauf ohne eigene Regeln, weil sie nur die umgedeuteten Werte lesen. */
+.kopfzeile, .buehne {
+  --text: var(--held-text); --leise: var(--held-leise); --kontrast-marke: var(--kontrast); --kontrast-text: var(--kontrast); --fehler: #FFB5AD;
+  --flaeche: color-mix(in srgb, var(--held-text) 10%, transparent); --feld: color-mix(in srgb, var(--held2) 55%, transparent);
+  --rand: color-mix(in srgb, var(--held-text) 26%, transparent); --rand-stark: color-mix(in srgb, var(--held-text) 68%, transparent);
+  --akzent: var(--held-text); --auf-akzent: var(--held2);
+  color: var(--text);
+}
+.kopfzeile { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 min(var(--a3), 3vw); min-height: calc(3.25rem + env(safe-area-inset-top)); padding: env(safe-area-inset-top) var(--seitenrand) 0; background: var(--held1); font-weight: 700; }
+.kopfzeile > svg { flex: none; }
+.kopfzeile > span { overflow-wrap: anywhere; }
+.kopfzeile > :nth-child(3) { margin-left: auto; }
+.kopfzeile .leise { font-weight: 550; font-size: .875rem; }
+/* Mit dem Suchfeld liegt die Kopfzeile über der Bühne: Sein Fokusring ragt unten hinein. */
+.kopfzeile:has(> .sucher) { position: relative; z-index: 1; padding-top: calc(var(--a2) + env(safe-area-inset-top)); }
+.kopf-rechts { display: flex; align-items: center; gap: var(--a1); }
+/* Runde Ziele ohne Rahmen: Am Rand sitzt das Zeichen genau auf der Textkante, das Ziel ragt in den Seitenrand. --luft ist der leere Rand im Symbol. */
+.tippfeld { --luft: .375rem; --randzug: max(-.625rem - var(--luft), -4vw); display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; }
+.tippfeld:disabled { color: var(--rand-stark); cursor: default; }
+.kopfzeile > .tippfeld:first-child { margin: 0 calc(-1 * var(--a2)) 0 var(--randzug); }
+.kopf-rechts > .tippfeld:last-child { --luft: .15625rem; margin-right: var(--randzug); }
+.buehne { flex: none; position: relative; overflow: hidden; padding: var(--a2) var(--seitenrand) var(--a6); background: linear-gradient(180deg, var(--held1), var(--held2)); }
+.buehne > :not(.landschaft, .huegel, .pegel) { position: relative; }
+.buehne:where(:has(> .huegel)) { padding-bottom: calc(1.625rem + var(--a6)); }
+.buehne-berge { padding-bottom: 4.25rem; }
+.buehne-knapp { padding-top: 0; padding-bottom: 2.75rem; }
+.buehne-einstieg { padding-bottom: 8.75rem; }
+.buehne-ende { padding-bottom: 6.5rem; }
+.buehne-fuss { margin-top: var(--a3); text-wrap: balance; }
+.landschaft { position: absolute; inset: auto 0 -1px; width: 100%; height: auto; pointer-events: none; }
+.huegel { position: absolute; inset: auto 0 -1px; width: 100%; height: 1.625rem; pointer-events: none; }
+.vorn { fill: var(--grund); }
+.frage { font: 650 1.0625rem/1.4 Manrope, Arial, sans-serif; color: var(--leise); }
+.frage b { display: block; color: var(--text); font-weight: 750; }
+.ansage { font-weight: 800; font-size: min(var(--groesse, 2.125rem), 11vw); line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
+/* Lange Übungsnamen: ab 22 Zeichen .ansage-lang, ab 41 Zeichen .ansage-sehr-lang (höchstens drei Zeilen). */
+.ansage-lang { --groesse: 1.75rem; }
+.ansage-sehr-lang { --groesse: 1.5rem; line-height: 1.16; }
+.riesig { margin-left: -.045em; font-weight: 800; font-size: min(var(--groesse, 6rem), 26vw); line-height: 1; letter-spacing: -.06em; }
+.riesig-klein { font-size: min(var(--groesse, 4.75rem), 21vw); }
+.riesig small { font-size: .29em; letter-spacing: -.03em; margin-left: .3em; color: var(--leise); font-weight: 700; }
+.eingabe-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .28em; min-height: 2.75rem; font-size: 1.0625rem; font-weight: 650; color: var(--leise); text-decoration: none; }
+.eingabe-zeile b { font-weight: 750; color: var(--text); text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1.5px; }
+
+/* 3 Eingabe und Weiteres: alles Übrige auf dem Grund der Seite, ohne Kästen. Eine linke und eine rechte Kante, Abschnitte im Abstand --a6. */
+.eingabe { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a3); padding: var(--a4) var(--seitenrand) var(--a5); }
+.weiteres { position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--a6); padding: var(--a6) var(--seitenrand) var(--a5); }
+:where(.buehne, .buehne + .daumen) + .weiteres { padding-top: var(--a4); }
+.weiteres:where(:has(+ .eingabe)), .eingabe:where(:has(+ .weiteres, + .daumen + .weiteres:not(.nur-breit))) { padding-bottom: 0; }
+.gruppe-eng { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--a3); }
+.kapitel { font-size: 1.0625rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
+.vorab { font-size: .9375rem; margin-bottom: calc(-1 * var(--a1)); }
+
+/* 4 Knöpfe: ein Hauptknopf je Bildschirm, immer am Daumenplatz. Alles andere ist umrandet (Nebenknopf), unterstrichen (Textknopf) oder eine Zeile (Posten). */
+.daumen { order: 1; position: sticky; bottom: 0; margin-top: auto; padding: 0 var(--seitenrand) var(--a3); background: var(--grund); display: flex; flex-wrap: wrap; gap: var(--a2); z-index: 2; }
+.daumen::before { content: ""; position: absolute; inset: auto 0 100%; height: var(--a5); background: linear-gradient(0deg, var(--grund), color-mix(in srgb, var(--grund) 0%, transparent)); pointer-events: none; }
+.daumen-frei { padding-bottom: max(var(--a5), env(safe-area-inset-bottom)); }
+.hauptknopf, .nebenknopf { display: inline-flex; align-items: center; justify-content: center; gap: var(--a2); min-width: 0; text-align: center; text-decoration: none; border-radius: 1rem; }
+.hauptknopf { flex: 1 1 100%; min-height: 3.25rem; padding: var(--a3) var(--a5); border: 0; background: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); font-size: 1.0625rem; font-weight: 800; letter-spacing: -.01em; }
+.nebenknopf { flex: 1 1 auto; min-height: 2.75rem; padding: var(--a2) var(--a3); border: 1.5px solid var(--rand-stark); background: none; color: var(--text); font-size: .9375rem; font-weight: 700; line-height: 1.25; }
+.nebenknopf-rund { flex: none; width: 2.75rem; padding: 0; }
+.paar { display: flex; flex-wrap: wrap; gap: var(--a2); }
+.paar-gleich > * { flex-basis: 9rem; }
+.daumen-paar > :first-child { flex: 0 1 6rem; }
+.daumen-paar > :last-child { flex: 1 1 10rem; }
+.daumen-paar > * { min-height: 3.25rem; }
+.stillknopf, .textknopf { border: 0; background: none; color: var(--text); font-size: .9375rem; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .25em; cursor: pointer; }
+.stillknopf { flex: 1 1 100%; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; gap: var(--a2); text-align: center; }
+.textknopf { min-height: 2.75rem; padding: 0; }
+/* Zustände: gedrückt, beschäftigt (die Route läuft weiter), etwas fehlt (der Knopf sagt, was), gesperrt. */
+:is(.hauptknopf, .nebenknopf, .steller button, .antworten button):active { scale: .98; }
+.hauptknopf[aria-busy=true] { position: relative; background: var(--kontrast); cursor: progress; }
+.hauptknopf[aria-busy=true]::after { content: ""; position: absolute; inset: auto var(--a5) var(--a2); height: 2px; background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 12px); animation: route 1s linear infinite; }
+@keyframes route { to { background-position-x: 12px; } }
+@media (prefers-reduced-motion: reduce) { .hauptknopf[aria-busy=true]::after { animation: none; } }
+.hauptknopf[aria-disabled=true] { border: 1.5px dashed var(--rand-stark); background: none; color: var(--text); font-weight: 700; }
+:is(.nebenknopf, .steller button):disabled { border-color: var(--rand); color: var(--leise); cursor: default; }
+
+/* 5 Wahl: Schnellwahl (gleich breite Felder) und Umschalter (zwei bis drei Wörter). Gewählt ist, was mit der Akzentfarbe gefüllt ist. */
+.schnellwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); gap: var(--a2); }
+.schnellwahl label, .umschalter label { position: relative; display: grid; cursor: pointer; }
+/* „label >“: Sonst gewinnt die Größe der Kästchen (Abschnitt 17), und das Ziel ist nur so hoch wie das Wort. */
+:is(.schnellwahl, .umschalter) label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.schnellwahl span, .umschalter span { display: grid; place-items: center; min-height: 2.75rem; font-weight: 700; text-align: center; line-height: 1.25; }
+.schnellwahl span { border: 1.5px solid var(--rand-stark); border-radius: .875rem; }
+.umschalter { display: flex; flex-wrap: wrap; border: 1.5px solid var(--rand-stark); border-radius: 1rem; padding: 3px; }
+.umschalter label { flex: 1 1 auto; }
+.umschalter label > input { inset: -4.5px 0; height: calc(100% + 9px); }
+.umschalter span { min-height: calc(2.75rem - 9px); padding: var(--a1) var(--a2); border-radius: .75rem; }
+.schnellwahl input:checked + span, .umschalter input:checked + span { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+:is(.schnellwahl, .umschalter) input:focus-visible + span { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.wahl-zeile { display: flex; align-items: flex-start; gap: var(--a2); }
+.wahl-zeile .umschalter { flex: 1; }
+.buehne > * + :is(.wahl-zeile, .umschalter, .schnellwahl) { margin-top: var(--a4); }
+
+.zeilenwahl { display: grid; }
+.zeilenwahl label { position: relative; display: flex; align-items: center; gap: var(--a3); min-height: 2.75rem; padding: var(--a2) 0; border-top: 1px solid var(--rand); font-weight: 700; cursor: pointer; }
+.zeilenwahl label:last-child { border-bottom: 1px solid var(--rand); }
+.zeilenwahl input { position: absolute; inset: -1px 0; width: 100%; height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; }
+.zeilenwahl small { display: block; color: var(--leise); font-weight: 550; font-size: .875rem; }
+.zw-marke { display: grid; place-items: center; flex: none; width: 1.625rem; height: 1.625rem; margin-left: auto; border: 1.5px solid var(--rand-stark); border-radius: 50%; color: transparent; }
+.zw-checkbox { border-radius: .5rem; }
+.zw-marke .symbol { width: 1.125rem; height: 1.125rem; stroke-width: 2.6; }
+.zeilenwahl input:checked ~ .zw-marke { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+.zeilenwahl input:focus-visible ~ .zw-marke { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+/* 6 Posten: eine Zeile, die weiterführt oder schaltet. Trennung nur durch eine Linie. Ein langer Link im Text bricht überall um (anywhere: auch die
+   Mindestbreite der Zeile schrumpft), die Angabe rechts nur zwischen Wörtern. */
+.posten { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; hyphens: auto; }
+.posten > li { border-top: 1px solid var(--rand); }
+.posten > li:last-child { border-bottom: 1px solid var(--rand); }
+.posten + .posten > li:first-child, .zeilenwahl + .posten > li:first-child { border-top: 0; }
+:is(.posten, .zeilenwahl) + .posten { margin-top: calc(-1 * var(--luecke, var(--a6))); }
+.gruppe-eng { --luecke: var(--a3); }
+.posten :is(a, button, label) { display: flex; align-items: center; gap: min(var(--a3), 3vw); width: 100%; min-height: 3.25rem; padding: var(--a2) 0; border: 0; background: none; text-align: left; text-decoration: none; font-weight: 700; cursor: pointer; }
+.posten .angabe { margin-left: auto; color: var(--leise); font-weight: 550; font-size: .9375rem; text-align: right; overflow-wrap: break-word; }
+.symbol-weiter { width: min(1.25rem, 5.5vw); height: min(1.25rem, 5.5vw); margin: 0 -.25rem 0 auto; color: var(--leise); }
+.angabe + .symbol-weiter { margin-left: max(calc(-1 * var(--a2)), -1.2vw); }
+.posten small { display: block; color: var(--leise); font-weight: 550; font-size: .875rem; }
+
+/* 7 Route: die gestrichelte Linie aus dem Bergmotiv. Sie zeigt überall Reihenfolge: Übungen, Sätze, Schritte. */
+.route { display: grid; overflow-wrap: break-word; hyphens: auto; }
+.halt { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: var(--a3); padding-bottom: var(--a4); }
+.halt:last-child { padding-bottom: 0; }
+.halt:not(:last-child)::before { content: ""; position: absolute; left: calc(1rem - 1px); top: calc(2rem + 3px); bottom: 3px; width: 2px; background: linear-gradient(transparent 25%, var(--rand-stark) 0 75%, transparent 0) 0 0 / 2px 10px round; }
+.halt-marke { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1.5px solid var(--rand-stark); border-radius: 50%; font-size: .9375rem; font-weight: 800; line-height: 1; }
+.halt :is(h2, h3) { font-size: 1.0625rem; font-weight: 750; line-height: 1.25; letter-spacing: -.015em; padding-top: .3125rem; }
+.halt :is(h2, h3) a { display: inline-block; margin-block: -.625rem; padding-block: .625rem; color: inherit; text-decoration: none; }
+.halt p { color: var(--leise); font-size: .9375rem; }
+.halt-klein { padding-bottom: var(--a3); }
+.halt-klein :is(h2, h3) { font-size: 1rem; }
+.halt-punkt { width: 1.25rem; height: 1.25rem; margin: .375rem; }
+.halt:has(> .halt-punkt):not(:last-child)::before { top: calc(1.625rem + 3px); }
+.halt:has(+ .halt > .halt-punkt)::before { bottom: -3px; }
+.halt-fertig { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+.halt-fertig .symbol { width: 70%; height: 70%; stroke-width: 2.8; }
+.halt-jetzt { background: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); border-color: var(--kontrast-marke); color: var(--auf-kontrast); box-shadow: 0 0 0 4px color-mix(in srgb, var(--kontrast) 30%, transparent); }
+.halt-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a3); min-height: 2rem; }
+.halt-zeile > :is(h2, h3) { padding-top: 0; }
+.halt-zeile .textknopf { margin: -.375rem 0 -.375rem auto; }
+.halt .folge { color: var(--text); }
+.halt-wahl { display: grid; gap: var(--a2); margin-top: var(--a2); }
+.kennung { color: var(--text); font-weight: 750; white-space: nowrap; }
+.kennung-neu { color: var(--kontrast-text); }
+
+.etappen { display: flex; align-items: center; min-height: 1.5rem; margin: 0 0 var(--a4); }
+.ansage + .etappen { margin-top: var(--a4); }
+.etappen li { position: relative; flex: 1; display: flex; align-items: center; }
+.etappen li:last-child { flex: none; }
+.etappen li::before { content: ""; width: .875rem; height: .875rem; border: 2px solid var(--rand-stark); border-radius: 50%; flex: none; }
+.etappen li:not(:last-child)::after { content: ""; flex: 1; height: 2px; margin: 0 var(--a1); background: linear-gradient(90deg, transparent 25%, var(--rand-stark) 0 75%, transparent 0) 0 0 / 12px 2px round; }
+.etappen .fertig::before { width: 1.25rem; height: 1.25rem; background: var(--akzent); border-color: var(--akzent); }
+.etappen .fertig:not(:last-child)::after { background: var(--akzent); }
+.etappen .symbol { position: absolute; left: .125rem; width: 1rem; height: 1rem; color: var(--auf-akzent); stroke-width: 3; }
+.etappen [aria-current]::before { width: 1.25rem; height: 1.25rem; border: 0; background: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--kontrast) 32%, transparent); }
+
+/* 8 Tagesband: die letzten Tage ohne Soll. Kreis trainiert, Dreieck gebouldert, Punkt frei. Die äußeren Marken stehen auf den Textkanten;
+   bei großer Schrift werden aus 14 Tagen zwei Zeilen zu je sieben, gleiche Wochentage untereinander. */
+.tagesband { display: grid; grid-template-columns: repeat(auto-fit, minmax(1.4rem, 1fr)); gap: var(--a2) 0; margin-inline: max(calc((var(--tage, 14) * var(--spur, 1rem) - 100%) / (2 * (var(--tage, 14) - 1))), calc(-1 * var(--seitenrand))); text-align: center; }
+.tagesband li { display: grid; justify-items: center; align-content: end; gap: var(--a1); font-size: .75rem; line-height: 1.2; color: var(--leise); }
+.tag-marken { display: grid; justify-items: center; align-content: end; gap: 3px; min-height: 2rem; }
+.tm { display: block; width: var(--marke, .875rem); height: var(--marke, .875rem); }
+.tm-training { border-radius: 50%; background: var(--akzent); }
+/* Kleine Zeichen in der Komplementärfarbe: leuchtend gefüllt, im hellen Modus hält der dunklere Rand 3:1 (--kontrast-marke; dunkel sind beide gleich). */
+.tm-bouldern { position: relative; background: var(--kontrast-marke); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tm-bouldern::after { content: ""; position: absolute; inset: 24% 18% 12%; background: var(--kontrast); clip-path: inherit; }
+.tm-frei { width: .3125rem; height: .3125rem; margin: .28125rem 0; border-radius: 50%; background: var(--rand-stark); }
+.tm-termin { background: var(--kontrast-marke); clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 34%, 20% 86%, 80% 86%, 50% 34%); }
+.tm-heute { border-radius: 50%; border: 2px solid var(--rand-stark); }
+.tagesband [aria-current] { color: var(--text); font-weight: 800; }
+.zeichen { display: flex; flex-wrap: wrap; gap: var(--a1) var(--a4); font-size: .8125rem; color: var(--leise); }
+.zeichen span { display: inline-flex; align-items: center; gap: var(--a2); }
+.zeichen .tm:not(.tm-frei) { width: .6875rem; height: .6875rem; }
+.buehne .tagesband { margin-top: var(--a4); }
+.buehne .tag-marken { min-height: 1rem; }
+
+/* 9 Satz und Uhr: ein Satz füllt die Bühne; in der Pause wird dieselbe Fläche zur Uhr. Alle Zustände einer Einheit sind gleich hoch, damit nichts springt. */
+.buehne-uhr { min-height: 26.125rem; display: flex; flex-direction: column; }
+.zuletzt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a2) var(--a3); margin-top: var(--a2); color: var(--leise); }
+.zuletzt > :first-child:not(button) { flex: 1 1 9rem; min-width: 0; }
+.zuletzt .nebenknopf { flex: none; padding-inline: var(--a4); margin-left: auto; }
+.satz-titel { margin-top: auto; padding-top: var(--a3); font-size: 1.0625rem; font-weight: 550; }
+.satz-titel b { font-weight: 800; }
+.stellwerte { display: flex; flex-wrap: wrap; gap: var(--a4); }
+.stellwert { flex: 1 1 7rem; min-width: 0; display: grid; gap: var(--a2); }
+.stellwert label { display: flex; align-items: baseline; gap: var(--a2); font-weight: 700; color: var(--leise); }
+.stellwert input { width: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font-weight: 800; height: min(5.75rem, 25.4vw); font-size: min(4.75rem, 21vw); letter-spacing: -.06em; margin-left: -.045em; field-sizing: content; }
+/* Ohne Wert steht eine blasse Null: so groß wie ein Wert, aber deutlich keiner. */
+.stellwert input::placeholder { color: var(--text); opacity: .3; }
+/* Vier Zeichen („32,5“) etwas kleiner, damit beide Werte nebeneinander bleiben; der Abstand oben hält sie auf derselben Schriftlinie. */
+.stellwert input:is([size="4"], [size="5"]) { padding-top: min(.766rem, 3.45vw); font-size: min(3.75rem, 16.5vw); }
+.steller { display: grid; grid-template-columns: 1fr 1fr; gap: var(--a2); }
+.steller button { display: grid; place-items: center; min-height: 3rem; border: 1.5px solid var(--rand-stark); border-radius: 1rem; background: none; color: var(--text); padding: 0; }
+.pegel { position: absolute; inset: auto 0 0; height: calc(var(--rest) * 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--held-text) 20%, transparent), color-mix(in srgb, var(--held-text) 5%, transparent) 85%); clip-path: polygon(0 11px, 18% 0, 36% 12px, 57% 3px, 75% 14px, 100% 0, 100% 100%, 0 100%); }
+.uhr { margin: auto 0 auto -.06em; font-weight: 800; font-size: min(var(--groesse, 9.5rem), 40vw); line-height: 1; letter-spacing: -.07em; }
+.uhr span { font-variant-numeric: tabular-nums; }
+.uhr-wort { margin-left: -.04em; font-size: min(var(--groesse, 6rem), 25vw); letter-spacing: -.045em; }
+.uhr-danach { color: var(--leise); }
+.uhr-danach b { color: var(--text); font-weight: 750; white-space: nowrap; }
+/* Bei der Antwort füllt die Bühne den freien Platz: Die drei Antworten liegen immer unten am Daumen. */
+.buehne-antwort { flex: 1 0 auto; min-height: 0; }
+.buehne-antwort > .frage { margin-top: auto; }
+.buehne-antwort > .ansage { --groesse: 2.75rem; margin-top: var(--a1); }
+.buehne-antwort > :nth-last-child(2) { margin-bottom: auto; }
+.gemacht { display: grid; gap: var(--a1); margin: var(--a3) 0 auto; color: var(--leise); font-variant-numeric: tabular-nums; }
+.gemacht b { margin-left: var(--a2); color: var(--text); font-weight: 750; }
+/* Die Pause ist vorbei: Kopfzeile und Bühne wechseln zusammen in die Komplementärfarbe. */
+.buehne-bereit, body:has(.buehne-bereit) .kopfzeile { --text: var(--auf-kontrast); --leise: var(--auf-kontrast); --rand-stark: var(--auf-kontrast); --akzent: var(--auf-kontrast); --auf-akzent: var(--kontrast); }
+body:has(.buehne-bereit) .kopfzeile { background: var(--kontrast); }
+.buehne-bereit { background: linear-gradient(180deg, var(--kontrast), var(--kontrast2)); }
+.buehne-bereit .etappen [aria-current]::before { background: var(--auf-kontrast); box-shadow: 0 0 0 3px var(--kontrast), 0 0 0 5px var(--auf-kontrast); }
+
+/* 10 Antworten: genau drei, gleich groß, jede mit ihrer Folge. */
+.antworten { display: grid; gap: var(--a2); }
+.antworten button { display: flex; align-items: center; gap: var(--a4); min-height: 4.25rem; padding: var(--a2) var(--a4); border: 1.5px solid var(--rand-stark); border-radius: 1rem; background: var(--flaeche); color: var(--text); text-align: left; }
+.antworten b { display: block; font-size: 1.1875rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
+.antworten small { color: var(--leise); font-size: .9375rem; }
+.antworten .symbol { color: var(--akzent); stroke-width: 2.4; }
+.antworten [aria-pressed=true] { border-color: var(--akzent); background: var(--akzent); color: var(--auf-akzent); }
+.antworten [aria-pressed=true] :is(small, .symbol) { color: inherit; }
+.antworten-klein { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: var(--a2); margin: var(--a2) 0; }
+:is(.antworten-klein button, .nebenknopf)[aria-pressed=true] { border-color: var(--akzent); background: var(--akzent); color: var(--auf-akzent); }
+.antworten-klein button { min-height: 2.75rem; padding: 0 var(--a1); border: 1.5px solid var(--rand-stark); border-radius: .875rem; color: var(--text); font-size: .9375rem; font-weight: 700; }
+.antworten-klein button:not([aria-pressed=true]) { background: none; }
+.pausenzeile { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--a3); }
+.pausenzeile > span { flex: 1 1 12rem; }
+.uhr-klein { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* 11 Monat und Tagebuch: der Kalender zeigt wann, die Einträge heißen nach dem, was trainiert wurde. */
+.monat { display: grid; gap: var(--a3); align-content: start; scroll-margin-top: var(--a4); }
+.monat-kopf { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 var(--a3); }
+.monat-knoepfe { display: flex; margin-left: auto; }
+.monat-knoepfe .tippfeld:last-child { --luft: .2875rem; margin-right: var(--randzug); }
+.monat-tage { --kreis: 2.125rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; margin-inline: calc((7 * var(--kreis) - 100%) / 12); text-align: center; font-size: .9375rem; }
+.monat-wochentag { color: var(--leise); font-size: .8125rem; padding-bottom: var(--a1); }
+.monat-tage li:not(.monat-wochentag) { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: calc(var(--kreis) + .75rem); color: var(--leise); }
+.monat-tage span { display: grid; place-items: center; width: min(var(--kreis), 100%); aspect-ratio: 1; border-radius: 50%; }
+:is(.mt-t, .mt-tb) span { background: var(--akzent); color: var(--auf-akzent); font-weight: 800; }
+.mt-heute span { border: 2px solid var(--text); color: var(--text); font-weight: 800; }
+.mt-heute:is(.mt-t, .mt-tb) span { color: var(--auf-akzent); }
+:is(.mt-b, .mt-termin) span { color: var(--text); font-weight: 800; }
+.monat-tage .tm { width: .75rem; height: .625rem; }
+.tagblatt { flex: none; width: 2.25rem; font-size: .8125rem; font-weight: 550; color: var(--leise); line-height: 1.2; }
+.tagblatt b { display: block; margin-left: -.04em; font-size: 1.375rem; font-weight: 800; letter-spacing: -.04em; color: var(--text); line-height: 1.1; }
+.verlauf-liste { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; --luecke: 0px; }
+.verlauf-liste > .kapitel { margin-bottom: var(--a3); }
+.tagebuch a:has(.tagblatt) { min-height: 4rem; }
+.tagebuch a > span:nth-child(2) { text-wrap: balance; }
+
+/* 12 Verlauf: ein Farbton je Darstellung, Zahl am Ende, Text immer in Textfarbe. */
+.anteile { display: grid; gap: var(--a2); }
+.anteile li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a3); }
+.anteile > li > span:first-child { flex: 0 0 7.25rem; font-weight: 700; font-size: .9375rem; }
+.anteile i { flex: 1 1 8rem; }
+.anteile i b { display: block; min-width: 4px; height: .75rem; border-radius: 0 4px 4px 0; background: var(--akzent); }
+.anteil-wert { flex: 0 0 auto; min-width: 3.75rem; margin-left: auto; text-align: right; white-space: nowrap; color: var(--leise); font-size: .9375rem; }
+.entwicklung :is(a, button):has(> .entw-wert) { flex-wrap: wrap; padding: var(--a3) 0; align-items: flex-start; }
+.entwicklung :is(a, button):has(> .entw-wert) > span:first-child { flex: 1 1 10rem; }
+.entw-wert { flex: none; width: 6rem; margin-left: auto; display: grid; justify-items: end; gap: var(--a1); }
+.entw-wert b { font-size: 1.1875rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.funke { width: 6rem; height: 1.875rem; overflow: visible; }
+:is(.funke, .linie) polyline { fill: none; stroke: var(--akzent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(.funke, .linie) circle { fill: var(--akzent); stroke: var(--grund); stroke-width: 2; }
+.linie { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--a2) var(--a3); margin: 0; font-size: .8125rem; color: var(--leise); }
+.linie svg { display: block; width: 100%; height: auto; overflow: visible; }
+.linie-gitter { stroke: var(--rand); fill: none; }
+.linie circle.roh { fill: var(--leise); stroke: none; }
+.linie-hoehe { position: relative; min-width: 1.25rem; }
+.linie-hoehe li { position: absolute; right: 0; line-height: 1; transform: translateY(-50%); }
+.linie figcaption { display: flex; justify-content: space-between; }
+.gross-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a2); }
+.gross-zeile b { font-size: 2.25rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+.gross-zeile .nebenknopf { flex: none; }
+.vergleich li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--a3); padding: var(--a3) 0; border-top: 1px solid var(--rand); font-weight: 700; }
+.vergleich li:last-child { border-bottom: 1px solid var(--rand); }
+.vergleich li > span:last-child { color: var(--leise); font-weight: 550; margin-left: auto; }
+.vergleich b { color: var(--text); font-weight: 800; }
+.vergleich + .posten { margin-top: calc(-1 * var(--a3)); }
+.vergleich + .posten > li:first-child { border-top: 0; }
+
+/* Übungen: Suche in der Kopfzeile, darunter nur die Wahl der Liste. */
+.sucher { flex: 1; display: flex; align-items: center; gap: min(var(--a2), 2vw); min-width: 0; min-height: 2.75rem; padding: 0 min(var(--a3), 3vw); border: 1.5px solid var(--rand-stark); border-radius: 1rem; background: var(--feld); color: var(--leise); }
+.sucher .symbol { width: min(1.5rem, 6.5vw); height: min(1.5rem, 6.5vw); }
+.sucher input { flex: 1; min-width: 0; height: 2.75rem; margin: -1.5px 0; padding: 0; border: 0; background: none; outline: 0; color: var(--text); font-weight: 600; appearance: none; }
+.sucher input::placeholder { color: var(--leise); opacity: 1; }
+.sucher:focus-within { outline: 3px solid var(--akzent); outline-offset: 2px; }
+.uebung-zeile { display: flex; align-items: center; }
+.uebung-zeile > :is(a, button):not(.stern) { flex: 1; min-width: 0; }
+.uebung-kurz { margin-top: var(--a2); }
+.stufe-punkte { display: inline-flex; gap: 3px; margin-right: var(--a2); vertical-align: .0625em; }
+.stufe-punkte i { width: .4375rem; height: .4375rem; border-radius: 50%; border: 1px solid var(--rand-stark); }
+.stufe-punkte .an { background: var(--akzent); border-color: var(--akzent); }
+.posten .stern { --luft: .225rem; width: 2.75rem; flex: none; min-height: 2.75rem; justify-content: center; margin-right: var(--randzug); padding: 0; color: var(--rand-stark); }
+.stern[aria-pressed=true] { color: var(--kontrast-marke); }
+.stern[aria-pressed=true] .symbol { fill: var(--kontrast); }
+
+/* 13 Felder und Meldungen: Eine Meldung steht direkt über dem Hauptknopf, wo man gerade hinsieht. Symbol und Wort sagen, was los ist, nie die Farbe allein. */
+.feld { display: grid; gap: var(--a1); font-weight: 700; }
+/* Zahlenfelder ohne die kleinen Pfeile des Browsers */
+.feld input[type=number] { appearance: textfield; }
+.feld input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.feld input { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 var(--a3); border: 1.5px solid var(--rand-stark); border-radius: .875rem; background: var(--feld); font-weight: 600; appearance: none; }
+.feld small { color: var(--leise); font-size: .875rem; font-weight: 550; }
+.feld-fehler input { border-color: var(--fehler); }
+.feld-fehler small { color: var(--fehler); font-weight: 650; }
+.meldung { flex: 1 1 100%; display: flex; align-items: flex-start; gap: var(--a2); font-size: .9375rem; font-weight: 650; line-height: 1.5rem; }
+.meldung .symbol { color: var(--meldung, var(--akzent)); }
+.meldung > span { min-width: 0; overflow-wrap: anywhere; }
+.meldung-fehler { --meldung: var(--fehler); }
+.meldung-netz { --meldung: var(--kontrast-marke); }
+
+/* 14 Blatt von unten: alles Seltene („⋯“, Anleitung, Filter, „Heute ist etwas anders“). Ein Blatt, eine Aufgabe. Klassen wie heute (dialog.blatt). */
+dialog.blatt { width: 100%; max-width: 36rem; max-height: calc(100dvh - 3rem); margin: auto auto 0; padding: 0; border: 0; border-radius: 1.5rem 1.5rem 0 0; background: var(--flaeche); color: var(--text); overflow: hidden; }
+dialog.blatt[open] { display: flex; flex-direction: column; }
+dialog.blatt::backdrop { background: rgb(6 8 20 / .62); }
+.blatt-kopf { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--a3); min-height: 3.75rem; padding: var(--a4) var(--seitenrand, var(--a5)) 0; }
+.blatt-kopf h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.025em; line-height: 1.2; }
+.blatt-kopf .tippfeld { margin-right: var(--randzug); }
+/* Der Inhalt füllt auch ein hohes Blatt: Ein Tipp auf die leere Fläche träfe sonst den Dialog selbst und schlösse es. Der Abstand zum Kopf liegt im
+   rollenden Teil, damit der Fokusring des ersten Felds ganz zu sehen ist. */
+.blatt-inhalt { flex: auto; overflow: hidden auto; padding: var(--a2) var(--seitenrand, var(--a5)) max(var(--a5), env(safe-area-inset-bottom)); }
+
+/* 15 Fußleiste */
+.fussleiste { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 min(var(--a2), 2vw) env(safe-area-inset-bottom); background: var(--grund); border-top: 1px solid var(--rand); }
+.fussleiste a { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 3.75rem; padding: var(--a1) 0; color: var(--leise); text-decoration: none; font-size: min(.6875rem, 3.1vw); font-weight: 650; line-height: 1.3; }
+.fussleiste .symbol { width: min(3.25rem, 92%); height: min(1.75rem, 9vw); padding: 2px 0; border-radius: 1rem; }
+.fussleiste [aria-current] { color: var(--text); font-weight: 800; }
+.fussleiste [aria-current] .symbol { background: var(--akzent); color: var(--auf-akzent); }
+
+/* 17 Übrige Bausteine: Seiten ohne eigenes Muster nehmen dieselben Formen. Linien statt Kästen, alle Texte an derselben linken Kante. */
+#app { display: contents; }
+@media (display-mode: standalone) { body { height: 100vh; } }
+/* Nach einem Tipp oder Klick kein Ring um Knöpfe, die ein Blatt beim Öffnen und Schließen selbst fokussiert; mit der Tastatur bleibt er (main.jsx, data-zeiger) */
+:root[data-zeiger] :is(a, button, summary, [tabindex]):focus-visible { outline: none; }
+h1:focus, h2:focus { outline: none; }
+b, strong { font-weight: 750; }
+small { font-size: .875rem; }
+[hidden] { display: none !important; }
+::placeholder { color: var(--leise); opacity: 1; }
+:where(.weiteres, .eingabe, .blatt-inhalt) :where(h2) { font-size: 1.0625rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
+:where(.weiteres, .eingabe, .blatt-inhalt) :where(h3) { font-size: 1rem; font-weight: 750; letter-spacing: -.01em; line-height: 1.3; }
+:where(.weiteres, .eingabe, .blatt-inhalt) :where(p, li, dd) :where(a) { font-weight: 700; text-underline-offset: .25em; }
+.kopf-marke { text-decoration: none; display: contents; }
+.stand { display: inline-flex; align-items: center; gap: var(--a1); font-size: .875rem; font-weight: 700; }
+.stand .symbol { width: 1.25rem; height: 1.25rem; color: var(--kontrast); }
+.kopf-rechts:empty { display: none; }
+.kopf-rechts > .leise + .leise::before { content: "·"; margin-right: var(--a1); }
+/* Ein Satz unter der Überschrift der Bühne */
+.buehne-text { max-width: 34rem; color: var(--leise); }
+.zeilen { white-space: pre-line; }
+.buehne > :is(h1, .ansage, .riesig, .etappen) + :is(p, .buehne-text):not(.buehne-fuss, .frage, .ansage, .riesig, .uhr) { margin-top: var(--a2); }
+.fliess { display: grid; gap: var(--a3); max-width: 42rem; }
+.fliess :is(ul, ol) { display: grid; gap: var(--a1); padding-left: 1.25rem; list-style: disc; }
+.fliess ol { list-style: decimal; }
+.punkte { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a1); padding-left: 1.25rem; list-style: disc; }
+.zahlen { display: grid; gap: var(--a1); padding-left: 1.5rem; list-style: decimal; }
+.blatt-inhalt { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--a4); }
+.blatt-inhalt > .posten:first-child > li:first-child { border-top: 0; }
+:is(.blatt-fuss, .daumen) > .paar { flex: 1 1 100%; }
+dialog.blatt-voll { height: calc(100dvh - 3rem); }
+.mittig { text-align: center; }
+.knopfzeile { display: flex; flex-wrap: wrap; gap: 0 var(--a4); }
+.blatt-fuss { flex: none; display: flex; flex-wrap: wrap; gap: var(--a2); padding: var(--a3) var(--seitenrand, var(--a5)) max(var(--a4), env(safe-area-inset-bottom)); border-top: 1px solid var(--rand); }
+
+/* Eine Zeile mit Text und kleinen Knöpfen (Termine, Messwerte, Konten); eine Zeile, die man anfasst, ist ein .posten. */
+.eintraege { display: grid; grid-template-columns: minmax(0, 1fr); }
+.eintraege > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2) var(--a3); min-height: 3.25rem; padding: var(--a3) 0; border-top: 1px solid var(--rand); }
+.eintraege > li:last-child { border-bottom: 1px solid var(--rand); }
+.eintraege > li > :first-child { flex: 1 1 11rem; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.eintraege small, .eintraege .leise { color: var(--leise); font-weight: 550; font-size: .875rem; }
+.eintraege small { display: block; }
+.eintraege .nebenknopf { flex: 0 1 auto; }
+.eintraege .textknopf { display: inline-flex; align-items: center; }
+.eintraege > li > .schalter { align-items: center; }
+.geraete > li { padding: var(--a1) 0; }
+.geraete > li > .geraet-mehrere { flex: 1 1 100%; display: grid; padding: var(--a2) 0; }
+.geraet-mehrere > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a3); }
+.geraet-mehrere > div > :first-child { flex: 1 1 9rem; }
+.posten .haken-an { margin-left: auto; color: var(--akzent); stroke-width: 2.6; }
+.gefahr { color: var(--fehler); border-color: var(--fehler); }
+.posten .gefahr, .posten.gefahr :is(a, button) { color: var(--fehler); }
+.warnung, .posten .warnung { color: var(--kontrast-text); font-weight: 650; }
+.posten-ruhig { display: flex; align-items: center; gap: min(var(--a3), 3vw); min-height: 3.25rem; padding: var(--a2) 0; font-weight: 700; }
+.uebung-zeile .angabe { flex: none; }
+.kennzeilen { display: grid; }
+.kennzeilen > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--a3); padding: var(--a2) 0; border-top: 1px solid var(--rand); }
+.kennzeilen > div:last-child { border-bottom: 1px solid var(--rand); }
+.kennzeilen dt { color: var(--leise); }
+.kennzeilen dd { margin-left: auto; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.kennzeilen > .kenn-lang { display: grid; gap: .125rem; }
+.kenn-lang dd { margin-left: 0; font-weight: 550; text-align: left; }
+.kennzeilen :is(dt, dd) small, .kennzeilen dd p { display: block; color: var(--leise); font-size: .875rem; font-weight: 550; }
+
+/* Felder */
+.feld > span { overflow-wrap: break-word; }
+.feld :is(select, textarea) { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0 var(--a3); border: 1.5px solid var(--rand-stark); border-radius: .875rem; background-color: var(--feld); color: var(--text); font: inherit; font-weight: 600; appearance: none; }
+.feld select { padding-right: 2.5rem; background-image: var(--pfeil-runter); background-repeat: no-repeat; background-position: right .75rem center; background-size: 1.25rem; cursor: pointer; text-overflow: ellipsis; }
+.feld textarea { min-height: 5.5rem; padding: var(--a2) var(--a3); line-height: 1.4; resize: vertical; }
+.feld input:is([type=date], [type=time], [type=month]) { display: block; height: 2.75rem; line-height: 2.5rem; }
+.feld input[type=file] { padding: var(--a2) var(--a3); }
+.feld :is(input, select, textarea):disabled { color: var(--leise); border-color: var(--rand); }
+.felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: var(--a3); align-items: end; }
+.felder > .nebenknopf { min-height: 2.75rem; }
+.formular, .weiteres-eng { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a5); }
+.formular > legend + * { margin-top: 0; }
+/* Der Name als Überschrift, die man antippt und ändert */
+.titel-eingabe { display: grid; gap: var(--a1); }
+.titel-eingabe input { width: 100%; min-width: 0; padding: 0 0 var(--a1); border: 0; border-bottom: 1.5px solid var(--rand-stark); border-radius: 0; background: none; color: var(--text); font-weight: 800; font-size: min(1.75rem, 9vw); line-height: 1.2; letter-spacing: -.03em; appearance: none; }
+.titel-eingabe input::placeholder { color: var(--leise); font-weight: 700; }
+.titel-eingabe input:focus-visible { outline: none; border-color: var(--akzent); box-shadow: 0 1.5px 0 var(--akzent); }
+/* Sätze zum Nachtragen: Name links, je Wert ein schmales Feld mit Einheit, das Kreuz entfernt */
+.saetze { display: grid; }
+.saetze > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a1) var(--a3); padding: var(--a2) 0; border-top: 1px solid var(--rand); }
+.saetze > li:last-child { border-bottom: 1px solid var(--rand); }
+.saetze > li > span:first-child { flex: 1 1 4.5rem; font-weight: 700; }
+.saetze small { display: block; color: var(--leise); font-weight: 550; }
+.saetze .tippfeld { margin: 0 var(--randzug) 0 auto; }
+.satz-feld { display: inline-flex; align-items: center; gap: var(--a1); color: var(--leise); }
+.satz-feld input { width: 3.75rem; min-height: 2.75rem; padding: 0 var(--a1); border: 1.5px solid var(--rand-stark); border-radius: .875rem; background: var(--feld); color: var(--text); font-weight: 700; text-align: center; appearance: none; }
+/* Ohne Gewicht (:where): Die unsichtbaren Felder in Umschalter, Schnellwahl und Zeilenwahl behalten ihre volle Tippfläche. */
+:where(input[type=checkbox], input[type=radio]) { appearance: none; flex: none; width: 1.625rem; height: 1.625rem; margin: 0; border: 1.5px solid var(--rand-stark); border-radius: .5rem; background: none center / 1.125rem no-repeat; cursor: pointer; }
+input[type=radio] { border-radius: 50%; }
+input[type=checkbox]:checked, input[type=radio]:checked { background-color: var(--akzent); border-color: var(--akzent); }
+input:is([type=checkbox], [type=radio]):checked { display: inline-grid; place-content: center; }
+input:is([type=checkbox], [type=radio]):checked::before { content: ""; width: .8rem; height: .45rem; margin-top: -.2rem; border: solid var(--auf-akzent); border-width: 0 0 2.5px 2.5px; rotate: -45deg; }
+.schalter { position: relative; display: flex; align-items: flex-start; gap: var(--a3); min-height: 2.75rem; padding: .5625rem 0; font-weight: 650; cursor: pointer; }
+.schalter small { display: block; color: var(--leise); font-weight: 550; }
+.schalter-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0 var(--a4); }
+fieldset > legend { padding: 0; font-weight: 750; }
+fieldset > legend + * { margin-top: var(--a2); }
+fieldset:is(.schnellwahl, .umschalter, .zeilenwahl, .chips) > .nur-vorleser + * { margin-top: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--a2); }
+.chips label { position: relative; display: grid; cursor: pointer; }
+.chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chips span { display: grid; place-items: center; min-height: 2.75rem; padding: var(--a2) var(--a3); line-height: 1.25; text-align: center; border: 1.5px solid var(--rand-stark); border-radius: .875rem; font-weight: 700; }
+.chips input:checked + span { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+.chips input:focus-visible + span { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.unter-gruppe { display: grid; gap: var(--a2); }
+.chips-woche { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: min(var(--a2), 1.6vw); }
+.chips-woche span { padding: 0; line-height: inherit; }
+.gesetzt { display: inline-flex; align-items: center; gap: var(--a1); min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--text); font-size: .9375rem; font-weight: 700; }
+.gesetzt .symbol { width: 1.125rem; height: 1.125rem; }
+.gesetzte { display: flex; flex-wrap: wrap; gap: 0 var(--a4); }
+
+/* Aufklappbares: eine Zeile wie .posten, der Pfeil zeigt nach unten statt zur Seite */
+details { min-width: 0; border-top: 1px solid var(--rand); border-bottom: 1px solid var(--rand); }
+details + details { margin-top: calc(-1 * var(--luecke, var(--a6)) - 1px); }
+summary { display: flex; align-items: center; gap: var(--a3); min-height: 3.25rem; padding: var(--a2) 0; font-weight: 700; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; flex: none; width: 1.25rem; height: 1.25rem; margin-left: auto; background: var(--pfeil-runter) center / 1.25rem no-repeat; }
+details[open] > summary::after { background-image: var(--pfeil-hoch); }
+summary .angabe { margin-left: auto; color: var(--leise); font-weight: 550; font-size: .9375rem; }
+summary:has(.angabe)::after { margin-left: 0; }
+.auf-inhalt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a3); padding: var(--a1) 0 var(--a4); }
+
+/* Tabellen, Codes, lange Texte */
 .tabelle { overflow-x: auto; }
-.lizenztext { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; padding: .8rem; }
-.lizenzen td a, .lizenzen p a { overflow-wrap: anywhere; } table { border-collapse: collapse; width: 100%; } th, td { text-align: left; vertical-align: top; padding: .4rem; border-bottom: 1px solid var(--rand); }
-.abschnitt { margin-top: 1.6rem; } .laufend { display: block; color: inherit; text-decoration: none; border-color: var(--akzent); }
-.hinweis-admin { border: 1px solid var(--rand); background: var(--flaeche); }
-.klein { font-size: .9rem; } button.klein, .knopf.klein { min-height: 44px; padding: .45rem .9rem; } .knopf.zweit.klein { width: auto; } .los.klein { width: auto; }
-.raster.klein { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
-.zeile-knopf { width: 100%; justify-content: flex-start; text-align: left; background: transparent; color: inherit; border: 1px solid var(--rand); border-radius: 12px; margin-bottom: .3rem; font-weight: 400; gap: .4rem; flex-wrap: wrap; }
-@media (hover: hover) { .zeile-knopf:hover { background: var(--feld); } }
-.liste.kurz { max-height: 50vh; overflow-y: auto; }
-.einheit-uebung .tabelle { overflow-x: visible; } .einheit-uebung table { table-layout: fixed; } .einheit-uebung th, .einheit-uebung td { padding: .3rem .2rem; }
-.einheit-uebung th:first-child, .einheit-uebung td:first-child { width: 2.4rem; font-weight: 700; } .einheit-uebung th:last-child, .einheit-uebung td:last-child { width: 2.9rem; text-align: right; }
-.einheit-uebung table input { min-width: 0; padding: .4rem .35rem; } .einheit-uebung td button { min-height: 40px; width: 2.6rem; padding: 0; } tr.geplant td { opacity: .75; } tr.abgelehnt td { color: var(--fehler); }
-.rueckmeldung { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .8rem; } .rueckmeldung button { padding: .5rem .4rem; width: 100%; }
-.bloecke { padding-left: 1.2rem; } .zeile { display: flex; gap: .8rem; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--rand); padding: .3rem 0; }
-.atmung { color: var(--leise); } pre.klein { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tabelle a { display: inline-block; min-height: 1.5rem; }
+/* Schmal steht jede Angabe einer Zeile unter der anderen; die Kopfzeile bleibt für Vorleseprogramme */
+@media (max-width: 699.98px) {
+  .lizenzen :is(table, tbody, tr, td) { display: block; }
+  .lizenzen thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lizenzen tr { padding: var(--a2) 0; border-bottom: 1px solid var(--rand); }
+  .lizenzen td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  .lizenzen td:first-child { font-weight: 700; }
+}
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+th, td { padding: var(--a2) var(--a3) var(--a2) 0; border-bottom: 1px solid var(--rand); text-align: left; vertical-align: top; }
+th { color: var(--leise); font-size: .8125rem; font-weight: 550; }
+:is(th, td):last-child { padding-right: 0; }
+:is(th, td).zahl { text-align: right; font-variant-numeric: tabular-nums; }
+:is(td, p) a { overflow-wrap: anywhere; }
+.codetext, code { font-family: ui-monospace, monospace; font-size: .9375rem; }
+.codetext { display: block; padding: var(--a3); border: 1.5px solid var(--rand-stark); border-radius: .875rem; background: var(--feld); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--a2) var(--a4); }
+.codes code { user-select: all; -webkit-user-select: all; }
+.lizenztext { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8125rem; line-height: 1.5; }
+.qr-link { display: block; width: min(16rem, 70vw); margin: 0 auto; }
+.qr { display: block; width: 100%; height: auto; border-radius: .5rem; }
 
-/* Übung: 3D-Ansicht im Rahmen (so hoch wie ihr Inhalt), darunter Ablauf und Angaben, ab 900 px in zwei Spalten */
-.zurueck { display: inline-flex; align-items: center; min-height: 40px; color: var(--leise); text-decoration: none; font-weight: 600; }
-@media (hover: hover) { .zurueck:hover { color: var(--text); } }
-.uebung-seite > .marken { margin-bottom: .9rem; }
-.drei { margin: 0 0 1rem; }
-.drei iframe { display: block; width: 100%; height: 70vh; border: 0; background: transparent; } /* ohne color-scheme: der Rahmen nimmt hell oder dunkel der App an (Befund 4) */
-.drei iframe.bereit { transition: height .12s ease-out; }
-.drei p { margin: .4rem .2rem 0; }
-.spalten { display: grid; gap: 0 1rem; }
-@media (min-width: 900px) { .spalten { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 24px; align-items: start; } }
-.ablauf ul, .ablauf > ol:not(.schritte) { padding-left: 1.2rem; }
-.schritte { list-style: none; padding: 0; margin: .3rem 0 .6rem; display: grid; gap: .2rem; }
-.schritt { display: flex; gap: .7rem; width: 100%; text-align: left; align-items: flex-start; padding: .55rem .6rem; border-radius: 12px; background: transparent; color: inherit; font-weight: 400; line-height: 1.45; min-height: 44px; }
-@media (hover: hover) { button.schritt:hover { background: var(--feld); } }
-.schritt .nr { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--feld); display: grid; place-items: center; font-size: .8rem; font-weight: 800; margin-top: .05rem; }
-.schritt .text small { display: block; color: var(--leise); font-size: .85rem; margin-top: .1rem; }
-/* Laufende Phase: Fläche und Nummer in der Farbe der Atmung (wie der Hinweis in der 3D-Ansicht) */
-.schritte .jetzt .schritt { background: var(--ruhe-hg); }
-.schritte .jetzt .nr { background: var(--nacht); color: #fff; }
-.schritte .jetzt[data-art=aus] .schritt { background: var(--aus-hg); } .schritte .jetzt[data-art=aus] .nr { background: var(--aus); color: #190C41; }
-.schritte .jetzt[data-art=ein] .schritt { background: var(--ein-hg); } .schritte .jetzt[data-art=ein] .nr { background: var(--ein); color: #190C41; }
-@media (prefers-reduced-motion: reduce) { .drei iframe.bereit { transition: none; } }
+/* 3D-Ansicht: Sie setzt die Bühne fort (Griffwahl, Figur, Zeitleiste, Muskeln). Der Rahmen ist durchsichtig, die Ansicht übernimmt Farben und
+   Seitenrand von hier (werkzeuge/modelle-paket.mjs, angleichen); --drei-ort sagt, worauf sie steht. Sichtbar wird sie erst fertig angeglichen. */
+.drei { --drei-ort: grund; margin: var(--a4) calc(50% - 50vw) 0; }
+.drei iframe { display: block; width: 100%; height: 36rem; border: 0; background: transparent; visibility: hidden; }
+.drei iframe.bereit { visibility: visible; }
+.drei iframe.stumm { height: 1px; }
+.drei-stumm { padding: var(--a4) var(--seitenrand) var(--a5); }
+.drei-stumm .nebenknopf { margin-top: var(--a3); }
+.drei > p { padding: 0 var(--seitenrand) var(--a3); }
+.buehne:has(> .drei) { padding-bottom: 0; }
+.buehne:has(> .drei), .blatt-inhalt > .drei { background: linear-gradient(180deg, var(--held1), var(--held2) 36rem); }
+.blatt-inhalt > .drei { --drei-ort: blatt; margin: 0 calc(-1 * min(var(--a5), 5.2vw)); padding-top: var(--a4); color: var(--held-text); }
+.dialog-drei { margin: 0; border-radius: 1rem; border: 1px solid var(--rand); }
 
-/* Etappe 5: eigene Übungen, Prüfung, Auswertung und Verlaufskurven */
-:root { --reihe0: #6D4ED8; --reihe1: #C2410C; }
-@media (prefers-color-scheme: dark) { :root { --reihe0: #9575F5; --reihe1: #E07A3A; } }
-.eigene-link { display: block; color: inherit; text-decoration: none; }
-@media (hover: hover) { .eigene-link:hover { border-color: var(--fokus); } }
-.marke-klein.eigene-marke { background: var(--lila2); }
-.marke-klein.eigene-eingereicht { border-color: var(--fokus); }
-.marke-klein.eigene-freigegeben { background: var(--lila2); }
-.marke-klein.eigene-abgelehnt { color: var(--fehler); border-color: var(--fehler); background: transparent; }
-.eigene-formular { border: 0; padding: 0; margin: 0; min-width: 0; }
-.eigene-formular h3 { margin-top: 1.2rem; }
-details.wahl { border: 1px solid var(--rand); border-radius: 12px; padding: .55rem .8rem; margin: 0 0 .8rem; background: var(--feld); }
-details.wahl summary { cursor: pointer; font-weight: 600; }
-.gruppe { border: 0; padding: 0; margin: .4rem 0 .6rem; } .gruppe legend { font-weight: 600; font-size: .92rem; margin-bottom: .25rem; }
-.knopf.aus { opacity: .45; pointer-events: none; }
-.pruefung { border-top: 1px solid var(--rand); margin-top: .8rem; padding-top: .8rem; }
-.schmal-feld { max-width: 20rem; }
-.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .6rem; margin-bottom: .8rem; }
-.kachel { background: var(--grund); border-radius: 14px; padding: .7rem .8rem; display: flex; flex-direction: column; }
-.kachel strong { font-size: 1.6rem; line-height: 1.1; color: var(--text); } .kachel span { font-size: .82rem; color: var(--leise); }
-.kurve { margin: 0 0 1.2rem; }
-.kurve figcaption { font-weight: 700; margin-bottom: .2rem; }
+/* Ablauf in Phasen: die laufende Phase trägt die Farbe der Atmung (wie der Hinweis in der 3D-Ansicht) */
+.schritte { display: grid; grid-template-columns: minmax(0, 1fr); }
+.schritte .halt-marke { flex: none; }
+.schritt { display: flex; justify-content: flex-start; align-items: flex-start; gap: var(--a3); width: 100%; min-height: 2.75rem; padding: var(--a2); margin-inline: calc(-1 * var(--a2)); border: 0; border-radius: .875rem; background: none; color: inherit; text-align: left; font-weight: 550; }
+.schritt { width: calc(100% + 2 * var(--a2)); }
+.nr { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border: 1.5px solid var(--rand-stark); border-radius: 50%; font-size: .9375rem; font-weight: 800; line-height: 1; }
+.nr .symbol { width: 1.125rem; height: 1.125rem; }
+.posten .jetzt .nr { background: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); border-color: var(--kontrast-marke); color: var(--auf-kontrast); }
+.schritt .text { min-width: 0; padding-top: .25rem; overflow-wrap: anywhere; }
+.schritt .text small { display: block; color: var(--leise); }
+.schritte .jetzt .nr { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+.schritte .jetzt[data-art=aus] .schritt { background: var(--aus-hg); } .schritte .jetzt[data-art=aus] .nr { background: var(--aus); border-color: var(--aus); color: #15121C; }
+.schritte .jetzt[data-art=ein] .schritt { background: var(--ein-hg); } .schritte .jetzt[data-art=ein] .nr { background: var(--ein); border-color: var(--ein); color: #15121C; }
+
+/* Kurven mit Ablesen: eine Linie in der Farbe des Bereichs, eine zweite (andere Seite) in der Gegenfarbe */
+.kurve { display: grid; gap: var(--a2); margin: 0; }
+.kurve figcaption { font-weight: 700; }
 .kurve-flaeche { position: relative; }
 .kurve svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
 .kurve .gitter { stroke: var(--rand); stroke-width: 1; }
 .kurve .achse { fill: var(--leise); font-size: 12px; font-family: inherit; }
 .kurve .fadenkreuz { stroke: var(--leise); stroke-width: 1; }
 .kurve .reihe polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.kurve .reihe circle { stroke: var(--flaeche); stroke-width: 2; }
+.kurve .reihe circle { stroke: var(--grund); stroke-width: 2; }
 .kurve .reihe .wert { fill: var(--text); font-size: 12px; font-weight: 700; font-family: inherit; }
-.kurve .r0 polyline { stroke: var(--reihe0); } .kurve .r0 circle { fill: var(--reihe0); }
-.kurve .r1 polyline { stroke: var(--reihe1); } .kurve .r1 circle { fill: var(--reihe1); }
-.legende { display: flex; gap: 1rem; font-size: .85rem; margin-bottom: .2rem; }
-.punkt { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .35rem; vertical-align: middle; }
-.punkt.r0 { background: var(--reihe0); } .punkt.r1 { background: var(--reihe1); }
-.kurve-hinweis { position: absolute; top: 0; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; padding: .35rem .6rem; font-size: .82rem;
-  display: flex; flex-direction: column; pointer-events: none; box-shadow: 0 4px 14px rgb(25 12 65 / .12); white-space: nowrap; }
-.kurve-tabelle summary { cursor: pointer; color: var(--leise); font-size: .88rem; margin-top: .2rem; }
-/* Verbindungen (Etappe 6): Token einmal anzeigen, umbrechen statt überlaufen */
-.personen legend { font-weight: 600; font-size: .92rem; }
-code.token { display: block; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: .9rem; padding: .5rem .6rem; border-radius: 8px; background: var(--feld); color: var(--text); user-select: all; }
-/* Zweiter Faktor */
-.qr-link { display: block; width: min(16rem, 70vw); margin: .5rem auto 1rem; }
-.qr { display: block; width: 100%; height: auto; border-radius: 8px; }
-.schluessel { font-size: 1rem; letter-spacing: .05em; word-break: break-word; user-select: all; }
-.codes { columns: 2; column-gap: 1.5rem; padding-left: 1.5rem; margin: 1rem 0; font-size: 1rem; }
-.codes code { user-select: all; }
-@media (max-width: 420px) { .codes { columns: 1; } }
+.kurve .r0 polyline { stroke: var(--akzent); } .kurve .r0 circle { fill: var(--akzent); }
+.kurve .r1 polyline { stroke: var(--kontrast-marke); stroke-dasharray: 5 4; } .kurve .r1 circle { fill: var(--kontrast-marke); }
+.legende { display: flex; flex-wrap: wrap; gap: var(--a1) var(--a4); font-size: .8125rem; color: var(--leise); }
+.punkt { display: inline-block; width: .6875rem; height: .6875rem; margin-right: var(--a2); border-radius: 50%; vertical-align: -.05em; }
+.punkt.r0 { background: var(--akzent); } .punkt.r1 { background: var(--kontrast-marke); }
+.kurve-hinweis { position: absolute; top: 0; display: flex; flex-direction: column; padding: var(--a1) var(--a2); border: 1px solid var(--rand-stark); border-radius: .5rem; background: var(--flaeche); font-size: .8125rem; white-space: nowrap; pointer-events: none; }
 
-/* Timer (Grifftraining, Steuerung Nr. 4a): Vollbild, Phase immer als großes Wort; die Farbe der Phase ergänzt nur. */
-.griff-timer { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--grund); color: var(--text); display: flex; flex-direction: column; }
-.griff-timer-innen { flex: 1; max-width: 34rem; width: 100%; margin: 0 auto; padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .6rem; justify-content: center; }
-.griff-timer h2 { margin: 0; }
-.griff-timer-gross-wort { font-size: clamp(2.6rem, 13vw, 4.5rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin: 0; }
-.griff-timer-zeit { font-size: clamp(6rem, 38vw, 13rem); font-weight: 800; line-height: 1; margin: 0; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
-.griff-timer-stand { font-size: 1.3rem; font-weight: 700; margin: 0; }
-.griff-timer-text { font-size: 1.1rem; margin: 0; }
-.griff-timer-hinweise { padding-left: 1.2rem; margin: .2rem 0; }
-.griff-timer-test { min-height: 3rem; }
-.griff-timer-knoepfe { margin-top: .8rem; } .griff-timer-knoepfe button { min-height: 56px; font-size: 1.1rem; flex: 1 1 10rem; }
-.griff-timer-zeilen { display: grid; gap: .3rem; }
-.griff-timer-wach { text-align: center; padding: .4rem 1rem; margin: 0; }
-.griff-timer-halten { background: var(--nacht); color: #FAF9FF; } .griff-timer-halten .leise { color: #D9D2F2; }
-.griff-timer-halten .entfernen { color: #FFB4AB; border-color: #FFB4AB; }
-.griff-timer-vorlauf { background: var(--aus-hg); }
-.griff-timer-entlasten, .griff-timer-satzpause { background: var(--lila2); }
-.griff-timer-wechsel { background: var(--ruhe-hg); }
-.griff-timer-unterbrochen { background: var(--flaeche); box-shadow: inset 0 0 0 10px var(--fehler); } .griff-timer-unterbrochen .griff-timer-gross-wort { color: var(--fehler); font-size: clamp(2rem, 10vw, 3.4rem); }
-.breit-spalte { grid-column: 1 / -1; margin: 0; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-.nur-vorleser { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
-.griff-timer-aufbau { background: var(--flaeche); border-radius: 12px; padding: .5rem .75rem; margin: 0; }
-.griff-timer-gross-wort:focus { outline: none; }
-/* Paket E2: Messwerte (Einträge mit Korrigieren/Ausblenden/Löschen in eigener Zeile), Höhepunkt im Rückblick */
-.zeile[data-messwert] { flex-wrap: wrap; }
-.zeile[data-messwert] .aktionen-klein { display: flex; gap: .4rem; flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; }
-.hoehepunkt { margin-bottom: .8rem; }
-.hoehepunkt [data-hoehepunkt] { background: var(--feld); border-radius: 12px; padding: .6rem .8rem; }
-/* Tests (Paket F): Auswahlgruppen und Uhr im Grundtest und bei der A2-Pause */
-fieldset.wahl { border: 1px solid var(--rand); border-radius: 12px; padding: .55rem .8rem; margin: 0 0 .8rem; }
-fieldset.wahl legend { font-weight: 600; padding: 0 .3rem; }
-.testuhr { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: .6rem 0; }
-.testuhr .gross { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5ch; }
+/* Streifen über der Fußleiste: Rückgängig, laufende Einheit, neue Fassung */
+.streifen-stapel { flex: none; }
+.streifen { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a3); min-height: 2.75rem; padding: var(--a1) var(--seitenrand); border-top: 1px solid var(--rand); background: var(--flaeche); font-size: .9375rem; font-weight: 650; text-decoration: none; }
+.streifen > :first-child { flex: 1 1 60%; }
+.streifen > :last-child:not(:first-child) { flex: none; margin-left: auto; }
+.streifen-lauf { background: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); border: 0; font-weight: 750; }
+.streifen-lauf .leise { color: inherit; font-weight: 600; }
+[data-leiste=aus] :is(.fussleiste, .streifen-lauf) { display: none; }
+.laden { display: grid; place-content: center; flex: 1; padding: 0 var(--seitenrand); color: var(--leise); text-align: center; }
+/* Erklärt sich erst, wenn es länger dauert (erster Abgleich auf einem neuen Gerät). */
+.laden small { display: block; margin-top: var(--a2); animation: spaeter 1.5s step-end; }
+@keyframes spaeter { from { visibility: hidden; } }
+.anmelden { display: grid; gap: var(--a3); }
+.anmelden .oder { text-align: center; color: var(--leise); }
 
-/* Abstände im Fluss (21.12.2026): Blöcke haben nur einen Abstand nach unten
-   (--a4), so ist jeder Abstand zwischen zwei Blöcken gleich; der letzte Block einer Karte endet ohne. :where hält die Regel schwach,
-   damit Bausteine mit eigenem Abstand ihn behalten. */
-:where(.inhalt, .schmal, .griff-timer) :where(p, ul, ol, dl, form, fieldset, details, table, pre, .tabelle, .meldung) { margin-top: 0; margin-bottom: var(--a4); }
-:where(.inhalt, .schmal) :where(.karte, .unterkarte, fieldset, details, form) > :is(button, .knopf) { margin-bottom: var(--a4); }
-:where(.karte, .unterkarte, fieldset, details:not(.menue), form) > :last-child { margin-bottom: 0; }
-:where(.karte, .unterkarte) > :first-child { margin-top: 0; }
-/* Der Vorschlag zeigt alle Übungen ohne eigenes Scrollen in der Karte */
-.vorschlag .liste.kurz { max-height: none; overflow: visible; }
-.liste > li.unterkarte:last-child { margin-bottom: 0; }
-.leise.klein, .klein.leise { line-height: 1.45; }
-/* Einträge mit Knöpfen (z. B. Termine): Text links, Knöpfe rechts, bei Platzmangel darunter */
-.eintrag { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2) var(--a3); padding: var(--a2) 0; border-bottom: 1px solid var(--rand); }
-.eintrag:last-child { border-bottom: 0; }
-.eintrag > .eintrag-text { flex: 1 1 12rem; min-width: 0; }
-.eintrag > .eintrag-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2); margin-left: auto; }
-.eintrag > .eintrag-knoepfe > :is(button, select, input) { margin: 0; width: auto; }
-/* Übungsliste: Titel, Zeile darunter, Marken */
-.uebung > .leise { margin-top: var(--a1); }
-.uebung > .marken { margin: var(--a3) 0 0; }
-
-/* Gestaltung nach dem Konzept der CI (21.12.2026): Großbuchstaben-Zeile über großen Titeln, flache Abschnitte statt Kästen, Einträge
-   mit Linie, Hinweisflächen mit Akzent, Tageskarte mit Verlauf und Bergen, Hauptknöpfe und aktive Navigation mit Verlauf, Zahlen in
-   Akzent und Orange. Farben je Bereich oben (Bereichsfarben). */
-body { font-weight: 550; font-size: 15px; line-height: 1.45; background: radial-gradient(130% 360px at 50% -140px, var(--schein), transparent 72%) no-repeat, var(--grund); }
-.kopf { background: transparent; border-bottom: 1px solid var(--rand); }
-.kopf .marke { font-size: 19px; font-weight: 850; letter-spacing: -.035em; gap: .55rem; }
-.kopf .marke .k { width: 30px; height: 28px; flex: none; }
-.abgleich { color: var(--leise); }
-.kicker { color: var(--akzent); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin: var(--a5) 0 0; }
-h1 { font-size: clamp(32px, 8.6vw, 46px); font-weight: 800; letter-spacing: -.05em; line-height: 1.05; margin: var(--a2) 0 var(--a6); }
-.kicker + h1 { margin-top: var(--a2); }
-h2 { font-size: 21px; font-weight: 800; letter-spacing: -.035em; line-height: 1.2; }
-h3 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-.feld span { font-size: 14px; font-weight: 750; }
-.leise { color: var(--leise); }
-
-/* Abschnitte flach auf der Fläche; hervorgehoben nur Hinweisflächen (Verlauf in Akzent) und die Tageskarte */
-.karte { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0 0 36px; }
-.karte.panel, .karte.vorschlag, .karte.laufend, .karte.hinweis, .karte.zusammenfassung, .karte.eigene-link {
-  background-color: var(--panel); background-image: linear-gradient(155deg, var(--soft), var(--panel) 65%); border-radius: 22px; padding: 22px 20px; }
-div.unterkarte { border: 0; background: var(--sek); border-radius: 16px; padding: var(--a4); }
-li.unterkarte, .liste > li.unterkarte { border: 0; border-bottom: 1px solid var(--rand); border-radius: 0; background: none; padding: 14px 2px; margin: 0; }
-.liste > li.unterkarte:last-child { border-bottom: 0; }
-.zeile-knopf { border: 0; border-bottom: 1px solid var(--rand); border-radius: 0; padding: 14px 4px; margin: 0; min-height: 56px; }
-@media (hover: hover) { .zeile-knopf:hover { background: var(--soft); } }
-
-/* Tageskarte (Training vorschlagen auf „Heute“): satter Verlauf, Berge, heller Text; die Variablen gelten für alles darin */
-.karte.coach { position: relative; isolation: isolate; overflow: hidden; border-radius: 26px; padding: 26px 22px 132px;
-  background-color: var(--held1); background-image: linear-gradient(155deg, var(--held1), var(--held2));
-  --text: var(--held-text); --leise: var(--held-leise); --rand: rgba(255, 255, 255, .18); --rand-stark: rgba(255, 255, 255, .62);
-  --feld: rgba(0, 0, 0, .22); --grund: rgba(0, 0, 0, .24); --sek: rgba(0, 0, 0, .22); --soft: rgba(255, 255, 255, .2); --panel: rgba(0, 0, 0, .18);
-  --akzent: var(--held-knopf); --akzent2: var(--held-knopf2); --auf-akzent: var(--held-knopf-text); --fokus: #FFFFFF; --fehler: #FFB5AD; --gut: #82E5C7;
-  --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
-  color: var(--text); margin-bottom: 36px; box-shadow: 0 18px 40px -24px var(--held2); }
-.karte.coach > h2 { font-size: clamp(26px, 7vw, 34px); letter-spacing: -.05em; line-height: 1.05; margin-bottom: var(--a4); }
-.karte.coach .berge { position: absolute; right: 0; bottom: 0; width: min(100%, 560px); height: auto; z-index: -1; pointer-events: none; }
-.karte.coach :is(input, select) { color: var(--text); }
-.karte.coach .meldung { background: rgba(0, 0, 0, .25); }
-.karte.coach .zweit { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
-@media (min-width: 700px) { .karte.coach { padding: 32px 32px 150px; } .karte.coach .berge { width: 62%; } }
-
-/* Knöpfe: Hauptknopf mit Verlauf, Zweitknopf gefüllt ohne Rand (Konzept) */
-button, .knopf { font-weight: 750; min-height: 46px; padding: 10px 16px; }
-.los { background-color: var(--akzent); background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); min-height: 52px; padding: 14px 22px;
-  box-shadow: 0 8px 22px -12px var(--akzent); }
-@media (hover: hover) { .los:hover { filter: brightness(1.07); } }
-.zweit, .knopf.zweit { background: var(--sek); border: 0; color: var(--text); }
-@media (hover: hover) { .zweit:hover { background: var(--soft); color: var(--text); } }
-.entfernen { background: transparent; }
-
-/* Felder wie im Konzept: Fläche der Seite, gerundet, 48 px hoch; Rand mit mindestens 3:1 */
-input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { background-color: var(--grund); border-radius: 12px; font-size: 16px; }
-input:not([type=checkbox]):not([type=radio]):not([type=range]), select { height: 48px; padding-top: 0; padding-bottom: 0; }
-.einheit-uebung table input { height: 44px; }
-/* Knöpfe im Formularraster genau in Feldhöhe (Befund 1) */
-.raster > :is(button, .knopf) { min-height: 48px; height: 48px; padding-top: 0; padding-bottom: 0; }
-
-/* Marken, Zahlen, Nummern */
-.marke-klein { background: var(--sek); border: 0; font-size: 12.5px; font-weight: 700; padding: 4px 11px; }
-.marke-klein.status-verfuegbar { background: var(--ok-hg); color: var(--ok-text); }
-.kachel { background-color: var(--panel); background-image: linear-gradient(150deg, var(--soft), var(--panel)); border-radius: 18px; padding: 14px 16px; }
-.kachel strong { font-size: 32px; font-weight: 800; letter-spacing: -.05em; color: var(--akzent); }
-.kachel:nth-child(2n) strong { color: var(--funke); }
-.vorschlag ol.liste { counter-reset: nr; }
-.vorschlag ol.liste > li { counter-increment: nr; position: relative; padding-left: 50px; }
-.vorschlag ol.liste > li::before { content: counter(nr); position: absolute; left: 0; top: 13px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-  font-weight: 800; font-size: 15px; background: var(--sek); color: var(--text); }
-.vorschlag ol.liste > li:first-child::before { background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); }
-.vorschlag div.unterkarte { background: var(--sek); }
-
-/* Übungsliste: Zeilen mit Linie statt Kästen */
-.liste > li.karte.uebung { margin: 0; padding: 16px 2px; border-bottom: 1px solid var(--rand); }
-.uebung a strong { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-
-/* Navigation: aktiver Eintrag mit Verlauf */
-.hauptnav > a[aria-current], .menue summary[aria-current] { background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); }
-@media (max-width: 899px) {
-  .hauptnav { background: var(--flaeche); }
-  .hauptnav > a, .menue summary { color: var(--text); font-weight: 700; }
-  .hauptnav > a[aria-current], .menue summary[aria-current] { background: none; color: var(--akzent); }
-  .hauptnav > a[aria-current] .symbol, .menue summary[aria-current] .symbol, .menue[open] summary .symbol { background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); }
+/* Uhr für Halten, Griffarbeit und Tests: dieselbe Bühne wie in der Pause, über der ganzen Seite. Das Wort sagt die Phase, die Farbe ergänzt nur. */
+dialog.timer { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--grund); color: var(--text); overflow: hidden; }
+dialog.timer[open] { display: flex; flex-direction: column; }
+dialog.timer::backdrop { background: var(--grund); }
+.timer-seite { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain; }
+.timer .buehne { flex: 1 0 auto; }
+.timer .timer-wort { margin-top: auto; }
+.timer .uhr { margin: 0 0 0 -.06em; }
+.timer .timer-stand { margin-top: var(--a1); font-size: 1.0625rem; font-weight: 750; }
+.timer .uhr-danach { margin-top: var(--a2); }
+.timer .uhr-danach:last-of-type { margin-bottom: auto; }
+/* Ruhe zwischen den Hängen: abgedunkelt, damit Halten und Entlasten auch aus dem Augenwinkel verschieden sind. */
+.buehne-ruhe, .timer:has(.buehne-ruhe) .kopfzeile { background: color-mix(in srgb, var(--held2) 45%, #000); }
+.timer .kopfzeile { min-height: calc(3.25rem + env(safe-area-inset-top)); }
+/* 16 Schreibtisch ab 900 px, gleiches Markup: links handeln (Bühne, Eingabe, Hauptknopf über die volle Höhe), rechts nachsehen (Weiteres).
+   Die Fußleiste wird zur Navigation über der rechten Spalte. */
+@media (min-width: 900px), (min-width: 800px) and (max-height: 480px) {
+  body { --links: clamp(24rem, 38vw, 36rem); --seitenrand: clamp(var(--a6), 3.4vw, calc(2 * var(--a6))); display: grid; grid-template: 4.5rem minmax(0, 1fr) / var(--links) minmax(0, 1fr); }
+  .kopfzeile { grid-area: 1 / 1; font-size: 1.0625rem; }
+  .kopfzeile .leise { font-size: .9375rem; }
+  .seite { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template: auto auto auto minmax(3rem, 1fr) / var(--links) minmax(0, 1fr); }
+  .seite::before { content: ""; grid-area: 1 / 1 / -1 / 2; background: linear-gradient(180deg, var(--held1), var(--held2)); }
+  .buehne { grid-area: 1 / 1; position: static; overflow: visible; background: none; padding-block: var(--a6) 0; }
+  .eingabe, .daumen {
+    --text: var(--held-text); --leise: var(--held-leise); --kontrast-marke: var(--kontrast); --kontrast-text: var(--kontrast); --fehler: #FFB5AD;
+    --flaeche: color-mix(in srgb, var(--held-text) 10%, transparent); --feld: color-mix(in srgb, var(--held2) 55%, transparent);
+    --rand: color-mix(in srgb, var(--held-text) 26%, transparent); --rand-stark: color-mix(in srgb, var(--held-text) 68%, transparent);
+    --akzent: var(--held-text); --auf-akzent: var(--held2);
+    position: relative; color: var(--text);
+  }
+  /* Eingabe und Hauptknopf in der Reihenfolge des Markups. */
+  .eingabe, .daumen:has(+ .eingabe) { grid-area: 2 / 1; }
+  .daumen, .daumen + .eingabe { grid-area: 3 / 1; }
+  .eingabe, .daumen { padding-block: var(--a6) 0; }
+  .daumen { margin: 0; background: none; }
+  /* Eine lange Auswahl (Tests) rollt für sich, damit der Hauptknopf darunter immer zu sehen ist; der Rand unten gehört dem Fokusring. */
+  @media (min-height: 481px) { .eingabe-lang { min-height: 12rem; overflow: hidden auto; margin-bottom: calc(-1 * var(--a2)); padding-bottom: var(--a2); scrollbar-width: thin; scrollbar-color: var(--rand-stark) transparent; } }
+  .daumen::before { content: none; }
+  .weiteres { grid-area: 1 / 2 / -1 / 3; height: 0; min-height: 100%; overflow: hidden auto; padding-block: var(--a6) calc(2 * var(--a6)); column-gap: calc(2 * var(--a6)); }
+  .weiteres-zwei { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+  .weiteres-zwei > .hinweis { grid-column: 1 / -1; }
+  dialog.blatt { max-height: calc(100dvh - 4rem); margin: auto; border-radius: 1.5rem; }
+  dialog.blatt-voll { height: min(50rem, calc(100dvh - 4rem)); }
+  .buehne > :is(.landschaft, .huegel) { grid-area: 4 / 1 / 5 / 2; }
+  .buehne > .landschaft { inset: var(--a6) 0 0; height: calc(100% - var(--a6)); mask-image: linear-gradient(transparent, #000 3rem); }
+  .buehne > .huegel { height: 2.25rem; bottom: 0; }
+  .buehne > .drei { --drei-ort: buehne; margin-inline: calc(-1 * var(--seitenrand)); }
+  .buehne:has(> .drei) { background: none; padding-bottom: 5.5rem; }
+  /* Mit der 3D-Ansicht ist die linke Spalte höher als der Bildschirm: Der Hauptknopf bleibt trotzdem unten stehen. */
+  .seite:has(.drei) > .daumen { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a5); background: linear-gradient(transparent, var(--held2) 1.5rem); }
+  .frage { font-size: 1.25rem; }
+  .weiteres .tagesband { --marke: 1.125rem; --spur: 1.125rem; }
+  .weiteres .tagesband li { font-size: .875rem; }
+  .ansage { --groesse: 2.75rem; }
+  .ansage-sehr-lang { --groesse: 2.125rem; }
+  .riesig { --groesse: 9rem; }
+  .uhr { --groesse: min(13rem, 16vw); }
+  .uhr-wort { --groesse: min(8rem, 10vw); }
+  .buehne-uhr { min-height: 0; }
+  .seite:has(.buehne-uhr) { grid-template-rows: minmax(min-content, 1fr) auto auto 3.5rem; }
+  .pegel { grid-area: 1 / 1 / 5 / 2; }
+  .seite:has(.buehne-bereit)::before { background: linear-gradient(180deg, var(--kontrast), var(--kontrast2)); }
+  .seite:has(.buehne-bereit) .daumen { --text: var(--auf-kontrast); --rand-stark: var(--auf-kontrast); }
+  .seite:has(.buehne-bereit) .hauptknopf { background: var(--auf-kontrast); color: var(--kontrast); }
+  .streifen-stapel { grid-area: 3 / 1 / 4 / 3; }
+  .laden { grid-area: 2 / 1 / 3 / 3; }
+  .eingabe { --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --pfeil-hoch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); }
+  .timer .buehne { background: linear-gradient(180deg, var(--held1), var(--held2)); overflow: hidden; padding-inline: max(var(--seitenrand), calc(50vw - 20rem)); }
+  .timer :is(.weiteres, .daumen, .eingabe) { height: auto; min-height: 0; overflow: visible; padding-inline: max(var(--seitenrand), calc(50vw - 20rem)); }
+  .timer .daumen { background: var(--held2); padding-block: var(--a3) var(--a5); }
+  .fussleiste { --innen: clamp(var(--a2), 1.1vw, var(--a4)); grid-area: 1 / 2; display: flex; align-items: center; gap: var(--a2); padding: 0 calc(var(--seitenrand) - var(--innen)); border: 0; background: none; }
+  .fussleiste a { min-height: 2.75rem; padding: 0 var(--innen); border-radius: 1rem; font-size: 1rem; }
+  .fussleiste .symbol { display: none; }
+  .fussleiste [aria-current] { background: var(--akzent); color: var(--auf-akzent); }
+  /* Quer gehalten liegen Kamera und runde Ecken neben dem Inhalt. */
+  .kopfzeile, .buehne, .eingabe, .daumen, .streifen { padding-left: max(var(--seitenrand), env(safe-area-inset-left)); }
+  .weiteres, .streifen { padding-right: max(var(--seitenrand), env(safe-area-inset-right)); }
 }
-
-/* Safari ab iOS 26 (21.12.2026, Befund 3): Die Seite reicht mit viewport-fit=cover bis an den unteren Rand. Safari zeichnet fest
-   positionierte Inhalte unterhalb seiner Leiste nicht und färbt seine Leiste nach deckenden, fest positionierten Flächen am Rand oder
-   nach dem Hintergrund von html und body. Deshalb sind html und die Leiste unten deckend, und Inhalt und Kopf halten die sicheren
-   Ränder frei. */
-html { background-color: var(--grund); }
-.kopf { padding-left: max(1.25rem, env(safe-area-inset-left)); padding-right: max(1.25rem, env(safe-area-inset-right)); }
-.inhalt { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
-@media (max-width: 899px) {
-  .kopf { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
-  .hauptnav { background-color: var(--flaeche); padding-left: max(4px, env(safe-area-inset-left)); padding-right: max(4px, env(safe-area-inset-right)); }
+@media (max-width: 799.98px), (max-width: 899.98px) and (min-height: 480.02px) { .nur-breit, .buehne:has(> .drei) > .huegel { display: none; } }
+/* Handy quer: Große Geräte bekommen die zwei Spalten mit flacher Kopfzeile, kleine flache Leisten und einen flachen Hauptknopf. */
+@media (min-width: 800px) and (max-height: 480px) {
+  body { grid-template-rows: 3.25rem minmax(0, 1fr); }
+  .fussleiste { gap: 0; }
+  .buehne, .weiteres { padding-top: var(--a3); }
+  .eingabe, .daumen { padding-top: var(--a4); }
+  .riesig { --groesse: 6rem; }
+  .ansage { --groesse: 2rem; }
+  :is(.ansage-lang, .ansage-sehr-lang) { --groesse: 1.625rem; }
+  /* Satz: Die Etappen nennt schon die Kopfzeile, Zahl und Tasten stehen in einer Zeile; so passt der Satz samt Hauptknopf auf den Bildschirm. */
+  .seite:has(> .buehne-uhr) { grid-template-rows: minmax(min-content, 1fr) auto auto 0; }
+  .buehne-uhr > .etappen { display: none; }
+  .buehne-uhr .stellwerte { gap: var(--a2); }
+  .buehne-uhr .stellwert { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) 8.5rem; align-items: center; }
+  .buehne-uhr .stellwert input { height: 3rem; font-size: 3rem; }
+  .buehne-uhr .stellwert input:is([size="4"], [size="5"]) { padding-top: 0; font-size: 2.5rem; }
+  .buehne-antwort .frage { font-size: 1rem; }
+  .buehne-antwort .ansage { --groesse: 1.8125rem; }
+  .buehne-antwort + .eingabe { padding-top: var(--a2); }
+  .antworten button { min-height: 3.75rem; padding-block: 0; }
+  /* Ist die linke Spalte höher als der Bildschirm, bleibt der Hauptknopf unten stehen. */
+  .seite:has(> .daumen > .hauptknopf) > .eingabe, .buehne[data-stufe="satz"] { padding-bottom: 5rem; }
+  .seite:has(> .eingabe, > [data-stufe="satz"]) > .daumen:has(> .hauptknopf) { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a4); background: linear-gradient(transparent, var(--held2) 1.25rem); }
 }
-
-/* Übungsliste (Befund 3, „nicht eine Kontrastfarbe“): Stufe als farbige Plakette, Marken mit Bedeutung in kräftigen Farben:
-   mit deinen Geräten grün, 3D in der Bereichsfarbe, Muskeln je Körpergruppe */
-:root { --gruen-hg: #D5F5E3; --gruen-text: #0A5C35; --orange-hg: #FDE6D2; --orange-text: #8A3B05; }
-@media (prefers-color-scheme: dark) { :root { --gruen-hg: #163F2C; --gruen-text: #7DF0B0; --orange-hg: #4A2B12; --orange-text: #FFC08A; } }
-.liste > li.karte.uebung { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 0 14px; align-items: start; }
-.stufe { width: 50px; height: 56px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  font-size: 24px; font-weight: 800; line-height: 1; color: #12151C; background-color: #C9CCD6; background-image: linear-gradient(160deg, #E2E4EA, #B9BDC9); margin-top: 2px; }
-.stufe small { font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #12151C; opacity: .78; }
-.stufe[data-stufe="1"] { background-color: #7CF2B0; background-image: linear-gradient(160deg, #A6F7C9, #4FDE93); }
-.stufe[data-stufe="2"] { background-color: #6FD8FF; background-image: linear-gradient(160deg, #9BE6FF, #45BEF5); }
-.stufe[data-stufe="3"] { background-color: #FFD84D; background-image: linear-gradient(160deg, #FFE98A, #FFC21F); }
-.stufe[data-stufe="4"] { background-color: #FFAA5C; background-image: linear-gradient(160deg, #FFC48F, #FF8A3D); }
-.stufe[data-stufe="5"] { background-color: #FF8FA6; background-image: linear-gradient(160deg, #FFB1C1, #FF6585); }
-.uebung-text { min-width: 0; }
-.uebung-text > .leise { margin-top: var(--a1); }
-.uebung-text > .marken { margin: var(--a3) 0 0; }
-.marke-klein.status-verfuegbar { background: var(--gruen-hg); color: var(--gruen-text); }
-.marke-klein.drei-marke { background: var(--ok-hg); color: var(--ok-text); }
-/* Muskeln: Farbe je Körpergruppe (21.12.2026, Befund 3), Zuordnung in web/src/teile.jsx (muskelGruppe); Schrift auf Fläche mindestens 6,2:1 */
-:root { --g-beine: #FDE3CC; --g-beine-t: #8A3B05; --g-rumpf: #FBF0C4; --g-rumpf-t: #6B5200; --g-zug: #DCEBFB; --g-zug-t: #0B4A8B; --g-druck: #FCE0E7; --g-druck-t: #9B1C3F;
-  --g-schulter: #ECE3FC; --g-schulter-t: #5A2FA0; --g-griff: #D3F3EE; --g-griff-t: #0B5E55; --g-nacken: #E6E8EE; --g-nacken-t: #3D4250; }
-@media (prefers-color-scheme: dark) { :root { --g-beine: #4A2A14; --g-beine-t: #FFB37A; --g-rumpf: #3F3410; --g-rumpf-t: #FFD966; --g-zug: #13304D; --g-zug-t: #8CC8FF;
-  --g-druck: #4A1D2A; --g-druck-t: #FF9DB4; --g-schulter: #2F2550; --g-schulter-t: #CDB2FF; --g-griff: #10393A; --g-griff-t: #6FE7D2; --g-nacken: #2C2F38; --g-nacken-t: #C9CCD6; } }
-.marke-klein.muskel { background: var(--g-nacken); color: var(--g-nacken-t); }
-.marke-klein.muskel[data-gruppe=beine] { background: var(--g-beine); color: var(--g-beine-t); }
-.marke-klein.muskel[data-gruppe=rumpf] { background: var(--g-rumpf); color: var(--g-rumpf-t); }
-.marke-klein.muskel[data-gruppe=zug] { background: var(--g-zug); color: var(--g-zug-t); }
-.marke-klein.muskel[data-gruppe=druck] { background: var(--g-druck); color: var(--g-druck-t); }
-.marke-klein.muskel[data-gruppe=schulter] { background: var(--g-schulter); color: var(--g-schulter-t); }
-.marke-klein.muskel[data-gruppe=griff] { background: var(--g-griff); color: var(--g-griff-t); }
-.kicker.anzahl { margin: var(--a5) 0 var(--a2); }
-/* Farbsprache überall (21.12.2026, Befund 3): Muskeln und Körperbereiche je Gruppe, Stufe als Plakette, Belastung als Ampel */
-.marken.inline { display: inline-flex; margin: 0 0 0 2px; vertical-align: middle; gap: 6px; }
-.muskel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.punkt-gruppe { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: .35rem; background: var(--g-nacken-t); }
-.punkt-gruppe[data-gruppe=beine] { background: var(--g-beine-t); } .punkt-gruppe[data-gruppe=rumpf] { background: var(--g-rumpf-t); }
-.punkt-gruppe[data-gruppe=zug] { background: var(--g-zug-t); } .punkt-gruppe[data-gruppe=druck] { background: var(--g-druck-t); }
-.punkt-gruppe[data-gruppe=schulter] { background: var(--g-schulter-t); } .punkt-gruppe[data-gruppe=griff] { background: var(--g-griff-t); }
-.schalter .punkt-gruppe { margin-left: -2px; margin-right: -2px; }
-.marke-klein.last { vertical-align: middle; margin-right: 2px; }
-.marke-klein.last[data-last=leicht] { background: var(--gruen-hg); color: var(--gruen-text); }
-.marke-klein.last[data-last=regulaer] { background: var(--g-rumpf); color: var(--g-rumpf-t); }
-.marke-klein.last[data-last=hoch] { background: var(--g-druck); color: var(--g-druck-t); }
-.titel-zeile { display: flex; align-items: center; gap: 14px; margin: .3rem 0 .15rem; }
-.titel-zeile .titel { margin: 0; }
-.titel-zeile .stufe { flex: none; margin: 0; }
-/* Abschnittstitel mit kurzem Farbbalken im Verlauf des Bereichs; Hauptziel hervorgehoben */
-.karte > h2::before { content: ""; display: block; width: 30px; height: 4px; border-radius: 4px; margin-bottom: 10px;
-  background-color: var(--akzent); background-image: linear-gradient(90deg, var(--akzent), var(--akzent2)); }
-.karte.coach > h2::before { display: none; }
-li.unterkarte.ziel.haupt { padding-left: 16px; background: linear-gradient(var(--akzent), var(--akzent2)) left 0 top 14px / 4px calc(100% - 28px) no-repeat; }
-li.unterkarte.ziel.haupt > strong { color: var(--akzent); }
-/* Ankreuzfelder und Auswahlpunkte in der Akzentfarbe statt grauer Systemkästchen; Rand mindestens 3:1 */
-input[type=checkbox], input[type=radio] { -webkit-appearance: none; appearance: none; width: 1.35rem; height: 1.35rem; min-height: 1.35rem; flex: none; margin: .05rem 0 0;
-  border: 2px solid var(--rand-stark); border-radius: 7px; background-color: var(--grund); display: inline-grid; place-content: center; cursor: pointer; padding: 0; }
-input[type=radio] { border-radius: 50%; }
-input[type=checkbox]:checked, input[type=radio]:checked { border-color: transparent; background-color: var(--akzent); background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); }
-input[type=checkbox]:checked::before { content: ""; width: .8rem; height: .8rem; background: var(--auf-akzent); clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%); }
-input[type=radio]:checked::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--auf-akzent); }
-input[type=checkbox]:disabled, input[type=radio]:disabled { opacity: .45; cursor: not-allowed; }
-.schalter input { width: 1.35rem; height: 1.35rem; min-height: 1.35rem; margin: .05rem 0 0; }
-/* Gegenfarbe je Bereich (21.12.2026, Befund 3: „Wo ist da eine kontrastfarbe?“): Komplementärfarbe zur Bereichsfarbe aus dem Farbkreis
-   (Profil violett zu Limette, Heute grün zu Orange, Übungen blau zu Orange-Koralle, Training indigo zu Bernstein, Fortschritt türkis zu Pink).
-   Sie trägt Hauptknöpfe, die Großbuchstaben-Zeile, Abschnittsbalken, das Hauptziel, angekreuzte Felder, die erste Übung im Vorschlag und
-   jede zweite Zahl; die Bereichsfarbe bleibt für Navigation, Flächen und Marken. */
-.los { background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); box-shadow: 0 10px 26px -12px var(--kontrast); }
-.kicker { color: var(--kontrast-text); }
-.karte > h2::before { background-color: var(--kontrast); background-image: linear-gradient(90deg, var(--kontrast), var(--kontrast2)); width: 36px; height: 5px; }
-li.unterkarte.ziel.haupt { background: linear-gradient(var(--kontrast), var(--kontrast2)) left 0 top 14px / 5px calc(100% - 28px) no-repeat; }
-li.unterkarte.ziel.haupt > strong { color: var(--kontrast-text); }
-input[type=checkbox]:checked, input[type=radio]:checked { background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); }
-input[type=checkbox]:checked::before, input[type=radio]:checked::before { background: var(--auf-kontrast); }
-.vorschlag ol.liste > li:first-child::before { background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); }
-.kachel:nth-child(2n) strong { color: var(--kontrast-text); }
-.karte.coach { --kontrast-text: #FFC29A; }
-/* Handy (unter 900 px, 21.12.2026, Befund 3 in Firefox auf dem iPhone): Die Seite steht still, nur der Inhalt scrollt. Sonst verkleinert der
-   Browser beim Scrollen seine Adressleiste, die feste Leiste unten bleibt stehen, und darunter scrollt Inhalt durch (WebKit zeichnet feste
-   Elemente unterhalb der Browserleiste nicht, eine Abdeckung ist dort nicht möglich). */
-@media (max-width: 899px) {
-  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  main.inhalt { position: fixed; top: 52px; left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
-    max-width: none; margin: 0; padding-left: max(1rem, env(safe-area-inset-left), calc((100% - 46rem) / 2)); padding-right: max(1rem, env(safe-area-inset-right), calc((100% - 46rem) / 2)); }
+@media (max-width: 799.98px) and (max-height: 480px) {
+  .kopfzeile { min-height: calc(2.75rem + env(safe-area-inset-top)); }
+  .fussleiste a { display: flex; align-items: center; justify-content: center; gap: var(--a2); min-height: 2.75rem; }
+  .hauptknopf { min-height: 2.75rem; padding-block: var(--a1); }
+  .daumen { padding-block: var(--a4) var(--a2); }
 }
-/* Animierte Übungen fallen auf: Marke in der Gegenfarbe */
-.marke-klein.drei-marke { background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); font-weight: 800; }
-
-/* Kopf der Übungsliste (22.12.2026, Befund 7: „Die suche braucht zu viel platz“): eine Zeile Suche mit Filterknopf, eine Zeile Anzahl
-   und Reihenfolge, darunter nur gesetzte Filter; alle Filter in einem Blatt (Handy von unten, sonst in der Mitte). Nur Suchfeld und
-   Filterknopf sind Kästen und bleiben immer gleich breit; alles andere ist Text an der linken oder rechten Kante. */
-.textlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--akzent); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
-@media (hover: hover) { .textlink:hover { text-decoration: underline; } }
-.titel-mit-link { display: flex; align-items: baseline; justify-content: space-between; gap: var(--a3); margin: var(--a1) 0 var(--a4); }
-.titel-mit-link h1 { margin: 0; }
-.titel-mit-link .textlink { flex: none; font-size: 15px; }
-.suchleiste { display: flex; gap: var(--a2); margin: 0; }
-.suchfeld { position: relative; flex: 1; min-width: 0; }
-.suchfeld .symbol { position: absolute; left: 14px; top: 14px; color: var(--leise); pointer-events: none; }
-.suchfeld input[type=search] { -webkit-appearance: none; appearance: none; padding-left: 44px; }
-.filter-knopf { position: relative; flex: none; width: 104px; min-height: 48px; padding: 0; gap: 6px; }
-/* Zahl der gesetzten Filter an der Ecke, damit der Knopf seine Breite behält */
-.filter-knopf .zahl { position: absolute; top: -7px; right: -5px; box-shadow: 0 0 0 3px var(--grund); }
-.zahl { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 13px; font-weight: 800; line-height: 1;
-  background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); }
-.rund { flex: none; width: 48px; min-height: 48px; padding: 0; }
-.listenkopf { display: flex; align-items: center; justify-content: space-between; gap: var(--a4); min-height: 48px; margin: var(--a1) 0 0; font-size: 15px; }
-.listenkopf .anzahl { flex: none; margin: 0; font-weight: 800; }
-.sortierung { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; height: 48px; margin: 0; border-radius: 8px; }
-.sortierung .wahl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; color: var(--leise); }
-.sortierung .symbol { flex: none; width: 20px; height: 20px; margin-right: -5px; color: var(--leise); }
-.sortierung select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
-.sortierung:has(select:focus-visible) { outline: 3px solid var(--fokus); outline-offset: 2px; }
-/* Gesetzte Filter: kleine Marken wie in der Liste, die Tippfläche reicht darüber hinaus */
-.filter-aktiv { display: flex; flex-wrap: wrap; gap: var(--a2); margin: 0 0 var(--a2); }
-.gesetzt { position: relative; display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 32px; height: 32px; padding: 0 8px 0 12px; border: 0; border-radius: 16px; background: var(--soft); box-shadow: none; color: var(--akzent); font-size: 14px; font-weight: 700; white-space: nowrap; }
-.gesetzt::after { content: ""; position: absolute; inset: -6px -2px; }
-.gesetzt .symbol { width: 16px; height: 16px; }
-.listenende { margin: var(--a4) 0 0; }
-.listenkopf + .liste, .filter-aktiv + .liste { margin-top: 0; }
-/* Sehr schmale Fenster: Kopfzeile kleiner, damit der Abgleich hineinpasst, und Platz für „Übung suchen“ */
-@media (max-width: 359px) {
-  .suchfeld .symbol { left: 12px; }
-  .suchfeld input[type=search] { padding-left: 38px; padding-right: 6px; }
-  .filter-knopf { width: 92px; }
-  .kopf .marke { font-size: 15px; gap: 8px; }
-  .kopf .abgleich { font-size: 12px; gap: 6px; }
+@media (min-width: 900px), (min-width: 800px) and (max-height: 480px) { .nur-schmal { display: none; } }
+/* Zwei Spalten rechts: Der lange Abschnitt (Ablauf einer Übung) steht allein links, alles Übrige daneben. */
+@media (min-width: 1200px) {
+  .weiteres-zwei:has(> .spalte-lang, > .spalte-rechts) { grid-template-rows: repeat(7, auto) 1fr; }
+  .weiteres-zwei > .spalte-lang { grid-row: span 8; }
+  /* Der längste Abschnitt steht rechts für sich; links folgen die übrigen ohne Lücke. */
+  .weiteres-zwei > .spalte-rechts { grid-area: 1 / 2 / span 8 / 3; }
 }
-.chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer;
-  background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--rand-stark); }
-.chip:has(input:checked) { background-color: var(--akzent); background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); box-shadow: none; }
-.chip:has(input:checked) span::before { content: "✓"; margin-right: .4em; }
-.chip:has(input:focus-visible) { outline: 3px solid var(--fokus); outline-offset: 2px; }
-/* Gewählte Schwierigkeit in der Farbe der Plakette in der Liste */
-.chip[data-stufe]:has(input:checked) { color: #12151C; }
-.chip[data-stufe="1"]:has(input:checked) { background-color: #7CF2B0; background-image: linear-gradient(160deg, #A6F7C9, #4FDE93); }
-.chip[data-stufe="2"]:has(input:checked) { background-color: #6FD8FF; background-image: linear-gradient(160deg, #9BE6FF, #45BEF5); }
-.chip[data-stufe="3"]:has(input:checked) { background-color: #FFD84D; background-image: linear-gradient(160deg, #FFE98A, #FFC21F); }
-.chip[data-stufe="4"]:has(input:checked) { background-color: #FFAA5C; background-image: linear-gradient(160deg, #FFC48F, #FF8A3D); }
-.chip[data-stufe="5"]:has(input:checked) { background-color: #FF8FA6; background-image: linear-gradient(160deg, #FFB1C1, #FF6585); }
-.chip-reihe { display: flex; flex-wrap: wrap; gap: var(--a2); }
-.chip-reihe.gleich { display: grid; grid-template-columns: repeat(5, 1fr); }
-.chip-reihe.gleich .chip { padding: 0; }
-fieldset.chips { border: 0; padding: 0; margin: 0 0 var(--a5); min-width: 0; position: relative; }
-fieldset.chips legend { padding: 0; margin-bottom: var(--a2); font-size: 14px; font-weight: 750; }
-fieldset.chips legend small { font-size: 13px; font-weight: 550; margin-left: 4px; }
-dialog.blatt { border: 0; padding: 0; color: var(--text); background: var(--flaeche); width: min(38rem, calc(100vw - 2rem)); max-width: none; max-height: min(46rem, calc(100dvh - 3rem)); border-radius: 24px;
-  box-shadow: 0 24px 64px rgba(6, 8, 20, .45); overflow: hidden; }
-dialog.blatt[open] { display: flex; flex-direction: column; }
-dialog.blatt::backdrop { background: rgba(6, 8, 20, .55); }
-.blatt-kopf { display: flex; align-items: center; justify-content: space-between; padding: var(--a4) var(--a5) var(--a3); }
-.blatt-kopf h2 { margin: 0; }
-.blatt-inhalt { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--a5) var(--a5); }
-.blatt-inhalt input, .blatt-inhalt select { background-color: var(--flaeche); }
-.blatt-fuss { display: flex; gap: var(--a2); padding: var(--a3) var(--a5) max(var(--a4), env(safe-area-inset-bottom)); border-top: 1px solid var(--rand); }
-.blatt-fuss .zweit { flex: none; min-height: 52px; }
-.blatt-fuss .los { flex: 1; min-width: 0; padding-left: 12px; padding-right: 12px; }
-@media (max-width: 899px) {
-  dialog.blatt { width: 100vw; margin: auto 0 0; max-height: calc(100dvh - 2.5rem); border-radius: 24px 24px 0 0; }
-}
-
-/* Meine Geräte und Bestand (22.12.2026, Befund 8): alle Geräte stehen zur Auswahl, deshalb je Bereich eine kompakte Liste, auf breiten
-   Fenstern zweispaltig; im Bestand klappt jedes Gerät seine Knöpfe auf */
-.gewaehlt-zahl { margin: 0 0 var(--a2); }
-.geraete-gruppe h3 { margin: var(--a5) 0 var(--a1); font-size: 15px; color: var(--leise); }
-.liste.geraete { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--a6); margin: 0; }
-.liste.geraete .geraet { padding: 0; }
-.liste.geraete .geraet > div { padding-top: var(--a3); }
-.liste.geraete .schalter { padding: 11px 0; cursor: pointer; }
-details.heute-nicht { margin-top: var(--a4); border-top: 1px solid var(--rand); }
-details.heute-nicht > summary { gap: var(--a2); min-height: 52px; }
-details.heute-nicht > p { margin: 0 0 var(--a3); }
-li.geraet:has(> .geraet-mehr) { padding: 0; }
-details.geraet-mehr { margin: 0; }
-details.geraet-mehr > summary { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 56px; padding-top: var(--a2); padding-bottom: var(--a2); font-weight: inherit; }
-details.geraet-mehr > .aktionen { margin: 0 0 var(--a4); }
-details.geraet-mehr > summary p { margin: 2px 0 0; font-size: 14px; }

@@ -34,8 +34,8 @@ test('Leser: Trennzeile, Absätze über mehrere Zeilen, Überschriften, \\r\\n',
 
 test('App: Seite eingebunden, Texte im Bündel (ohne Netz), Baustufe des Image hat die Dateien', async () => {
   const main = await lesen('web/src/main.jsx')
-  assert.match(main, /lizenzen: 'nav\.lizenzen'/)
-  assert.match(main, /aktiv === 'lizenzen' && <Lizenzen \/>/)
+  assert.match(main, /case 'lizenzen': .*<Lizenzen \/>/)
+  assert.match(await lesen('web/src/mehr.jsx'), /href="#lizenzen"/)
   const de = JSON.parse(await lesen('web/sprachen/de.json'))
   for (const k of ['nav.lizenzen', 'lizenzen.bibliotheken', 'lizenzen.mit', 'lizenzen.ofl']) assert.ok(de[k], k)
   const app = (await readdir(new URL('web/dist/', wurzel))).find(n => /^app\.[0-9a-f]{12}\.js$/.test(n))

@@ -39,9 +39,76 @@ function knieform(punkte,mitte,linien,k,s){
       +.007*glocke((l-.116)/.062))
     const kappe=(1-hinter)*.012*glocke(x/.058)*(1-weich(y,-.05,.021))
     p.ort.addScaledVector(innen,k*flex*band*(stuetze-kappe))
+
+    // In tiefer Kniebeugung zieht die Patellasehne über die vordere
+    // Kante des Schienbeins. Die vor dem Gelenk gespannte Haut gleitet
+    // vorn mit der Spitze der Kniescheibe und außen über das Wadenbein.
+    if(winkel>1.91){
+      const knick=weich(winkel,1.91,2.235)
+      const spannung=k*knick*band*glocke((l-.016)/.052)*glocke(z/.04)*weich((p.bind.z-mitte.z)/k,.015,.045)
+      p.ort.addScaledVector(innen,-spannung*.005).addScaledVector(n,spannung*.0015)
+      const druck=k*band*aussen*knick*glocke((l+.011)/.047)*weich((mitte.z-p.bind.z)/k,.001,.038)
+      const hebung=k<1?.005:.002
+      p.ort.addScaledVector(n,-druck*hebung).addScaledVector(innen,druck*hebung*.65)
+    }
     const ziel=.002+.115*l
     const gleiten=.84*flex*hinter*glocke(l/.069)
     p.ort.addScaledVector(n,k*band*gleiten*(ziel-x))
+    // Die Stütze der äußeren Kniekehle muss bei starker Beugung weiter
+    // über das Wadenbeinköpfchen gleiten. Das Volumen wird später im
+    // selben Gewebeband ausgeglichen.
+    if(k<1&&winkel>1.69&&s*z>0){
+      const druck=k*band*aussen*weich(winkel,1.69,2.12)*glocke((l-.018)/.058)*weich((mitte.z-p.bind.z)/k,.001,.04)
+      p.ort.addScaledVector(innen,druck*.007).addScaledVector(seite,s*druck*.003).addScaledVector(n,-druck*.006)
+    }
+    // Die Patellasehne läuft bei starker Beugung über die Rolle
+    // und stützt das Polster an der Spitze der Kniescheibe.
+    if(winkel>2.005){
+      const tief=weich(winkel,2.005,2.38)
+      const spitze=.032
+      const rand=glocke((l-spitze)/(.063))*glocke(z/(.038))*weich((p.bind.z-mitte.z)/k,.013,.043)
+      const weg=k*tief*rand*(k<1?.013:.009)
+      p.ort.addScaledVector(n,weg*.85).addScaledVector(innen,-weg*.67)
+    }
+
+  }
+}
+
+function faltenbett(punkte,mitte,{zentrum,n,innen,seite,winkel},k,s){
+  const aktiv=weich(winkel,1.94,2.24)
+  const d=v()
+  for(const p of punkte){
+    p.faltendruck=0
+    if(!aktiv)continue
+    const l=(mitte.y-p.bind.y)/k,h=(mitte.z-p.bind.z)/k
+    const r=Math.abs(l)
+    if(r>.28)continue
+    d.subVectors(p.ort,zentrum).divideScalar(k)
+    const x=d.dot(n),y=d.dot(innen),z=d.dot(seite)
+    const tief=weich(winkel,2.05,2.46)
+    const schutz=weich(h,-.008,.044)
+    const rand=weich(Math.abs(z),.031,.076)
+    const quer=weich(z*s,.002,.024)*(1-weich(z*s,.041,.067))
+    const kopf=k<1?weich(s*z,.005,.022)*(1-weich(s*z,.046,.069)):0
+    const bogen=.065+.014*quer-.022*rand+.003*kopf
+    const weg=Math.sqrt(bogen**2+1.08*l*l)
+    const delta=aktiv*(1-weich(r,.067,.153))*schutz
+    const tiefe=y+delta*(weg-y)
+    // Eine gemeinsame Druckfläche, auch an der lateralen Wölbung.
+    const fib=kopf*(1-weich(tiefe,.088,.173))
+    const grenze=-.006-.003*quer-.010*fib-.10*Math.max(0,tiefe-.108)
+    const x1=grenze+l*(.092+.18*rand)
+    const offen=x+delta*(x1-x)
+    const abstand=Math.sign(l)*(offen-grenze)
+    const druck=aktiv*weich(r,.016,.047)*(1-weich(r,.216,.28))*weich(y,.030,.076)
+    const ziel=offen+Math.sign(l)*druck*positiv(.002-abstand,.007)
+    p.ort.addScaledVector(n,k*(ziel-x)).addScaledVector(innen,k*delta*(weg-y))
+    p.faltendruck=Math.max(delta,druck*(1-weich(abstand,.005,.029)))
+    const vorn=weich(-h,.001,.038)
+    const last=tief*vorn*glocke((l+.10)/.080)*glocke(z/.044)
+    p.ort.addScaledVector(n,-k*last*(k<1?.006:.015)).addScaledVector(innen,-k*last*(k<1?.002:.005))
+    const breit=aktiv*weich(l,.010,.072)*(1-weich(l,.130,.196))*weich(Math.abs(z),.006,.032)
+    p.ort.addScaledVector(seite,k*breit*.009*Math.sign(z))
   }
 }
 
@@ -364,7 +431,7 @@ export function koerperform(haut,klein,sitz){
     const t=(p.y-S.y)/k,x=Math.abs(p.x)/S.x
     return (1-weich(Math.abs(t+.021),.081,.169))*weich(x,.28,.64)*(1-weich(x,1.15,1.48))
   },p=>weich(Math.abs(p.x)/S.x,.65,1.23))
-  return (delta,n,mat,profil)=>{
+  return (delta,n,mat,profil,querarm,frontablage,langsitz=false,rueckstuetz=false)=>{
     const erg=[]
     const kniewinkel=Math.max(profil[1].beuge,profil[-1].beuge)
     for(const p of liste){
@@ -387,7 +454,18 @@ export function koerperform(haut,klein,sitz){
       const vorn=v(0,0,1).transformDirection(bones[nr(name('upperleg01'))].matrixWorld)
       return Math.abs(vorn.dot(rechts))
     }))
-    const bogen=Math.max(weich(spreizung,.23,.47),weich(querdrehung,.305,.505))
+    // Im engen Langsitz wird zuerst die Vorderfläche der Leiste geführt.
+    const druckbogen=langsitz&&!klein?Math.max(...regionen.map(({name})=>weich(ort(name('lowerleg01')).sub(ort(name('upperleg01'))).angleTo(unten),1.25,1.52))):0
+    const bogen=Math.max(weich(spreizung,.23,.47),weich(querdrehung,.305,.505),druckbogen)
+    // Die Haut über der Schambeinfuge bleibt zusammenhängend, auch
+    // wenn nur ein Bein stark gebeugt wird. Das breitere Becken
+    // benötigt an der Mittellinie beidseits denselben Vorschub.
+    // Bei gekreuzten Beinen wird die Haut an der Schambeinfuge
+    // auf beiden Seiten vom stärker gebeugten Oberschenkel mitgeführt.
+    const kreuzung=klein?0:weich(ort('foot_R').sub(ort('foot_L')).dot(rechts)/k,0,.036)
+    const vorschub=kreuzung?kreuzung*Math.max(...regionen.map(({name})=>
+      weich(ort(name('lowerleg01')).sub(ort(name('upperleg01'))).angleTo(unten),.93,1.30))):0
+    const leistenzug=klein?Math.max(...regionen.map(({name})=>weich(ort(name('lowerleg01')).sub(ort(name('upperleg01'))).angleTo(unten),1.29,1.66))):0
     for(const {s,name,h,m,punkte,flaechen,kappe} of regionen){
       const huefte=ort(name('upperleg01')),knie=ort(name('lowerleg01')),fuss=ort(name('foot'))
       const ob=knie.clone().sub(huefte).normalize(),un=fuss.clone().sub(knie).normalize()
@@ -399,6 +477,138 @@ export function koerperform(haut,klein,sitz){
       // Trapezmuskel. Die Kontur folgt dem Hebewinkel relativ zum Thorax.
       const oben=v(0,1).transformDirection(bones[nr('spine01')].matrixWorld)
       const arm=ort(name('lowerarm01')).sub(ort(name('upperarm01'))).normalize()
+      // Bei hängendem Oberarm wandert die Achselfalte mit dem
+      // Schultergürtel nach oben. Der rumpfseitig gebundene Anteil
+      // bleibt sonst bei hochgezogenen Schultern auf den Rippen liegen.
+      const abwaerts=weich(-arm.dot(oben),.72,.92)
+      if(abwaerts){
+        const ruhe=bind(name('upperarm01')).applyMatrix4(mat[nr('spine01')])
+        const hebung=ort(name('upperarm01')).sub(ruhe).dot(oben)
+        // Bei nach hinten gerichtetem Oberarm folgt auch der hintere
+        // Teil der Falte der Schulter. Die Rippen bleiben ortsfest.
+        const rueck=weich(-arm.dot(v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld)),.11,.24)
+        const nah=Math.max(weich(-arm.dot(oben),.94,.968),rueck)
+        const zug=abwaerts*(klein?.29:.58)*positiv(hebung-(klein?.015:MathUtils.lerp(.015,.007,nah))*k,.003*k)
+        // Druck zwischen der Innenseite des Oberarms und dem
+        // Brustkorb. Der Raum verengt sich beim Hochziehen der Schulter.
+        const quer=v(s,0,0).transformDirection(bones[nr('spine01')].matrixWorld)
+        const eng=positiv(.28-arm.dot(quer)+2*positiv(hebung/k-.012,.003),.04)
+        const vorn=v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld)
+        const seitennah=1-weich(Math.abs(arm.dot(vorn)),.15,.30)
+        const anheben=weich(hebung/k,.007,.012)
+        const druck=k*abwaerts*anheben*seitennah*Math.min(.29,eng)*.085
+        if(zug||druck)for(const p of kappe){
+          const x=(s*p.bind.x-S.x)/k,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
+          if(x<-.145||x>.14||y<-.34||y>.13)continue
+          const falte=glocke((x+.007)/(klein?.056:.085))*glocke((y+.099)/.078)*glocke((z+.005)/.097)
+          p.ort.addScaledVector(oben,zug*falte)
+          const seite=2*weich(x,-.013,.035)-1
+          const polster=glocke((x-.009)/.068)*glocke((y+.119)/.081)*glocke((z+.007)/.060)
+          p.ort.addScaledVector(quer,druck*seite*polster)
+        }
+      }
+      // Bei vorgestrecktem, nach außen gedrehtem Oberarm gleiten
+      // die Haut der hinteren Achselfalte und der Rippenbogen aneinander.
+      // Die Beugeebene liefert die Drehung auch bei kleinem Beugewinkel.
+      {
+        const aussen=v(s,0,0).transformDirection(bones[nr('spine01')].matrixWorld)
+        const brust=v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld)
+        const pol=profil[s].seite.arm.vorn
+        const vorschub=weich(arm.dot(brust),.83,.96)
+        const druck=vorschub*weich(pol.dot(oben),.74,.94)*(1-weich(-pol.dot(aussen),.07,.31))
+        if(druck)for(const p of kappe){
+          const x=(s*p.bind.x-S.x)/k,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
+          if(x<-.145||x>.14||y<-.29||y>.10||z<-.15||z>.16)continue
+          const falte=glocke((x+.005)/.057)*glocke((y+.097)/.055)*glocke((z-.004)/.074)
+          const seite=2*weich(x-.38*z,-.027,.013)-1
+          p.ort.addScaledVector(aussen,k*.012*druck*falte*seite)
+        }
+      }
+      // Beim Quergriff liegt die vordere Achselfalte zwischen
+      // Brustkorb und Oberarm. Das Polster weicht beidseits der
+      // Falte in Richtung der gemeinsamen Kontaktnormalen aus.
+      if(querarm){
+        const seit=v(s,0,0).transformDirection(bones[nr('spine01')].matrixWorld)
+        const vorn=v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld)
+        const druck=weich(-arm.dot(seit),.21,.66)*weich(arm.dot(vorn),.35,.67)
+        const achse=vorn.clone().addScaledVector(seit,.6).normalize()
+        if(druck)for(const p of kappe){
+          const x=(s*p.bind.x-S.x)/k,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
+          if(x<-.145||x>.14||y<-.24||y>.09||z<-.06)continue
+          const falte=glocke((x+.005)/.081)*glocke((y+.065)/.074)*glocke((z-.056)/.069)
+          const seite=2*weich(x,-.040,.016)-1
+          p.ort.addScaledVector(achse,k*.023*druck*falte*(seite+.14))
+        }
+      }
+      // Bei gebeugtem Ellbogen zieht die hintere Achselfalte über die
+      // Rippen nach vorn. Den Versatz eines Punkts an der Innenseite
+      // des Oberarms zu derselben Stelle auf dem Brustkorb ermitteln.
+      const kontraktion=weich(profil[s].seite.arm.beugung,1.18,1.96)
+      if(kontraktion){
+        const ansatz=bind(name('upperarm01')).add(v(s*.005,-.098,-.030).multiplyScalar(k))
+        const verschub=ansatz.clone().applyMatrix4(mat[nr(name('upperarm01'))]).sub(ansatz.applyMatrix4(mat[nr('spine01')]))
+        const aussen=v(s,0,0).transformDirection(bones[nr('spine01')].matrixWorld)
+        const brust=v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld)
+        // Bei besonders enger Armführung belastet bereits ein
+        // kleinerer Vorlauf die hintere Falte.
+        const einwaerts=-verschub.dot(aussen)/k
+        const andruck=positiv(einwaerts-.040,.003)
+        const scherung=kontraktion*weich(einwaerts,.029,.039)*weich(verschub.dot(brust)/k+2.8*andruck,.060,.085)
+        if(scherung)for(const p of kappe){
+          const x=(s*p.bind.x-S.x)/k,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
+          if(x<-.145||x>.14||y<-.34||y>.13)continue
+          const streifen=glocke(x/.063)*glocke((y+.096)/.057)*glocke((z+.016)/.061)
+          // Rippenpolster und Oberarm geben in Gegenrichtung nach.
+          const seite=2*weich(x,-.014,.028)-1
+          p.ort.addScaledVector(aussen,scherung*k*streifen*(.012*seite+.001))
+        }
+      }
+
+      // Beim Griff hinter die Hüfte dreht der Oberarm nach innen.
+      // Die Haut über dem Ansatz des Deltas folgt dem Schulterdach.
+      // Erst zum Ellbogen hin geht sie in die volle Drehung über.
+      const zurueck=-arm.dot(v(0,0,1).transformDirection(bones[nr('spine01')].matrixWorld))
+      const streckung=weich(zurueck,.124,.296)*weich(-arm.dot(oben),.44,.68)
+      // In der Frontablage liegt der Unterarm fast auf dem Oberarm.
+      // Bei der Außenrotation folgt der hintere Deltamuskel am
+      // Ansatz dem Schulterdach und weiter unten dem Humerus.
+      const geladen=frontablage?weich(profil[s].seite.arm.beugung,1.3,1.98)*weich(-arm.dot(oben),.35,.67):0
+      // Beim Rückstütz bewegt sich die hintere Achselfalte auch
+      // bei weit nach hinten geführtem Oberarm über das Schulterdach.
+      const lastHinten=rueckstuetz?weich(zurueck,.56,.88)*weich(-arm.y,.6,.85):0
+      if(streckung||geladen||lastHinten){
+        const ansatz=bind(name('upperarm01'))
+        const achse=bind(name('lowerarm01')).sub(ansatz).normalize()
+        const rumpf=new Quaternion().setFromRotationMatrix(mat[nr('spine01')])
+        const ausrichtung=new Quaternion().setFromUnitVectors(achse.clone().applyQuaternion(rumpf),arm).multiply(rumpf)
+        const ist=new Quaternion().setFromRotationMatrix(mat[nr(name('upperarm01'))])
+        const rueckdrehung=ausrichtung.multiply(ist.clone().invert())
+        const winkel=2*Math.acos(Math.min(1,Math.abs(rueckdrehung.w)))
+        const zug=Math.max(streckung,geladen*.60,lastHinten)*weich(winkel,.38,.97)*(1-weich(winkel,2.7,3.13))
+        const aussen=v(s,0,0).transformDirection(bones[nr('spine01')].matrixWorld)
+        const drehen=new Quaternion(),offset=v(),plus=v()
+        if(zug)for(const p of kappe){
+          const x=(s*p.bind.x-S.x)/k,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
+          if(x<-.20||x>.25||y<-.34||y>.15)continue
+          const entfernung=offset.copy(p.bind).sub(ansatz).dot(achse)/k
+          const rolle=.64*zug*(1-weich(entfernung,.023,.209))
+          if(rolle>0){
+            let anteil=0
+            for(let j=0;j<4;j++)if(bones[skinIndex.getComponent(p.i,j)].name.startsWith('upperarm'))anteil+=skinWeight.getComponent(p.i,j)
+            if(anteil){
+              offset.applyQuaternion(ist)
+              drehen.identity().slerp(rueckdrehung,rolle)
+              plus.copy(offset).applyQuaternion(drehen).sub(offset)
+              p.ort.addScaledVector(plus,anteil)
+            }
+          }
+          // Bei Druck in der Achselfalte geben die einander
+          // gegenüberliegenden Seiten des Polsters nach.
+          const polster=glocke((x-.009)/.08)*glocke((y+.093)/.066)*glocke((z+.007)/.069)
+          const seite=2*weich(x,-.018,.027)-1
+          p.ort.addScaledVector(aussen,.011*zug*k*seite*polster)
+        }
+      }
       const hub=weich(arm.dot(oben),.406,.895)
       if(hub)for(const p of kappe){
         const x=Math.abs(p.bind.x)/S.x,y=(p.bind.y-S.y)/k,z=(p.bind.z-S.z)/k
@@ -410,6 +620,18 @@ export function koerperform(haut,klein,sitz){
       }
       const dreh=bones[nr(name('upperleg01'))].getWorldQuaternion(new Quaternion())
       hueftkappe(punkte,h,m,huefte,basis,dreh,seitlich,ob,k,bogen,weich(ob.angleTo(unten),.26,1.35))
+      // Bei tiefer Beugung dehnt sich die Haut am vorderen Beckenrand.
+      // Die Verschiebung läuft beidseits der Mitte und über die Leiste aus.
+      const lastLeiste=Math.max(vorschub,weich(ob.angleTo(unten),1.29,1.66))
+      if(klein?leistenzug:lastLeiste){
+        const vorn=v(0,0,1).transformDirection(root)
+        for(const p of punkte){
+          const x=Math.abs(p.bind.x)/k,l=(h.y-p.bind.y)/k,z=(p.bind.z-h.z)/k
+          if(x>.09||Math.abs(l-.087)>.14)continue
+          const d=k*(klein?leistenzug:lastLeiste)*glocke(x/.048)*glocke((l-.089)/.075)*glocke((z-.026)/.056)
+          p.ort.addScaledVector(vorn,d*(klein?.025:.012)).addScaledVector(unten,d*(klein?.012:.006))
+        }
+      }
       knieform(punkte,m,gelenk(knie,ob,un),k,s)
       const druck=leiste(punkte,flaechen,h,gelenk(huefte,unten,bein),seitlich,k,last.quadrizeps,sitz,bogen)
       erg.push({s,druck})
@@ -418,15 +640,24 @@ export function koerperform(haut,klein,sitz){
     if(bogen)(seitband??=seitlichSpannen())(.91*bogen)
     kniekehle(weich(kniewinkel,.31,1.34))
     for(const r of regionen)rollhuegel(r,profil[r.s].seite.bein,klein)
+    for(const {s,m,punkte,name} of regionen){
+      const e=ort(name('lowerleg01'))
+      const ob=e.clone().sub(ort(name('upperleg01'))).normalize()
+      const un=ort(name('foot')).sub(e).normalize()
+      faltenbett(punkte,m,gelenk(e,ob,un),k,s)
+    }
     ausgleichen(basis,Boolean(sitz))
     for(const [i,{s,name,m,punkte,flaechen}] of regionen.entries()){
       const e=ort(name('lowerleg01'))
       const h=ort(name('upperleg01'))
       const ober=e.clone().sub(h).normalize()
-      if(bogen){
+      // Bei geschlossenen Beinen kann die gleiche tiefe Hüftfalte
+      // wie im Grätschsitz entstehen. Die Last folgt dem Hüftwinkel.
+      const faltenlast=langsitz?Math.max(bogen,weich(ober.angleTo(unten),1.25,1.52)):bogen
+      if(faltenlast){
         const seitlich=rechts.clone().multiplyScalar(s)
         const bein=ober.clone().addScaledVector(seitlich,-ober.dot(seitlich)).normalize()
-        erg[i].falte=hueftfalte(punkte,flaechen,gelenk(h,unten,bein),seitlich,k,profil[s].werte.quadrizeps,bogen)
+        erg[i].falte=hueftfalte(punkte,flaechen,gelenk(h,unten,bein),seitlich,k,profil[s].werte.quadrizeps,faltenlast)
       }
       const unter=ort(name('foot')).sub(e).normalize()
       for(const p of punkte)p.material=m.y-p.bind.y

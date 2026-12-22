@@ -1,11 +1,27 @@
 // Entwicklung (Fachkonzept 07_Entwicklung, 10_Belastung_und_Abwechslung): freiwilliger nächster Schritt nach zweimal
-// „Zu einfach“, leichtere Fortsetzung nach „Zu schwer“, Zurückstellen und Angebotssperre, Jahresrückblick ohne Körperdaten.
+// „Zu einfach“ oder mehreren gleichen bestätigten Terminen, leichtere Fortsetzung nach „Zu schwer“, Zurückstellen und
+// Angebotssperre, Jahresrückblick ohne Körperdaten. Aus dem Stand und der Dosierung macht vorgabe.js die nächste Vorgabe.
 import { REGELN } from './belastung.js'
 import { ms } from './zeit.js'
 
 const S = REGELN.steigerung
 const A = REGELN.anpassung
 const SPERREN = ['gleicher_tag', 'letzte_vorgabe_verkuerzt', 'letzte_pause_deutlich_laenger', 'veraenderung_bestaetigt', 'schritt_abgelehnt', 'bereich_muede', 'geraet_gesperrt']
+
+/** Eine Wiederholung mehr in genau einem Satz: der erste, der unter dem Höchstwert liegt. Ergebnis neue Vorgabe oder null. */
+export function eineMehr(vorgabe, hoechst = 7) {
+  const neu = [...vorgabe]
+  for (let i = 0; i < neu.length; i++) if (neu[i] < hoechst) { neu[i] += S.wiederholungen_zusaetzlich_gesamt_wenn_passend; return neu }
+  return null
+}
+
+/** Etwas länger halten, je Satz gleich: bis 10 s eine Sekunde, bis 20 s zwei, darüber fünf (steigerung.halten_sekunden_je_satz). */
+export function laengerHalten(vorgabe, hoechst) {
+  const t = Math.min(...vorgabe)
+  const plus = S.halten_sekunden_je_satz.find(([bis]) => t <= bis)?.[1] ?? 5
+  const neu = Math.min(hoechst, t + plus)
+  return neu > t ? vorgabe.map(() => neu) : null
+}
 
 /**
  * Angebot für einen kleinen Schritt (Gruppe „steigerung“): die letzten zwei vergleichbaren Termine an verschiedenen
@@ -19,12 +35,7 @@ export function steigerung(f) {
   const n = S.vergleichbare_folgetermine
   const letzte = f.folge.slice(-n)
   if (letzte.length < n || letzte.some(x => x !== S.signal)) return null
-  const vorgabe = [...(f.vorgabe || [6, 6])]
-  const hoechst = f.maximum_pro_satz ?? 7
-  for (let i = 0; i < vorgabe.length; i++) {
-    if (vorgabe[i] < hoechst) { vorgabe[i] += S.wiederholungen_zusaetzlich_gesamt_wenn_passend; return vorgabe }
-  }
-  return null
+  return eineMehr(f.vorgabe || [6, 6], f.maximum_pro_satz ?? 7)
 }
 
 /** Vorgabe als Liste je Satz aus dem Soll einer Übung der Einheit (ohne Soll: null). */
@@ -37,39 +48,77 @@ export function vorgabeListe(soll) {
   return Array.from({ length: soll.saetze || 1 }, () => wert)
 }
 const gleicheVorgabe = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const ZWEI = REGELN.umfang.vertraute_kraftarbeit_orientierung_saetze
+/** Sätze der normalen Stufe ohne den zusätzlichen: zwei; verlangt die Prüfung mehr (Halten, Griffbrett), ihre Mindestzahl. */
+export const grundsaetze = (dosierung) => Math.max(ZWEI, dosierung?.stufen?.regulaer?.saetze[0] ?? 0)
+/**
+ * Vorgabe ohne den dritten Satz: In der normalen Stufe hängt er nur an der Zeit des Tages (06_Einheit Abschnitt 1, Schritt 8). Zwei
+ * und drei Sätze mit denselben Wiederholungen zählen deshalb für den nächsten Schritt als dieselbe Vorgabe. saetze: grundsaetze().
+ */
+export const grundVorgabe = (soll, saetze = ZWEI) => { const v = vorgabeListe(soll); return v && soll.stufe === 'regulaer' ? v.slice(0, saetze) : v }
+/** Dieselbe Last: nur verschieden, wenn beide Termine ein Gewicht haben und es sich unterscheidet. */
+const gleicheLast = (a, b) => a == null || b == null || a === b
 
 /**
- * Stand einer Ausführung aus ihren Terminen (chronologisch, je Termin: {tag (lokales Datum), soll, antwort, angebot?:
- * {von, zu, angenommen}}). Doppelte Rückmeldungen am selben Tag zählen einmal (V08).
- * Ergebnis: {letzte_bestaetigt (Vorgabe), offen_schwer, zurueckgestellt, leichter (Vorgabe für die leichtere Fortsetzung),
- *            angebot (neue Vorgabe oder null), gesperrte_uebergaenge}
+ * Schlüssel eines Übergangs für die Angebotssperre (anpassung.uebergangsschluessel). Beim Lastschritt gehört das Gewicht davor
+ * dazu: Nach 12 kg zu scheitern sagt nichts über den Schritt nach 20 kg.
  */
-export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertung_ab = null } = {}) {
+export const uebergang = (von, zu, art = null, kg = null) => JSON.stringify(art === 'last' ? [von, zu, 'last', kg ?? null] : [von, zu])
+
+/**
+ * Stand einer Ausführung aus ihren Terminen (chronologisch, je Termin: {tag (lokales Datum), soll, antwort, kg? (höchstes
+ * eingetragenes Gewicht), angebot?: {von, zu, angenommen, art}}). Doppelte Rückmeldungen am selben Tag zählen einmal (V08).
+ * Ergebnis: {letzte_bestaetigt (Vorgabe), letzte_kg, offen_schwer, zurueckgestellt, leichter (Vorgabe für die leichtere
+ *            Fortsetzung), angebot (neue Vorgabe oder null), signal (zweimal „Zu einfach“), oft (so viele gleiche bestätigte
+ *            Termine, dass der Coach auch ohne Signal fragt), gleiche (Zahl dieser Termine), gesperrte_uebergaenge, gescheitert
+ *            (Vorgaben, aus denen ein Schritt zu schwer war und seitdem nicht gelungen ist)}
+ * @param {any[]} termine
+ * @param {{maximum_pro_satz?: number, sperren?: Record<string, any>, neubewertung_ab?: string|null, saetze?: number}} [o] saetze: grundsaetze()
+ */
+export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertung_ab = null, saetze = ZWEI } = {}) {
   // sperren kann auch aktivitaet enthalten (z. B. 'halten'): dann nie ein automatischer Schritt
+  const grund = (soll) => grundVorgabe(soll, saetze)
   const t = []
   for (const x of termine) {
     // Ein Termin je lokalem Tag und Vorgabe: ein zweites Öffnen desselben Ergebnisses ist keine zweite Bestätigung.
     const vorher = t.at(-1)
     // Dabei geht „Zu schwer“ vor, und ein späterer Termin ohne Rückmeldung oder ohne Angebot löscht die frühere Angabe nicht.
-    if (vorher && vorher.tag === x.tag && gleicheVorgabe(vorgabeListe(vorher.soll), vorgabeListe(x.soll))) {
+    if (vorher && vorher.tag === x.tag && gleicheVorgabe(grund(vorher.soll), grund(x.soll))) {
       const antwort = vorher.antwort === 'zu_schwer' || x.antwort === 'zu_schwer' ? 'zu_schwer' : (x.antwort ?? vorher.antwort)
-      t[t.length - 1] = { ...vorher, ...x, antwort, angebot: x.angebot ?? vorher.angebot }
+      t[t.length - 1] = { ...vorher, ...x, antwort, angebot: x.angebot ?? vorher.angebot, kg: x.kg ?? vorher.kg }
       continue
     }
     t.push(x)
   }
   let letzteBestaetigt = null
+  let letzteKg = null
   const bestaetigt = []
   let schwerInFolge = 0
   let offen = false
-  const uebergang = new Map()
+  const versuche = new Map()
+  // Auch ein gescheiterter Schritt zählt ohne den dritten Satz (außer er war selbst der Schritt): Angeboten wird er mit den Grundsätzen.
+  const uebergangVon = ({ soll, angebot: a }) => {
+    const kurz = (l, st) => (st === 'regulaer' && a.art !== 'satz' && Array.isArray(l) ? l.slice(0, saetze) : l)
+    const vorher = a.art !== 'stufe' ? soll?.stufe : soll?.stufe === 'hoch' ? 'regulaer' : 'leicht'
+    return uebergang(kurz(a.von, vorher), kurz(a.zu, soll?.stufe), a.art, letzteKg)
+  }
+  // Ein angenommener Lastschritt beginnt eine neue Reihe, auch wenn niemand das Gewicht einträgt.
+  let reihe = 0
+  const reiheVon = new Map()
   // Bewusste Neubewertung (07 §2): Zurückstellen und gesperrte Übergänge zählen erst ab hier neu; zwei neue Belege und die
   // ausdrückliche Wahl bleiben nötig (das Angebot liest unten nur die Folge danach).
   const nachNeu = (x) => !neubewertung_ab || !x.start || ms(x.start) >= ms(neubewertung_ab)
   for (const x of t) {
-    const v = vorgabeListe(x.soll)
+    const v = grund(x.soll)
+    if (x.angebot?.angenommen && x.angebot.art === 'last') reihe++
+    reiheVon.set(x, reihe)
     if (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') {
+      // Gelingt ein Schritt, zählen frühere Fehlversuche desselben Schritts nicht mehr (07 §2): gesperrt wird nur, was nie gelang.
+      if (x.angebot?.angenommen) versuche.delete(uebergangVon(x))
+      const gemacht = vorgabeListe(x.soll)
+      for (const k of [...versuche.keys()]) { const [, zu, art] = JSON.parse(k); if (art !== 'last' && (gleicheVorgabe(zu, gemacht) || gleicheVorgabe(zu, v))) versuche.delete(k) }
       letzteBestaetigt = v
+      if (x.kg != null) letzteKg = x.kg
       if (v && !bestaetigt.some(b => gleicheVorgabe(b, v))) bestaetigt.push(v)
       schwerInFolge = 0
       offen = false
@@ -77,8 +126,8 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertun
       if (nachNeu(x)) schwerInFolge++
       offen = true
       if (x.angebot?.angenommen && nachNeu(x)) {
-        const k = JSON.stringify([x.angebot.von, x.angebot.zu])
-        uebergang.set(k, (uebergang.get(k) || 0) + 1)
+        const k = uebergangVon(x)
+        versuche.set(k, (versuche.get(k) || 0) + 1)
       }
     }
   }
@@ -86,28 +135,53 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertun
   let leichter = null
   const zuletzt = t.at(-1)
   if (offen && zuletzt) {
-    const schwer = vorgabeListe(zuletzt.soll)
+    const schwer = grund(zuletzt.soll)
     const summe = (v) => (v || []).reduce((a, b) => a + b, 0)
     leichter = [...bestaetigt].reverse().find(b => summe(b) < summe(schwer)) || null
   }
   const zurueckgestellt = schwerInFolge >= A.direkt_nacheinander_zu_schwer_trotz_erleichterung_bis_zum_zurueckstellen
-  const gesperrt = [...uebergang].filter(([, n]) => n >= A.angenommene_aufstiege_mit_zu_schwer_bis_zur_angebotssperre).map(([k]) => k)
+  const gesperrt = [...versuche].filter(([, n]) => n >= A.angenommene_aufstiege_mit_zu_schwer_bis_zur_angebotssperre).map(([k]) => k)
+  // Vorgaben, aus denen ein Schritt schon einmal zu schwer war und seitdem nicht gelungen ist.
+  const gescheitert = [...versuche.keys()].map(k => JSON.parse(k)[0])
   // Angebot nur aus der Folge nach der letzten Ablehnung und nur mit gleicher Vorgabe.
   let angebot = null
   // signal: die Bedingungen für einen Schritt sind erfüllt (zweimal „Zu einfach“ an verschiedenen Tagen, keine Sperre),
   // auch wenn innerhalb der Stufe kein Schritt mehr bleibt (dann kann eine eigene höhere Stufe infrage kommen, 07).
-  let signal = false
+  // oft: genug gleiche bestätigte Termine an verschiedenen Tagen, um auch ohne „Zu einfach“ nach einem Schritt zu fragen.
+  let signal = false, oft = false, gleiche = 0
   if (!offen && letzteBestaetigt) {
     let ab = 0
-    t.forEach((x, i) => { if ((x.angebot && x.angebot.angenommen === false) || !nachNeu(x)) ab = i + 1 })
-    const folge = t.slice(ab).filter(x => gleicheVorgabe(vorgabeListe(x.soll), letzteBestaetigt))
+    // Neu zählen nach einer Ablehnung (ein abgewählter dritter Satz ist keine) und nach jedem „Zu schwer“ (07 §2).
+    t.forEach((x, i) => { if ((x.angebot && x.angebot.angenommen === false && x.angebot.art !== 'satz') || x.antwort === 'zu_schwer' || !nachNeu(x)) ab = i + 1 })
+    const letzter = [...t].reverse().find(x => (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') && gleicheVorgabe(grund(x.soll), letzteBestaetigt))
+    const folge = t.slice(ab).filter(x => gleicheVorgabe(grund(x.soll), letzteBestaetigt) && reiheVon.get(x) === reiheVon.get(letzter) && gleicheLast(x.kg, letzter?.kg))
     const verschiedeneTage = new Set(folge.slice(-2).map(x => x.tag)).size === 2
     const f = { folge: folge.map(x => x.antwort), vorgabe: letzteBestaetigt, maximum_pro_satz, gleicher_tag: !verschiedeneTage, ...sperren }
     signal = steigerung({ ...f, vorgabe: letzteBestaetigt.map(() => 0), maximum_pro_satz: 1 }) !== null
     const neu = steigerung(f)
-    if (neu && !gesperrt.includes(JSON.stringify([letzteBestaetigt, neu]))) angebot = neu
+    if (neu && !gesperrt.includes(uebergang(letzteBestaetigt, neu))) angebot = neu
+    gleiche = new Set(folge.filter(x => x.antwort === 'erledigt' || x.antwort === 'zu_einfach').map(x => x.tag)).size
+    oft = gleiche >= S.frage_nach_gleichen_bestaetigten_terminen_ohne_signal && !sperren.bereich_muede
   }
-  return { letzte_bestaetigt: letzteBestaetigt, offen_schwer: offen, zurueckgestellt, leichter, angebot, signal, gesperrte_uebergaenge: gesperrt, termine: t.length }
+  return { letzte_bestaetigt: letzteBestaetigt, letzte_kg: letzteKg, offen_schwer: offen, zurueckgestellt, leichter, angebot, signal, oft, gleiche, gesperrte_uebergaenge: gesperrt, gescheitert, termine: t.length }
+}
+
+/**
+ * Stand einer Ausdaueraufgabe (07 §2 „Ausdauer“): die längste bestätigte Dauer seit dem letzten „Zu schwer“ und an wie vielen
+ * verschiedenen Tagen sie seit der letzten Ablehnung bestätigt ist. Eine wegen wenig Zeit kürzere Runde senkt den Stand nicht.
+ * termine wie bei stand(). Ergebnis {minuten: Zahl|null, belege, letzter (Tag der letzten Bestätigung dieser Dauer)}
+ */
+export function ausdauerStand(termine) {
+  let minuten = null, tage = new Set(), letzter = null
+  for (const x of termine) {
+    const m = Math.round((x.soll?.dauer_s ?? 0) / 60)
+    if (x.antwort === 'zu_schwer') { minuten = null; tage = new Set(); letzter = null; continue }
+    if (x.angebot && x.angebot.angenommen === false) tage = new Set()
+    if (x.antwort !== 'erledigt' && x.antwort !== 'zu_einfach') continue
+    if (minuten === null || m > minuten) { minuten = m; tage = new Set([x.tag]); letzter = x.tag }
+    else if (m === minuten) { tage.add(x.tag); letzter = x.tag }
+  }
+  return { minuten, belege: tage.size, letzter }
 }
 
 /**
@@ -116,13 +190,13 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertun
  * abgelehnt, wenn ein Termin dieses Angebot abgelehnt hat; belege = verschiedene lokale Tage danach mit „Erledigt“ oder
  * „Zu einfach“ bei derselben Vorgabe wie beim abgelehnten Termin.
  */
-export function belegeSeitAblehnung(termine, zu) {
+export function belegeSeitAblehnung(termine, zu, saetze = ZWEI) {
   const k = JSON.stringify(zu)
   let i = -1
   termine.forEach((x, j) => { if (x.angebot && x.angebot.angenommen === false && JSON.stringify(x.angebot.zu) === k) i = j })
   if (i < 0) return { abgelehnt: false, belege: 0 }
-  const vorgabe = JSON.stringify(vorgabeListe(termine[i].soll))
-  const tage = new Set(termine.slice(i + 1).filter(x => (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') && JSON.stringify(vorgabeListe(x.soll)) === vorgabe).map(x => x.tag))
+  const vorgabe = JSON.stringify(grundVorgabe(termine[i].soll, saetze))
+  const tage = new Set(termine.slice(i + 1).filter(x => (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') && JSON.stringify(grundVorgabe(x.soll, saetze)) === vorgabe).map(x => x.tag))
   return { abgelehnt: true, belege: tage.size }
 }
 

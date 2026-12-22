@@ -52,7 +52,7 @@ Kellersthenic läuft als zwei Container aus **einer** Compose-Datei: `kellersthe
 
    Antworten nicht zwischenspeichern und keine eigene Content-Security-Policy setzen; die App bringt ihre eigenen Sicherheitskopfzeilen mit. Uploads sind höchstens 4 MB groß (Abgleich der App).
 
-6. **Anmelden:** `https://sport.example.org` öffnen, mit dem ersten Admin und dem Passwort aus dem Log anmelden, ein eigenes Passwort festlegen (mindestens 10 Zeichen) und den zweiten Faktor einrichten: QR-Code mit einer Authenticator-App scannen (z. B. die Passwort-App des Handys, Aegis, 2FAS), mit einem Code bestätigen und die 10 Wiederherstellungscodes sicher aufbewahren. Danach unter **Geräte** ankreuzen, womit du trainierst (alle Geräte stehen schon zur Auswahl), und Benutzer einrichten ([Administration](administration.md)).
+6. **Anmelden:** `https://sport.example.org` öffnen, mit dem ersten Admin und dem Passwort aus dem Log anmelden, ein eigenes Passwort festlegen (mindestens 10 Zeichen) und den zweiten Faktor einrichten: QR-Code mit einer Authenticator-App scannen (z. B. die Passwort-App des Handys, Aegis, 2FAS), mit einem Code bestätigen und die 10 Wiederherstellungscodes sicher aufbewahren. Danach fragt die App nach Ziel, Geräten (alle stehen schon zur Auswahl) und Erfahrung. Benutzer legst du unter **Mehr → Benutzer** an ([Administration](administration.md)).
 
 Zustand prüfen: `curl https://sport.example.org/api/v1/gesundheit` antwortet mit `{"ok":true,"version":"…"}`. Der Container meldet denselben Zustand an Docker (`docker compose ps` zeigt `healthy`).
 
@@ -108,7 +108,7 @@ Alle Einstellungen sind Umgebungsvariablen des Dienstes `kellersthenic`. Werte m
 | `KS_OIDC_ALG` | nein | `RS256` | Signaturverfahren des ID-Tokens; die App prüft die Signatur mit den Schlüsseln des Anbieters. Nur asymmetrische Verfahren (`RS256`, `PS256`, `ES256`, `EdDSA` …). |
 | `KS_OIDC_SITZUNG_TAGE` | nein | `14` | Nach so vielen Tagen endet eine Sitzung, die über OIDC begann, und die App schickt zur Anmeldung beim Anbieter (1–90). So wirkt ein gesperrtes Konto oder eine verlassene Gruppe spätestens dann. |
 | `KS_OIDC_SCOPE` | nein | `openid profile email groups` | Angeforderte Scopes. |
-| `KS_OIDC_NAME` | nein | `Nextcloud` | Beschriftung des Knopfs „Anmelden mit …“. |
+| `KS_OIDC_NAME` | nein | `Nextcloud` | Name auf dem Knopf „Mit … anmelden“. |
 
 Nur für Entwicklung und Tests: `KS_KATALOG_ORDNER`, `KS_MODELLE_ORDNER`, `KS_SICHERUNG_ORDNER`, `KS_PG_BIN`, `KS_OIDC_UNSICHER_HTTP`. Im Image sind Katalog, 3D-Dateien und Sicherungsordner fest eingestellt.
 

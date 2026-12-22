@@ -1,5 +1,5 @@
 // Lokale Anmeldung, Abmeldung, eigenes Konto, Passwort ändern, eigene Sitzungen.
-import { Fehler, cookieName, cookieOptionen } from '../hilfen.js'
+import { Fehler, cookieName, cookieOptionen, abgemeldetCookie } from '../hilfen.js'
 import { hashen, pruefen, regelVerletzt, veraltet } from '../passwort.js'
 import { alleBeenden, anlegen, beenden, liste, protokoll } from './sitzung.js'
 import { erfolg, fehlversuch, geraetPruefen, geraetSetzen, nacheinander, sperrePruefen } from '../anmeldeschutz.js'
@@ -76,10 +76,10 @@ export default async function (app) {
       await sperrePruefen(pool, name, geraet, req.log)
       const { rows } = await pool.query('SELECT id, passwort_hash, aktiv, einmal_bis, (totp_seit IS NOT NULL) AS totp FROM benutzer WHERE name = $1', [name])
       const b = rows[0]
-      const ok = await pruefen(req.body.passwort, b?.passwort_hash)
+      const ok = await pruefen(req.body.passwort, b?.passwort_hash, Boolean(geraet))
       if (!ok || !b.aktiv) {
         await fehlversuch(pool, name, req.ip, geraet)
-        req.log.warn({ sicherheit: 'anmeldung.fehlschlag', art: 'lokal', name, bekannt: Boolean(b), mitGeraet: Boolean(geraet) }, 'Anmeldung abgelehnt')
+        req.log.warn({ sicherheit: 'anmeldung.fehlschlag', art: 'lokal', bekannt: Boolean(b), ...(b ? { benutzer: b.id } : {}), mitGeraet: Boolean(geraet) }, 'Anmeldung abgelehnt')
         if (b) await protokoll(pool, null, 'anmeldung.fehlschlag', b.id, { art: 'lokal', adresse: req.ip })
         throw new Fehler(401, 'anmeldung.falsch')
       }
@@ -87,12 +87,12 @@ export default async function (app) {
         req.log.warn({ sicherheit: 'anmeldung.einmal_abgelaufen', benutzer: b.id }, 'Einmalpasswort abgelaufen')
         throw new Fehler(401, 'anmeldung.einmal_abgelaufen')
       }
-      if (veraltet(b.passwort_hash)) await pool.query('UPDATE benutzer SET passwort_hash = $2 WHERE id = $1', [b.id, await hashen(req.body.passwort)])
+      if (veraltet(b.passwort_hash)) await pool.query('UPDATE benutzer SET passwort_hash = $2 WHERE id = $1 AND passwort_hash = $3', [b.id, await hashen(req.body.passwort), b.passwort_hash])
       if (b.totp) {
         // Zweiter Faktor eingerichtet: erst der Code öffnet die Sitzung. Die Fehlversuche bleiben stehen, bis beides
         // stimmt (sonst ließe sich mit dem Passwort der Zähler für das Raten des Codes immer wieder leeren).
         const token = randomBytes(32).toString('base64url')
-        await pool.query('DELETE FROM anmeldeschritt WHERE laeuft_ab < now() OR benutzer_id = $1', [b.id])
+        await pool.query('DELETE FROM anmeldeschritt WHERE laeuft_ab < now()')
         await pool.query(`INSERT INTO anmeldeschritt (token_hash, benutzer_id, geraet, laeuft_ab) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
           [tokenHash(token), b.id, geraet, SCHRITT_MIN])
         reply.setCookie(schrittCookie(e), token, { ...schrittOptionen(e), maxAge: SCHRITT_MIN * 60 })
@@ -109,7 +109,7 @@ export default async function (app) {
     // Eine vorhandene Sitzung dieses Browsers endet (auch bei einem anderen Konto), ASVS 7.2.4.
     if (req.sitzungHash) await pool.query('DELETE FROM sitzung WHERE token_hash = $1', [req.sitzungHash])
     await anlegen(app, reply, id, req.headers['user-agent'], 'lokal')
-    await geraetSetzen(pool, e, reply, id, geraet)
+    await geraetSetzen(pool, e, req, reply, id, geraet)
     await protokoll(pool, id, 'anmeldung.erfolg', id, angaben)
     req.log.info({ sicherheit: 'anmeldung.erfolg', art: 'lokal', benutzer: id, zweiter_faktor: angaben.zweiter_faktor }, 'Angemeldet')
     return ichLaden(pool, id, 'lokal')
@@ -186,6 +186,7 @@ export default async function (app) {
       await protokoll(pool, req.benutzer.id, 'abmeldung', req.benutzer.id)
       req.log.info({ sicherheit: 'abmeldung', benutzer: req.benutzer.id }, 'Abgemeldet')
     }
+    if (req.sitzungArt === 'oidc') reply.setCookie(abgemeldetCookie(e), '1', { ...cookieOptionen(e), maxAge: 365 * 86400 })
     reply.clearCookie(cookieName(e), cookieOptionen(e))
     return { ok: true }
   })
@@ -202,13 +203,13 @@ export default async function (app) {
       const geraet = await geraetPruefen(pool, e, req, b.name)
       await sperrePruefen(pool, b.name, geraet, req.log)
       const { rows } = await pool.query('SELECT passwort_hash FROM benutzer WHERE id = $1', [b.id])
-      if (!(await pruefen(passwort, rows[0].passwort_hash))) {
+      if (!(await pruefen(passwort, rows[0].passwort_hash, true))) {
         await fehlversuch(pool, b.name, req.ip, geraet)
         req.log.warn({ sicherheit: 'passwort.alt_falsch', benutzer: b.id }, 'Falsches Passwort bei einer Änderung der Anmeldedaten')
         throw new Fehler(400, fehlerSchluessel)
       }
       await erfolg(pool, b.name, geraet)
-      return fn()
+      return fn(rows[0].passwort_hash)
     })
   }
 
@@ -219,7 +220,7 @@ export default async function (app) {
   }, async (req, reply) => {
     const b = req.benutzer
     if (!b.lokal) throw new Fehler(400, 'passwort.nur_lokal')
-    return mitPasswort(req, req.body.alt, 'passwort.alt_falsch', async () => {
+    return mitPasswort(req, req.body.alt, 'passwort.alt_falsch', async (altHash) => {
       const fehler = regelVerletzt(req.body.neu, [b.name, b.anzeigename, b.email])
       if (fehler) throw new Fehler(400, fehler)
       if (req.body.neu === req.body.alt) throw new Fehler(400, 'passwort.gleich')
@@ -227,7 +228,9 @@ export default async function (app) {
       // alle Sitzungen und offenen Anmeldeschritte (mit dem alten Passwort begonnen; Prüfbericht S6) beenden, wie beim
       // Zurücksetzen durch einen Admin in einer Transaktion; dann eine neue Sitzung für dieses Gerät (gleiche Art wie bisher)
       await transaktion(pool, async (c) => {
-        await c.query('UPDATE benutzer SET passwort_hash = $2, passwort_aendern = false, einmal_bis = NULL WHERE id = $1', [b.id, hash])
+        const r = await c.query('UPDATE benutzer SET passwort_hash = $2, passwort_aendern = false, einmal_bis = NULL WHERE id = $1 AND passwort_hash = $3', [b.id, hash, altHash])
+        if (r.rowCount !== 1) throw new Fehler(409, 'passwort.alt_falsch')
+        if ((await c.query('DELETE FROM sitzung WHERE token_hash = $1', [req.sitzungHash])).rowCount !== 1) throw new Fehler(401, 'fehler.nicht_angemeldet')
         await c.query('DELETE FROM anmeldeschritt WHERE benutzer_id = $1', [b.id])
         await alleBeenden(c, b.id)
       })
@@ -274,7 +277,7 @@ export default async function (app) {
       response: { 200: CODES } }
   }, async (req, reply) => {
     const b = req.benutzer
-    return nacheinander('totp:' + b.id, async () => {
+    return nacheinander('name:' + b.name, async () => {
       const { rows } = await pool.query('SELECT totp_neu FROM benutzer WHERE id = $1 AND totp_neu_bis > now()', [b.id])
       if (!rows[0]?.totp_neu) throw new Fehler(400, 'totp.einrichtung_abgelaufen')
       const s = totp.pruefen(totpSchluessel(b.id, rows[0].totp_neu, req), req.body.code)
@@ -283,7 +286,9 @@ export default async function (app) {
         throw new Fehler(400, 'totp.code_falsch')
       }
       const codes = await transaktion(pool, async (c) => {
-        await c.query(`UPDATE benutzer SET totp_schluessel = totp_neu, totp_seit = now(), totp_schritt = $2, totp_neu = NULL, totp_neu_bis = NULL WHERE id = $1`, [b.id, s])
+        const r = await c.query(`UPDATE benutzer SET totp_schluessel = totp_neu, totp_seit = now(), totp_schritt = $2, totp_fehler = 0, totp_neu = NULL, totp_neu_bis = NULL WHERE id = $1 AND totp_neu = $3`, [b.id, s, rows[0].totp_neu])
+        if (r.rowCount !== 1) throw new Fehler(400, 'totp.einrichtung_abgelaufen')
+        if ((await c.query('DELETE FROM sitzung WHERE token_hash = $1', [req.sitzungHash])).rowCount !== 1) throw new Fehler(401, 'fehler.nicht_angemeldet')
         const codes = await neueCodes(c, b.id)
         // Mit dem neuen Faktor enden alle Sitzungen; dieses Gerät bekommt eine neue (ASVS 7.2.4)
         await alleBeenden(c, b.id)

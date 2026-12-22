@@ -9,6 +9,8 @@
 //    Animation auf eine Phase, ks-fenster nennt die Fensterhöhe der App (begrenzt die Szene). Mit
 //    &katalog=<UEB-…> nimmt sie von der App (postMessage, nur gleicher Ursprung) die Phasen dieser Katalog-ID
 //    an, damit der Atemhinweis den Text der Installation zeigt (angepasste Übungen, offline aus dem Block).
+//    Kennt das Paket die gewählte Animation nicht, zeigt der Rahmen einen Hinweis statt einer fremden Übung.
+//  - sw.js holt die Startseite beim Einrichten frisch vom Server und lässt sie danach bei ihren Dateien (dienst-3d.mjs).
 //  - animationen.json ordnet jede Animation einer Katalog-ID zu (UEB genau, GRU als Beispiel der Grundübung)
 //    und nennt die Ausführung, deren Phasen die Atmung zeigt (atmung, bezug; Modellbau/atmung.mjs).
 //  - offline.json nennt die Dateien der Ansicht und je Animation, damit die App sie vor dem Training ohne Netz lädt.
@@ -16,10 +18,11 @@
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
+import { dienstAnpassen } from './dienst-3d.mjs'
 
 const hier = fileURLToPath(new URL('..', import.meta.url))
 const [quelle, ausgabe] = process.argv.slice(2).filter(a => !a.startsWith('--'))
@@ -72,10 +75,38 @@ if (/<script>|\son[a-z]+="|\sstyle="/i.test(html)) throw Error('index.html enth�
 // 2. Einbettung: Übung aus dem Anker wählen; im Rahmen der App Kopf und Reiter ausblenden
 const einbettungJs = `// Kellersthenic: Einbettung der 3D-Ansicht in die App (Plattform/werkzeuge/modelle-paket.mjs).
 (() => {
-  if (window.top !== window) document.documentElement.classList.add('eingebettet')
+  const wurzel = document.documentElement
+  if (window.top !== window) wurzel.classList.add('eingebettet')
+  // Farben und Seitenrand der App (gleicher Ursprung): Die Ansicht sieht damit aus wie die Seite um sie herum, hell und dunkel und in
+  // jedem Bereich (Ansichten/stil.css, .in-app). --drei-ort am Rahmen sagt, worauf sie steht: grund, blatt oder buehne. Fehlt ein Wert
+  // (ältere App), bleibt ihr eigenes Aussehen.
+  const FARBEN = ['grund', 'flaeche', 'feld', 'rand', 'rand-stark', 'text', 'leise', 'akzent', 'auf-akzent', 'sanft', 'held1', 'held2', 'held-text', 'held-leise', 'kontrast', 'kontrast2', 'auf-kontrast']
+  const angleichen = () => {
+    let rahmen = null
+    try { rahmen = window.frameElement } catch { /* fremder Ursprung */ }
+    if (!rahmen) return
+    const s = parent.getComputedStyle(parent.document.documentElement), werte = FARBEN.map(k => [k, s.getPropertyValue('--' + k).trim()])
+    const ort = parent.getComputedStyle(rahmen).getPropertyValue('--drei-ort').trim(), da = !!ort && werte.every(([, v]) => /^#[0-9a-f]{3,8}$/i.test(v))
+    wurzel.classList.toggle('in-app', da)
+    wurzel.dataset.ort = ort
+    for (const [k, v] of werte) if (da) wurzel.style.setProperty('--app-' + k, v); else wurzel.style.removeProperty('--app-' + k)
+    // Seitenrand: So weit ragt der Rahmen links über den Inhalt der Fläche hinaus, in der er liegt.
+    let e = rahmen.parentElement, innen = 0
+    while (e && !(innen = parseFloat(parent.getComputedStyle(e).paddingLeft) || 0)) e = e.parentElement
+    const rand = e ? e.getBoundingClientRect().left + innen - rahmen.getBoundingClientRect().left : 0
+    if (rand > 0) wurzel.style.setProperty('--rand-seite', Math.min(600, Math.round(rand * 10) / 10) + 'px')
+    dispatchEvent(new Event('ks-farben'))
+  }
+  angleichen()
+  for (const frage of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)']) matchMedia(frage).addEventListener('change', angleichen)
+  addEventListener('resize', angleichen)
   const waehlen = () => {
     const id = new URLSearchParams(location.hash.slice(1)).get('uebung')
-    if (!id || typeof UEBUNGEN === 'undefined' || !Object.hasOwn(UEBUNGEN, id)) return
+    if (!id || typeof UEBUNGEN === 'undefined') return
+    // Die App kennt eine Animation, die in dieser abgelegten Fassung noch fehlt: Hinweis statt einer fremden Übung.
+    const fehlt = !Object.hasOwn(UEBUNGEN, id)
+    document.documentElement.classList.toggle('fehlt', fehlt)
+    if (fehlt) return
     const wahl = document.getElementById('uebungwahl')
     if (!wahl) return
     const u = UEBUNGEN[id]
@@ -126,6 +157,8 @@ const einbettungJs = `// Kellersthenic: Einbettung der 3D-Ansicht in die App (Pl
 `
 const einbettungCss = `/* Kellersthenic: in der App eingebettet ohne Kopf, Reiter, Hilfe und Download (Aufbau in Ansichten/stil.css, .eingebettet) */
 .eingebettet header, .eingebettet #hilfeDialog, .eingebettet #glb { display: none !important; }
+.eingebettet.fehlt main > * { display: none !important; }
+.eingebettet.fehlt main::before { content: 'Diese Animation liegt noch nicht auf dem Gerät. Bitte mit Verbindung öffnen.'; display: block; padding: 24px; text-align: center; font: 16px/1.5 system-ui, sans-serif; }
 `
 const ansicht = html.match(/<script src="(ansicht\.[0-9a-f]{12}\.js)"><\/script>/)
 if (!ansicht) throw Error('ansicht.<h>.js nicht in index.html gefunden')
@@ -165,12 +198,16 @@ for (const u of Object.values(UEBUNGEN)) {
     const e = ids.get(a.katalog)
     if (!e || !/latzug/i.test(e.name) !== !/latzug/i.test(a.name)) throw Error(`Zuordnung ${a.id} → ${a.katalog} passt nicht zum Katalog (${e?.name})`)
   }
-  // Atmung: Ausführung vorhanden, gehört zur Grundübung der Animation, jede Phase ist zugeordnet.
+  // Atmung: Ausführung vorhanden, gehört zur Grundübung der Animation, jede Phase ist zugeordnet. Zeigt die Animation genau diese
+  // Übung, dürfen Phasen offen bleiben, die sie nicht zeigt (etwa ein zweiter Durchgang); die übrigen müssen nach Nummer und Name passen.
   for (const a of animationen) {
     const e = ids.get(a.atmung), phasen = QUELLE[a.id].atmung.phasen
     if (!e) throw Error(`Atmung ${a.id} → ${a.atmung} fehlt im Katalog`)
     if (a.bezug !== 'genau' && e.ordnung?.grund_id !== a.katalog) throw Error(`Atmung ${a.id} → ${a.atmung} gehört nicht zu ${a.katalog}`)
-    if (JSON.stringify((e.phasen || []).map(p => p.nr)) !== JSON.stringify(phasen.map(p => p.nr))) throw Error(`Atmung ${a.id}: Phasen von ${a.atmung} passen nicht (Modellbau: node atmung.mjs)`)
+    const soll = (e.phasen || []).filter(p => a.bezug !== 'genau' || phasen.some(q => q.nr === p.nr))
+    // In Durchgängen (21er-Methode) kommt eine Phase mehrfach vor: jede einmal vergleichen.
+    const ist = [...new Map(phasen.map(p => [p.nr, p.phase]))].sort((x, y) => x[0] - y[0])
+    if (JSON.stringify(soll.map(p => [p.nr, p.phase])) !== JSON.stringify(ist)) throw Error(`Atmung ${a.id}: Phasen von ${a.atmung} passen nicht (Modellbau: node atmung.mjs)`)
   }
 }
 writeFileSync(join(ziel, 'animationen.json'), JSON.stringify(animationen, null, 1) + '\n')
@@ -196,6 +233,20 @@ for (const a of animationen) {
 }
 for (const p of [...kern, ...Object.values(offlineAnim).flat()]) if (!existsSync(join(ziel, p))) throw Error('offline.json nennt eine fehlende Datei: ' + p)
 writeFileSync(join(ziel, 'offline.json'), JSON.stringify({ kern, animationen: offlineAnim }, null, 1) + '\n')
+
+// 3b. Service Worker der Ansicht: Startseite und Dateien immer aus derselben Fassung
+const dienst = dienstAnpassen(readFileSync(join(ziel, 'sw.js'), 'utf8'))
+writeFileSync(join(ziel, 'sw.js'), dienst)
+if (existsSync(join(ziel, 'sw.js.gz'))) writeFileSync(join(ziel, 'sw.js.gz'), gzipSync(dienst, { level: 9 }))
+
+// 3c. Zu jeder gepackten Datei auch Brotli (rund 15 % kleiner als gzip); der Server gibt aus, was der Browser versteht.
+//     Übungsdateien (Uebungen/, je Figur Bewegung und Formen) nur als .gz: Ungepackt wären es bei einigen hundert Übungen mehrere GB.
+//     Der Server packt sie für einen Abruf ohne gzip selbst aus (server/app.js).
+for (const d of readdirSync(ziel, { recursive: true }).filter(d => d.endsWith('.gz'))) {
+  if (d.startsWith('Uebungen/')) { rmSync(join(ziel, d.slice(0, -3)), { force: true }); continue }
+  const roh = readFileSync(join(ziel, d.slice(0, -3)))
+  writeFileSync(join(ziel, d.slice(0, -3) + '.br'), brotliCompressSync(roh, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: roh.length } }))
+}
 
 // 4. Paket: feste Reihenfolge, Zeit und Besitzer, damit derselbe Inhalt dieselbe Prüfsumme ergibt
 const tag = new Date().toISOString().slice(0, 10).replaceAll('-', '')

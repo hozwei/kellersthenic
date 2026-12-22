@@ -433,6 +433,122 @@ function armnetz(haut,seite,verbindung){
  }
 }
 
+// Die lineare Mischung am Handgelenk und an den Fingerwurzeln zieht
+// die Haut bei Rotation nach innen. An der Speiche trägt der radiale
+// Fortsatz das Gewebe, an den Fingergelenken die jeweilige Gelenkrolle.
+// Alle Abstände werden im mitbewegten Hand- oder Fingerrahmen gemessen.
+function handpolster(haut,klein){
+ const {bones,boneInverses}=haut.skeleton
+ const {position,skinIndex,normal}=haut.geometry.attributes
+ const k=klein?.91:1
+ const haende=[1,-1].map(s=>{
+   const seite=s===1?'L':'R'
+   const ort=name=>v().setFromMatrixPosition(boneInverses[bones.findIndex(b=>b.name===name+'_'+seite)].clone().invert())
+   const gelenk=ort('wrist'),daumen=ort('finger1-3'),kleinfinger=ort('finger5-1')
+   const punkte=[]
+   for(let i=0;i<position.count;i++){
+     const n=bones[skinIndex.getX(i)].name
+     if(!n.endsWith('_'+seite)||!(/^(finger|wrist|lowerarm|metacarpal)/.test(n)))continue
+     const p=v().fromBufferAttribute(position,i)
+     const speiche=p.distanceTo(gelenk)<.066*k
+     const fuenf=p.distanceTo(kleinfinger)<.046*k
+     const eins=p.distanceTo(daumen)<.037*k
+     if(speiche||fuenf||eins)punkte.push({i,p,speiche,fuenf,eins})
+   }
+   return {s,punkte}
+ })
+ const d=v(),ort=v(),schub=v(),m=new Matrix4(),inv=new Matrix4()
+ const x=v(),y=v(),z=v(),alt=v(),neu=v(),normale=v()
+ return (delta,n,mat,profil,faust=false,daumen=false,speichenrand=0)=>{
+   for(const {s,punkte} of haende){
+     const {arm:a,punkt}=profil[s].seite
+     const {ua,radial,W,handX,handY,handZ}=a
+     const innen=ua.clone().cross(radial).normalize().multiplyScalar(s)
+     const speiche=W.clone().addScaledVector(radial,.0213*k).addScaledVector(ua,-.0115*k).addScaledVector(innen,.0053*k)
+     const druck=radial.clone().multiplyScalar(.85).addScaledVector(innen,.53).normalize()
+     const drehen=weich(Math.abs(a.rotation),1.81,2.38)*(1-weich(handZ.dot(ua),.30,.53))
+     // Die Haut gleitet bei gestreckter Stützhand bis auf die distale Speichenkante.
+     const randlast=speichenrand===s?weich(handY.angleTo(ua),.24,.49)*weich(Math.abs(a.rotation),1.52,1.91):0
+     const randort=randlast?W.clone().addScaledVector(radial,.02195*k).addScaledVector(ua,.0007*k).addScaledVector(innen,.00512*k):null
+     const wurzel=punkt('finger5-1')
+     const beugen=weich(punkt('finger5-2').sub(wurzel).normalize().dot(handZ),.52,.83)
+     const ballen=wurzel.clone().addScaledVector(handZ,.0068*k).addScaledVector(handX,.0012*k)
+     // Bei der Faust gleitet die Haut über die zur Handwurzel weisende
+     // Kante der gebeugten Finger, besonders am vierten und fünften Strahl.
+     const rollen=[]
+     if(faust)for(const j of [4,5]){
+       const basis=punkt('finger'+j+'-1')
+       const winkel=punkt('finger'+j+'-2').sub(basis).normalize().angleTo(handY)
+       const faktor=weich(winkel,.83,1.22)
+       if(!faktor)continue
+       const druck=handX.clone().multiplyScalar(.31).addScaledVector(handY,j===5?-.82:-.65).addScaledVector(handZ,j===5?.49:.66).normalize()
+       const mitte=W.clone().addScaledVector(handX,(j===5?(klein?-.041:-.046):-.020)*k)
+          .addScaledVector(handY,(j===5&&klein?.090:.097)*k).addScaledVector(handZ,(j===5?.012:.008)*k)
+       rollen.push({mitte,druck,weg:(j===5?.00146:.00094)*k*faktor})
+     }
+     const ende=punkt('finger1-3'),achse=ende.clone().sub(punkt('finger1-2')).normalize()
+     // Im freien Handflächenschluss ist der Daumen abgespreizt.
+     // Das Endgelenk behält sein Polster auch ohne Bodendruck.
+     const oeffnen=daumen?1:weich(achse.dot(handX),.5,.82)
+     if(!drehen&&!randlast&&!beugen&&!oeffnen)continue
+     for(const {i,p,speiche:nah,fuenf,eins} of punkte){
+       if(!(nah&&(drehen||randlast)||fuenf&&beugen||eins&&oeffnen))continue
+       m.copy(hautmatrix(haut,mat,i))
+       function formen(ort){
+         schub.setScalar(0)
+         if(nah&&drehen){
+           d.subVectors(ort,speiche)
+           const ortsfaktor=1-weich(d.length()/k,.005,.021)
+           const rand=.00135*k-d.dot(druck)
+           if(rand>0&&ortsfaktor)schub.addScaledVector(druck,ortsfaktor*drehen*(.0027*k)*Math.tanh(rand/(.0036*k)))
+         }
+         if(nah&&randlast){
+           d.subVectors(ort,randort)
+           const anteil=1-weich(d.length()/k,.005,.019)
+           const weg=.00125*k-d.dot(druck)
+           if(weg>0&&anteil)schub.addScaledVector(druck,randlast*anteil*.0015*k*Math.tanh(weg/(.00135*k)))
+         }
+         if(fuenf&&beugen){
+           const f=1-weich(ort.distanceTo(ballen)/k,.004,.015)
+           schub.addScaledVector(handZ,.00063*k*f*beugen)
+         }
+         if(fuenf&&faust)for(const r of rollen){
+           const f=1-weich(ort.distanceTo(r.mitte)/k,.005,.015)
+           schub.addScaledVector(r.druck,r.weg*f)
+         }
+         if(eins&&oeffnen){
+           d.subVectors(ort,ende)
+           const t=d.dot(achse)
+           const f=1-weich(Math.abs(t)/k,.003,.013)
+           d.addScaledVector(achse,-t)
+           schub.addScaledVector(d,(daumen?.21:.094)*oeffnen*f*(1-weich(d.length()/k,.012,.017)))
+         }
+         return ort.add(schub)
+       }
+       alt.fromArray(delta,3*i).add(p)
+       neu.copy(formen(ort.copy(alt).applyMatrix4(m)))
+       if(schub.lengthSq()<1e-14)continue
+       inv.copy(m).invert()
+       neu.applyMatrix4(inv)
+       // Dieselbe Verformung an zwei kurzen Tangenten auswerten.
+       // Das Licht folgt so dem Polster auch an feinen Hautnähten.
+       normale.fromBufferAttribute(normal,i)
+       z.fromArray(n,3*i).add(normale).normalize()
+       if(Math.abs(z.x)<.8)x.set(1,0,0)
+       else x.set(0,1,0)
+       y.crossVectors(z,x).normalize()
+       x.crossVectors(y,z).normalize()
+       for(const t of [x,y]){
+         t.multiplyScalar(.00001).add(alt).applyMatrix4(m)
+         formen(t).applyMatrix4(inv).sub(neu)
+       }
+       z.crossVectors(x,y).normalize().sub(normale).toArray(n,3*i)
+       neu.sub(p).toArray(delta,3*i)
+     }
+   }
+ }
+}
+
 // Gemeinsame Oberflächenberechnung für freie Posen und animierte GLBs.
 // Alle Winkel nach der Kinematik messen. Eine Übung kann die Last links
 // und rechts getrennt sowie je Muskelgruppe vorgeben.
@@ -440,6 +556,7 @@ export function oberflaeche(haut,klein,verbindungen,sitz){
  const {bones,boneInverses}=haut.skeleton
  const lagen=schichten(haut)
  const finger=verbindungen?Object.values(verbindungen).flatMap(v=>v.finger??[]):[]
+ let haende
  const arme=['L','R'].map(s=>armnetz(haut,s,verbindungen?.[s]))
  const koerper=gewebe(haut,klein)
  const rumpf=koerperform(haut,klein,sitz)
@@ -452,8 +569,9 @@ export function oberflaeche(haut,klein,verbindungen,sitz){
    const profil=fasern(undefined,last)
    koerper.formen(delta,n,profil)
    const arm=arme.map((form,i)=>form(delta,n,mat,klein,profil[i===0?1:-1],last.toleranz))
-   const bein=rumpf(delta,n,mat,profil)
-   const boden=last.boden?(stuetze??=auflage(haut,klein)).druecken(delta,n,mat,profil):[]
+   const bein=rumpf(delta,n,mat,profil,last.querarm,last.frontablage,last.langsitz,last.rueckstuetz)
+   if(last.handpolster)(haende??=handpolster(haut,klein))(delta,n,mat,profil,last.faustpolster,last.daumenpolster,last.speichenrand)
+   const boden=last.boden||last.wand?.polster?(stuetze??=auflage(haut,klein)).druecken(delta,n,mat,profil,last.handdruck,last.wand,last.beckenauflage,last.handwechsel):[]
    for(const p of finger)lagen.eintragen(p,...p.werte)
    lagen.ende()
    return {arm,bein,profil,boden}

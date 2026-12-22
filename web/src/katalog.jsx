@@ -3,39 +3,32 @@ import { useEffect, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
 import { Meldung } from './teile.jsx'
+import { Abschnitt, Buehne, Posten, Seite, melden, useEinmal } from './seite.jsx'
+import { anzahl } from './worte.js'
 
-const zeigen = (w) => w === undefined ? '–' : Array.isArray(w) ? w.join(' · ') : typeof w === 'object' && w ? JSON.stringify(w) : String(w)
+const zeigen = (w) => (w === undefined || w === null ? '–' : Array.isArray(w) ? w.join(' · ') : typeof w === 'object' ? Object.values(w).filter(x => x !== null && typeof x !== 'object').join(' · ') : String(w))
 
 export function KatalogVerwaltung() {
-  const [stand, setStand] = useState(null)
-  const [konflikte, setKonflikte] = useState(null)
-  const [fehler, setFehler] = useState(null)
+  const [stand, setStand] = useState(null), [konflikte, setKonflikte] = useState(null), [fehler, setFehler] = useState(null), [nurEiner, laeuft] = useEinmal()
   const laden = () => Promise.all([api('/katalog/stand').then(setStand), api('/katalog/konflikte').then(setKonflikte)]).catch(setFehler)
   useEffect(() => { laden() }, [])
-  async function waehlen(k, wahl) { setFehler(null); try { await api('/katalog/konflikte/' + k.id, { methode: 'POST', daten: { wahl } }); await laden() } catch (e) { setFehler(e) } }
-  return <>
-    <Meldung fehler={fehler} />
-    {stand && <section class="karte">
-      <p>{t('katalog.stand', { version: stand.version ?? '–', anzahl: stand.im_image })}</p>
-      <p class="leise">{t('katalog.zahlen', { ausgeblendet: stand.ausgeblendet, angepasst: stand.angepasst, konflikte: stand.konflikte })}</p>
-      <p class="leise">{t('katalog.hinweis')} <a href="#uebungen">{t('nav.uebungen')}</a></p>
-    </section>}
-    <h2>{t('katalog.konflikte')}</h2>
-    {konflikte && !konflikte.length && <p>{t('katalog.keine_konflikte')}</p>}
-    {konflikte?.map(k => {
-      const felder = [...new Set([...Object.keys(k.anpassung), ...Object.keys(k.neu).filter(f => JSON.stringify(k.neu[f]) !== JSON.stringify(k.alt[f]))])]
-      return <section key={k.id} class="karte">
-        <h3><a href={'#uebung/' + k.uebung_id}>{k.neu.name ?? k.uebung_id}</a> <span class="leise">· {k.uebung_id} · {t('katalog.update_auf', { v: k.katalog_version ?? '–' })}</span></h3>
-        <div class="tabelle"><table>
-          <thead><tr><th>{t('katalog.feld')}</th><th>{t('katalog.alt')}</th><th>{t('katalog.neu')}</th><th>{t('katalog.deine')}</th></tr></thead>
-          <tbody>{felder.map(f => <tr key={f}><th>{t('katalog.feld.' + f)}</th><td>{zeigen(k.alt[f])}</td><td>{zeigen(k.neu[f])}</td><td>{zeigen(k.anpassung[f])}</td></tr>)}</tbody>
-        </table></div>
-        <p class="leise">{t('katalog.konflikt_hinweis')}</p>
-        <div class="aktionen">
-          <button class="zweit" onClick={() => waehlen(k, 'anpassung')}>{t('katalog.wahl_anpassung')}</button>
-          <button class="zweit" onClick={() => waehlen(k, 'neu')}>{t('katalog.wahl_neu')}</button>
-        </div>
-      </section>
-    })}
-  </>
+  const waehlen = (k, wahl) => nurEiner(async () => { setFehler(null); try { await api('/katalog/konflikte/' + k.id, { methode: 'POST', daten: { wahl } }); await laden(); melden(t('katalog.gespeichert')) } catch (e) { setFehler(e) } })
+  return <Seite titel={t('nav.katalog')} zurueck="mehr">
+    <Buehne><h1 class="ansage">{!konflikte ? t('allgemein.laedt') : konflikte.length ? anzahl('katalog.offen', konflikte.length) : t('katalog.keine_konflikte')}</h1>
+      <p class="leise buehne-text">{stand && t('katalog.stand', { version: stand.version ?? '–', anzahl: stand.im_image })}</p></Buehne>
+    <div class="weiteres"><Meldung fehler={fehler} />
+      {konflikte?.map(k => {
+        const felder = [...new Set([...Object.keys(k.anpassung), ...Object.keys(k.neu).filter(f => JSON.stringify(k.neu[f]) !== JSON.stringify(k.alt[f]))])]
+        return <Abschnitt key={k.id} titel={k.neu.name ?? k.uebung_id} unter={t('katalog.update_auf', { v: k.katalog_version ?? '–' })} data-konflikt={k.uebung_id}>
+          {felder.map(f => <div key={f}><h3>{t('katalog.feld.' + f)}</h3><dl class="kennzeilen">{['alt', 'neu', 'anpassung'].map(w => <div key={w}><dt>{t('katalog.' + (w === 'anpassung' ? 'deine' : w))}</dt><dd>{zeigen(k[w][f])}</dd></div>)}</dl></div>)}
+          <p class="leise klein">{t('katalog.konflikt_hinweis')}</p>
+          <div class="paar"><button type="button" class="nebenknopf" data-wahl="anpassung" disabled={laeuft} onClick={() => waehlen(k, 'anpassung')}>{t('katalog.wahl_anpassung')}</button>
+            <button type="button" class="nebenknopf" data-wahl="neu" disabled={laeuft} onClick={() => waehlen(k, 'neu')}>{t('katalog.wahl_neu')}</button></div>
+          <ul class="posten"><Posten href={'#uebung/' + k.uebung_id} titel={t('uebung.ganze_seite')} /></ul></Abschnitt>
+      })}
+      {stand && <Abschnitt titel={t('katalog.installation')} unter={t('katalog.hinweis')}><dl class="kennzeilen">
+        <div><dt>{t('katalog.angepasst')}</dt><dd>{stand.angepasst}</dd></div><div><dt>{t('katalog.ausgeblendet')}</dt><dd>{stand.ausgeblendet}</dd></div></dl>
+        <ul class="posten"><Posten href="#uebungen" titel={t('nav.uebungen')} /></ul></Abschnitt>}
+    </div>
+  </Seite>
 }

@@ -33,7 +33,7 @@ function verdeckt(a,b,andere){
 // Die Körperhaut endet unter den überlappenden Netzen von Kopf und
 // Schuhen. Die Innenprüfung braucht dort geschlossene Ringe. Virtuelle
 // Deckel schließen ausschließlich die Strahlprobe, nie die Schnittprüfung.
-function ringe(haut){
+export function ringe(haut){
   const {attributes:{position:p},index}=haut.mesh.geometry
   const stellen=new Map(),ecken=[],rand=new Map(),punkt=v()
   for(let i=0;i<p.count;i++){

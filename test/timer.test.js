@@ -187,3 +187,13 @@ test('Uhr springt knapp zurück: nicht doppelt gezählt; Stopp aus „unterbroch
   assert.equal(u.status, 'unterbrochen')
   assert.equal(T.unterbrechen(u, 'stopp', 9700).status, 'gestoppt')
 })
+
+test('Uhr springt in der Satzpause zurück: die Restzeit bleibt höchstens so lang wie die Pause', () => {
+  let t = 1_000_000_000_000
+  let z = T.starten({ saetze: 2, dauer_s: 7, pause_s: 120, intervall: { haenge: 2, entlastung_s: 3 } }, t)
+  while (z.phasen[z.i].art !== 'satzpause') { t += 200; z = T.takt(z, t).z }
+  for (let i = 0; i < 50; i++) { t += 200; z = T.takt(z, t).z }
+  t -= 3600_000
+  z = T.fortsetzen(T.takt(z, t).z, t + 1000).z
+  assert.equal(z.phasen[z.i].art, 'satzpause'); assert.ok(z.phasen[z.i].s <= 120, 'Rest ' + z.phasen[z.i].s + ' s')
+})

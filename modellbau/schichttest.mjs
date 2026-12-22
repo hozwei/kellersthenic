@@ -77,11 +77,13 @@ export function pruefePolster(haut,id,pose='latzug',seite=1){
   const wo=id+' · '+pose+' · Unterhaut'
   assert(lage?.normalized&&lage.itemSize===4&&lage.count===count,wo+' fehlt')
   const namen=haut.skeleton.bones.map(b=>b.name)
-  const akt=seite===1?'L':'R'
+  const einzeln=['planke_diagonal','plank_zug','brust_aufdrehen'].includes(pose)
+  const beide=['stuetz_wippe','handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||['sitz_bizeps','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose)||['bergwechsel','gang_baer','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)
+  const akt=(einzeln?-seite:seite)===1?'L':'R'
   const teile=namen.map(name=>({
     arm:/^(upperarm|lowerarm|wrist|finger)/.test(name),
     hand:/^(wrist|finger)/.test(name),sitz:/^(root|upperleg)/.test(name),
-    stuetz:name.endsWith('_'+akt)||pose==='vierfuss'
+    stuetz:name.endsWith('_'+akt)||pose==='vierfuss'||beide
   }))
   const formen=frei?1:haut.userData.hub.length
   for(let n=0;n<formen;n++){
@@ -106,7 +108,7 @@ export function pruefePolster(haut,id,pose='latzug',seite=1){
       if(versatz>0)dick++
     }
     if(pose==='kniebeuge')assert.equal(arm,0,wo+' · Einfluss der Hüfte auf den Arm')
-    if(!frei||pose==='vierfuss'||pose==='schere'){
+    if(!frei||pose==='vierfuss'||pose==='schere'||beide||einzeln){
       assert(druck>80&&breit>90&&duenn>25&&dick>70,
         wo+' · Kontakt oder seitlicher Ausgleich fehlt '+[druck,breit,duenn,dick].join('/'))
     }

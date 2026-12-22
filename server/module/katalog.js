@@ -34,6 +34,7 @@ const ZEILE = {
     geraet: { type: ['string', 'null'] }, funktionen: { type: 'array', items: { type: 'string' } }, seite: { type: ['string', 'null'] }, muskeln_primaer: { type: 'array', items: { type: 'string' } },
     muskeln_sekundaer: { type: 'array', items: { type: 'string' } }, status: { type: 'string' }, aufbau: { type: 'boolean' },
     orte: { type: 'array', items: ORT_STATUS }, animation: ANIMATION,
+    aliase: { type: 'array', items: { type: 'string' } }, // Nebennamen, nur wenn es welche gibt: Die App sucht selbst in der ganzen Liste
     ausgeblendet: { type: 'boolean' }, angepasst: { type: 'boolean' }, konflikt: { type: 'boolean' },
     eigene: { type: ['object', 'null'], properties: { status: { type: 'string' }, mein: { type: 'boolean' } } }
   }
@@ -44,7 +45,7 @@ const ORT_KURZ = { type: 'object', properties: { id: { type: ['string', 'null'] 
 const OHNE_ORT = { id: null, name: '', art: 'drinnen', katalog_ort: null }
 
 export async function bewertungLesen(pool, benutzerId) {
-  const { rows } = await pool.query('SELECT id, name, art, katalog_ort FROM ort ORDER BY reihenfolge, name')
+  const { rows } = await pool.query(`SELECT id, name, art, katalog_ort FROM ort ORDER BY reihenfolge, (art = 'draussen'), name`)
   return { orte: rows.length ? rows : [OHNE_ORT], je: await funktionenJeOrt(pool, benutzerId) }
 }
 
@@ -86,11 +87,12 @@ export default async function (app) {
 
   // Begriffe für Filter und Anzeige: Muskeln, Bereiche, Gerätewerte, Funktionen.
   app.get('/katalog/begriffe', {
+    config: { packen: true },
     schema: { response: { 200: { type: 'object', properties: {
       muskeln: { type: 'object', additionalProperties: { type: 'string' } }, muskelkarte_ohne: { type: 'array', items: { type: 'string' } },
       geraete: { type: 'object', additionalProperties: { type: 'string' } }, funktionen: { type: 'object', additionalProperties: { type: 'string' } },
       bereiche: { type: 'array', items: { type: 'string' } }, funktionen_genutzt: { type: 'array', items: { type: 'string' } },
-      beschwerden: { type: 'object', additionalProperties: { type: 'object', properties: { region: { type: 'string' }, beschwerde: { type: 'string' } } } },
+      beschwerden: { type: 'object', additionalProperties: { type: 'object', properties: { region: { type: 'string' }, beschwerde: { type: 'string' }, akut: { type: 'boolean' } } } },
       auflagen: { type: 'object', additionalProperties: { type: 'string' } },
       belege: { type: 'object', additionalProperties: { type: 'object', properties: { titel: { type: 'string' }, url: { type: 'string' } } } } } } } }
   }, async () => {
@@ -99,7 +101,7 @@ export default async function (app) {
     return {
       // Schritt 3e: Beschwerdebegriffe für „Das soll ich berücksichtigen“, Texte der Auflagen und Belege der fachlichen Prüfung
       beschwerden: Object.fromEntries(rows.filter(r => r.art === 'beschwerden' && /^B-[A-Z]{1,3}$/.test(r.schluessel))
-        .map(r => [r.schluessel, { region: String(r.wert?.region ?? ''), beschwerde: String(r.wert?.beschwerde ?? r.schluessel) }])),
+        .map(r => [r.schluessel, { region: String(r.wert?.region ?? ''), beschwerde: String(r.wert?.beschwerde ?? r.schluessel), akut: r.wert?.verlauf === 'akut' }])),
       auflagen: bestand.auflagen || {},
       belege: await belegeLesen(),
       muskeln: Object.fromEntries(rows.filter(r => r.art === 'muskel').map(r => [r.schluessel, String(r.wert)])),
@@ -114,6 +116,7 @@ export default async function (app) {
 
   // Übungsliste. status=verfuegbar (Vorgabe): nur, was mit der eigenen Auswahl an mindestens einem Ort (oder am gewählten Ort) geht.
   app.get('/katalog/uebungen', {
+    config: { packen: true },
     schema: {
       querystring: { type: 'object', additionalProperties: false, properties: {
         ort: { type: 'string', format: 'uuid' }, status: { enum: ['alle', ...STATUS] }, muskel: MUSKEL,
@@ -136,7 +139,7 @@ export default async function (app) {
       if (!passt(u, q)) continue
       const { liste, best } = statusJeOrt(u, orte, je)
       if (status !== 'alle' && best.status !== status) continue
-      ergebnis.push({ ...u, status: best.status, aufbau: best.aufbau, orte: liste })
+      ergebnis.push({ ...u, aliase: u.aliase?.length ? u.aliase : undefined, status: best.status, aufbau: best.aufbau, orte: liste })
     }
     // Eigene Übungen (die eigenen und freigegebene) in der Reihenfolge des Katalogs am Ende; sie haben keinen Bereich und keinen Gerätewert des Katalogs.
     if (!q.bereich && !q.geraet) {
@@ -144,14 +147,15 @@ export default async function (app) {
         const u = x.uebersicht
         if (!passt(u, q)) continue
         if (status !== 'alle' && x.best.status !== status) continue
-        ergebnis.push({ ...u, seite: u.seite ?? null, status: x.best.status, aufbau: false, orte: x.liste,
+        ergebnis.push({ ...u, aliase: u.aliase?.length ? u.aliase : undefined, seite: u.seite ?? null, status: x.best.status, aufbau: false, orte: x.liste,
           eigene: { status: x.zeile.status, mein: u.mein } })
       }
     }
-    return { orte: alleOrte.map(o => ({ id: o.id, name: o.name })), anzahl: ergebnis.length, uebungen: sortieren(ergebnis, q.sortierung, q.richtung) }
+    return { orte: alleOrte.map(o => ({ id: o.id, name: o.name })), anzahl: ergebnis.length, uebungen: sortieren(ergebnis, q.sortierung, q.richtung, q.q) }
   })
 
   app.get('/katalog/uebungen/:id', {
+    config: { packen: true },
     schema: { params: UEB_ID, response: { 200: { type: 'object', properties: {
       uebung: { type: 'object', additionalProperties: true }, mitgeliefert: { type: ['object', 'null'], additionalProperties: true },
       anpassung: { type: ['object', 'null'], properties: { ausgeblendet: { type: 'boolean' }, daten: { type: 'object', additionalProperties: true }, geaendert_am: { type: 'string', format: 'date-time' } } },

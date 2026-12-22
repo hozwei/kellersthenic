@@ -64,7 +64,7 @@ Dann neu starten: `docker compose up -d`. Kellersthenic liest die Einstellungen 
 
 ## 5. Ausprobieren
 
-1. `https://sport.example.org` öffnen. Auf der Anmeldeseite gibt es jetzt den Knopf **Anmelden mit Nextcloud**.
+1. `https://sport.example.org` öffnen. Auf der Anmeldeseite gibt es jetzt den Knopf **Mit Nextcloud anmelden**.
 2. Mit einem Konto aus der Gruppe `sport` anmelden und den Zugriff bestätigen. Kellersthenic legt das Konto an (Name aus dem Nextcloud-Benutzernamen) und meldet an.
 3. Mit einem Konto **außerhalb** der Gruppe kommt die Meldung „Dein Konto ist für Kellersthenic nicht freigegeben“.
 

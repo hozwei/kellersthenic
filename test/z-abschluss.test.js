@@ -45,7 +45,7 @@ test('Sprachdateien: Einheiten der Testreihen und Varianten im PDF', () => {
   }
   for (const k of Object.keys(web).filter(k => k.startsWith('tests.var.'))) assert.ok(server['export.var.' + k.slice(10)], k)
   // L17: Sicherheitshinweis statt Pflicht
-  assert.ok(web['coach.hinweis_hilfe'] && web['einheiten.eignung.hilfe'] && web['uebung.pruefung.auflagen_hinweis_hilfe'])
+  assert.ok(web['einheiten.eignung.hilfe'] && web['uebung.pruefung.auflagen_hinweis_hilfe'])
 })
 
 // Integrations-Review (Paket Z): M1 heute nicht verfügbare Geräte, M2 Stufe der Vorlage im Prüfmodus, M3 Warnzeichen sperrt

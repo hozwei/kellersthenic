@@ -7,7 +7,7 @@ The project ships German only. The code is built so that an additional language 
 ## The app's interface
 
 1. Copy `web/sprachen/de.json`, e.g. to `web/sprachen/en.json` (name: language code according to ISO 639-1, optionally with a country, e.g. `pt-BR.json`).
-2. Translate the values, do not change the keys. Leave placeholders in curly braces (`{name}`, `{n}`) as they are; they are replaced on display.
+2. Translate the values, do not change the keys. Leave placeholders in curly braces (`{name}`, `{n}`) as they are; they are replaced on display. If a key ends in `_1` and the same key exists with `_n`, they are singular and plural.
 3. `npm run web` builds the app; `web/bau.mjs` picks up all files in `web/sprachen/` automatically and lists them in its output.
 
 The app chooses the first language of the browser for which a file exists, otherwise German. Missing keys fall back to German individually, so a partial translation works.
@@ -22,7 +22,8 @@ Every exercise in the catalog carries a field `sprache` (today always `de`). A t
 
 ## What else you should check
 
-- **Date and number format:** The interface currently formats dates fixed to German (`toLocaleDateString('de-DE')`). For another language, switch these places in `web/src/` to the chosen language (`import { sprache } from './sprache.js'`).
+- **Date and number format:** The interface currently formats days, times and decimals fixed to German (`'de-DE'`), most of it in `web/src/worte.js`, some places in other files of `web/src/`. For another language, switch them to the chosen one (`import { sprache } from './sprache.js'`).
+- **Search and equipment names:** Common words and word endings for the search are in `gemeinsam/suche.js`, the names of the equipment types and their functions in `gemeinsam/coach/geraete.js`.
 - **Export:** CSV uses a semicolon and a decimal comma (German Excel); the PDF report uses German headings from `server/sprachen/`.
-- **3D view:** The breathing cues come from the catalog text of the respective phase.
+- **3D view:** The breathing cues come from the catalog text of the respective phase. The buttons of the view itself belong to the model package and are German ([Development](development.md#model-package)).
 - **Test:** `test/sprache.test.js` checks that every key used in the code is in `de.json`.

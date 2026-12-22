@@ -8,21 +8,39 @@
 
 | Location | Contents |
 |---|---|
-| `server/` | Server with [Fastify 5](https://fastify.dev/) on Node.js 26. `start.js` (start in the container), `app.js` (security headers, session, permissions per route, modules), `einstellungen.js` (all `KS_…`), `migration.js` and `migrationen/` (numbered SQL files), `sicherung.js`, `befehl.js` (commands in the container), `openapi.js` |
-| `server/module/` | one module per area: `anmeldung`, `oidc`, `benutzer`, `system`, `geraete`, `katalog`, `abgleich`, `offline`, `coach`, `eigene`, `export`, `verbindung` |
+| `server/` | Server with [Fastify 5](https://fastify.dev/) on Node.js 26. `start.js` (start in the container), `app.js` (security headers, session, permissions per route, modules), `einstellungen.js` (all `KS_…`), `migration.js` and `migrationen/` (numbered SQL files), `sicherung.js`, `aufbewahrung.js` (cleans up at night), `anmeldeschutz.js`, `passwort.js`, `totp.js`, `packen.js`, `befehl.js` (commands in the container), `openapi.js` |
+| `server/module/` | one module per area: `anmeldung`, `sitzung`, `oidc`, `benutzer`, `system`, `geraete`, `katalog`, `abgleich`, `offline`, `coach`, `eigene`, `export`, `verbindung` |
 | `server/katalog/` | Importing the bundled catalog at start, checksums, in-memory overview |
-| `gemeinsam/` | Code that runs in the app **and** the server: the coach (`gemeinsam/coach/`) with load rules, progression, intervals and the reviewed catalog fields; equipment mapping (`geraete.js`); timer for hang and interval sequences (`timer.js`, timing and interruptions, tested in `test/timer.test.js`); evaluation and curves (`auswertung.js`) |
-| `web/` | App with [Preact](https://preactjs.com/) and JSX, bundled with [esbuild](https://esbuild.github.io/) (`web/bau.mjs` → `web/dist/`), service worker for training without a network (`sw.js`), storage in IndexedDB (`src/speicher.js`) |
+| `gemeinsam/` | Code that runs in the app **and** the server or should be testable without the interface: the coach ([section below](#coach)); the course of a session (`ablauf.js`: which set is next, when the rest ends), custom sessions (`einheiten.js`), work done (`umfang.js`), setup before the first set (`aufbau.js`), search and filters of the exercise list (`suche.js`, `uebungsliste.js`), timer for hang and interval sequences (`timer.js`), evaluation and curves (`auswertung.js`) |
+| `web/` | App with [Preact](https://preactjs.com/) and JSX, bundled with [esbuild](https://esbuild.github.io/) (`web/bau.mjs` → `web/dist/`), styles in `stil.css`, service worker for training without a network (`sw.js`), texts in `sprachen/` ([structure of the app](#structure-of-the-app)) |
 | `katalog/` | bundled exercise catalog: `Katalog.json` (all variants), `Grunduebungen.json`, `Begriffe.json` (muscles, equipment, complaints …), `Belege.json` (evidence for the technical review) |
 | `fachkonzept/` | rules and test cases of the coach (load rules, catalog rules, test cases); the tests play through all cases |
 | `modellbau/` | tools that generate and check the figures, equipment and animations of the 3D view ([3D models](#3d-models)) |
 | `test/` | tests with `node:test` against real PostgreSQL 18; OIDC with a test provider in the same process |
-| `werkzeuge/` | build the model package (`modelle-paket.mjs`), write OpenAPI (`openapi.mjs`), browser checks with Playwright (`*test.cjs`) |
-| `docs/` | this documentation (`de/` is the leading version, `en/` follows) and `openapi.json` |
+| `werkzeuge/` | browser checks with Playwright (`*test.cjs`), pictures of the README (`readme-bilder.cjs`, `bilder-verkleinern.py`), model package (`modelle-paket.mjs`, `dienst-3d.mjs`), OpenAPI (`openapi.mjs`), generated parts of the documentation (`doku-erzeugen.mjs`), icons and colours of the app (`symbole.py`, `bereichsfarben.py`), image digests (`basis-digests.mjs`), cleanup in GHCR (`ghcr-aufraeumen.mjs`) |
+| `docs/` | this documentation (`de/` is the leading version, `en/` follows), pictures for the README (`bilder/`) and `openapi.json` |
 | `Dockerfile`, `compose.yaml` | Image (two stages, user `node`) and Compose file with PostgreSQL |
 | `.github/workflows/` | `ci.yml`: tests, `npm audit`, CodeQL, native build for amd64 and arm64 through `plattform.yml` (reusable, a runner of its own per platform), merge into the index, scan with Trivy, test start with `compose.yaml` on both platforms, SBOM, signature with cosign; `nachts.yml`: scan of `latest`; `aufraeumen.yml`: on Sundays old, unreachable image versions in GHCR (as shipped only a dry run, see below) |
 
 Guidelines of the code: few, widespread dependencies; whatever Node.js can do itself, without a package; plain SQL over `pg` without an ORM; one language (JavaScript with JSDoc types) for server, app, coach and model building; all texts in language files. Identifiers in the code are German.
+
+## Structure of the app
+
+The app always writes to the device first and syncs afterwards; every page shows what is on the device. In `web/src/`:
+
+| Files | Purpose |
+|---|---|
+| `main.jsx` | sign-in, the five areas and their subpages (addresses with `#`) |
+| `seite.jsx`, `teile.jsx` | building blocks: header, coloured stage, rows, sheets, main button, message with "undo" |
+| `heute*.jsx`, `coach-plan.js`, `tagespruefung.js` | „Heute“ (today), suggestion in the server or on the device, check before the start |
+| `einheit*.jsx`, `einheit-daten.js`, `timer.jsx`, `signale.js` | session in progress, clocks and tones |
+| `training.jsx`, `vorlage.jsx`, `waehlen.jsx`, `entwurf.js` | calendar and history, custom sessions, choosing exercises, unsaved forms |
+| `uebungen.jsx`, `uebungsfilter.jsx`, `uebung-teile.jsx`, `uebungsdaten.js`, `eigene.jsx` | catalog, exercise page with the 3D frame, custom exercises |
+| `auswertung.jsx`, `kurven.jsx`, `koerper.jsx`, `test*.jsx` | progress, curves, body data, tests |
+| `ziele.jsx`, `sporttage.jsx`, `profil.jsx`, `geraete.jsx`, `konto.jsx`, `mehr.jsx` | everything under „Mehr“ (more); administration in `verwaltung.jsx`, `katalog.jsx`, `verbindungen.jsx` |
+| `speicher.js`, `tabellen.js`, `bestand.js`, `abgleich.js`, `offline.js`, `api.js`, `fassung.js` | storage in IndexedDB with an outbox, rows for display, sync, catalog and 3D without a network, new version of the app |
+
+Design: one question or number per page on the stage, rows below it, at most one main button at the bottom. It is never greyed out; if something is missing, it is dashed (`aria-disabled`) and says what. Changes apply immediately and can be undone instead of asking beforehand.
 
 ## Developing locally
 
@@ -35,7 +53,7 @@ npm ci
 docker run -d --name ks-pg -e POSTGRES_PASSWORD=test -p 5432:5432 postgres:18-alpine
 export KS_TEST_DB_HOST=127.0.0.1 KS_TEST_DB_PORT=5432 KS_TEST_DB_BENUTZER=postgres KS_TEST_DB_PASSWORT=test
 npm test          # builds the app and runs all tests; each test file creates its own database and deletes it
-npm run typen     # type check of the server (tsc over JSDoc)
+npm run typen     # type check of server/ and gemeinsam/ (tsc over JSDoc)
 ```
 
 Start the server locally (without the 3D view):
@@ -54,7 +72,7 @@ A change to the schema is a **new** file `server/migrationen/NNNN_name.sql` (nex
 
 ## New route
 
-Every route has a JSON schema for input and response and a permission in `config.recht` (`oeffentlich`, `angemeldet` as the default, `admin`, `verbindung`). With `schema.summary` and `schema.description` it appears described in the OpenAPI. Afterwards run `node werkzeuge/openapi.mjs`; a test checks that `docs/openapi.json` matches the code.
+Every route has a JSON schema for input and response and a permission in `config.recht` (`oeffentlich`, `angemeldet` as the default, `admin`, `verbindung`). The server compresses large responses (Brotli, otherwise gzip) only for routes with `config.packen: true`; responses containing a password, code, key or token never get it, because the length of a compressed response reveals something about its content (BREACH, `server/packen.js`). With `schema.summary` and `schema.description` it appears described in the OpenAPI. Afterwards run `node werkzeuge/openapi.mjs`; a test checks that `docs/openapi.json` matches the code.
 
 ## Changing or adding exercises
 
@@ -67,7 +85,7 @@ The catalog is in `katalog/Katalog.json`: a list of variants with a fixed ID (`U
 
 ## Coach
 
-The coach is a rule set without randomness: `entscheide(eingabe)` in `gemeinsam/coach/planung.js` receives goals, sport days, sessions, tests, profile, catalog excerpt and available equipment and returns a suggestion with a reason. The same code runs in the server and in the app (without a network). The rules are in `gemeinsam/coach/belastungsregeln.json` (a copy of `fachkonzept/05_Belastungsregeln.json`; a test compares the two). `test/coach.test.js` plays through all test cases from `fachkonzept/`; whoever changes rules adds cases there.
+The coach is a rule set without randomness: `entscheide(eingabe)` in `gemeinsam/coach/planung.js` receives goals, sport days, sessions, tests, profile, catalog excerpt and available equipment and returns a suggestion with a reason. The same code runs in the server and in the app (without a network). Its parts: daily decision, load and recovery (`belastung.js`), movement patterns and structure of the session (`muster.js`, `aufbau.js`), target and next steps for each exercise (`vorgabe.js`, `entwicklung.js`), way to the target exercise (`zielweg.js`), tests (`tests.js`), equipment mapping (`geraete.js`) and the review fields of the catalog (`katalog.js`). The rules are in `gemeinsam/coach/belastungsregeln.json` (a copy of `fachkonzept/05_Belastungsregeln.json`; a test compares the two). `test/coach.test.js` plays through all test cases from `fachkonzept/`; whoever changes rules adds cases there.
 
 ## 3D models
 
@@ -90,11 +108,32 @@ npm run web -- <target>                                                   # web 
 node ../werkzeuge/modelle-paket.mjs <target> <output> --uebungen=<uebungen.js> --katalog=../katalog/Katalog.json --url=<address>
 ```
 
-`modelle-paket.mjs` writes the package and a new `modelle.lock`. Licenses of the templates: [NENNUNGEN.md](../../NENNUNGEN.md); anyone who passes on models names the authors too.
+`npm run uebungen` builds the seven example exercises. All others are listed with catalog ID, muscles, phases and view in `modellbau/freigaben.json`, their paths in `mobilitaet.mjs` and `posen.mjs`. Their finished exercise files are only in the model package; `appuebungen.mjs` inserts your own before `npm run web`.
+
+`modelle-paket.mjs` writes the package and a new `modelle.lock`. Exercise files are stored only compressed (`.gz`); the server unpacks them for requests without gzip. Licenses of the templates: [NENNUNGEN.md](../../NENNUNGEN.md); anyone who passes on models names the authors too.
 
 ## Browser checks
 
-`werkzeuge/*test.cjs` check the app with Playwright in Chromium: sign-in, training without a network, coach, custom exercises and export, 3D view with breathing, interface in three window sizes, form grids in four window sizes (`rastertest.cjs`), contrast in light and dark mode per WCAG (`kontrasttest.cjs`), connections, grip training with timer (`grifftest.cjs`, with a controlled clock via `page.clock`), own sessions (`einheitentest.cjs`: versions, use today, swap, skip, hide, repeat, second device), coach in daily use (`alltagtest.cjs`), tests and test cards (`testkartentest.cjs`), progress and measurements (`fortschritttest.cjs`), licenses and credits (`lizenzentest.cjs`), sync (`abgleichtest.cjs`) and security (`sicherheittest.cjs`). Run with the server running, e.g. `node werkzeuge/offlinetest.cjs`; the address is in the header of each file. For the 3D view, Chromium needs WebGL 2 (much faster with a graphics card).
+`werkzeuge/*test.cjs` check the app with [Playwright](https://playwright.dev/) in Chromium and in WebKit, the engine of the iPhone: `ENGINE=webkit` or `ENGINE=chromium`. Each needs a fresh server with an empty database, `KS_ADMIN_NAME=chef`, `KS_ADMIN_PASSWORT=Start-Passwort-1` and the real catalog, some also the model package; the call is in the header of the file. Playwright is not one of the app's dependencies: install it with its browsers in a folder of its own and name that folder's `node_modules` in `NODE_PATH`.
+
+```sh
+NODE_PATH=<folder>/node_modules ENGINE=webkit node werkzeuge/coachtest.cjs http://127.0.0.1:8080 <result folder>/coachtest.json
+```
+
+| Check | Topic |
+|---|---|
+| `browsertest`, `uitest`, `listetest` | basic path from the first sign-in to the suggestion, interface with the 3D view in several window sizes, exercise list and filters |
+| `coachtest`, `alltagtest`, `pruefungtest`, `testkartentest` | suggestion with and without a network, the coach in daily use, technical review and profile, tests |
+| `einheitentest`, `grifftest` | custom sessions, grip training with a controlled clock (`page.clock`) |
+| `offlinetest`, `abgleichtest` | training without a network, sync between two devices |
+| `eigenetest`, `fortschritttest`, `lizenzentest` | custom exercises and export, progress and body data, licenses |
+| `atmungtest` | breathing cues of the 3D view |
+| `kontrasttest`, `rastertest` | contrast in light and dark mode per WCAG, grid and spacing |
+| `sicherheittest`, `verbindungtest` | account and sign-in, connections to other apps |
+
+The 3D view needs WebGL 2; without a graphics card it takes much longer. With one, `GPU=1` helps in Chromium.
+
+**Pictures of the README:** `werkzeuge/readme-bilder.cjs` creates a sample account on a fresh server and takes the pictures with a fixed clock, `werkzeuge/bilder-verkleinern.py` puts them into `docs/bilder/` at a smaller size. After a visible change to the interface, run both and look at every picture.
 
 ## Building your own image
 

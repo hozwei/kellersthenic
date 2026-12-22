@@ -2,7 +2,7 @@
 // Zwei Teile: (1) die lesende Verlaufsanzeige „Wie ist mir das bei ähnlichem Abstand gelungen?“ (Fassung 1.6, ändert die
 // Auswahl nie), (2) die einmalige Pausenfrage, die nur bei gesonderter Erprobung eingeblendet wird (Standard aus). Eine
 // ausdrücklich angenommene längere Grenze gilt in beiden Betriebsarten.
-import { REGELN, STD } from './belastung.js'
+import { REGELN, STD, TOLERANZ_H } from './belastung.js'
 import { ms, STUNDE } from './zeit.js'
 
 const P = REGELN.persoenlicher_abstand
@@ -114,14 +114,16 @@ export function verlaufAehnlich(heute, frueher, { jetzt }) {
   const vb = heute.vorbelastung
   if (!vb || !P.zulaessige_vorbelastung.includes(vb.klasse) && vb.schluessel?.endsWith(':meldung') !== true) return null
   const basis = STD[vb.klasse] ?? STD.hoch
-  const fenster = (h) => { const i = Math.floor((h - basis) / V.stunden_je_fenster); return i >= 0 && i < V.anzahl_zeitfenster ? i : null }
+  // Das erste Fenster beginnt wie die Planung um die Toleranz früher: Montag und Mittwoch zur gleichen Zeit gehören dazu.
+  const fenster = (h) => { const i = Math.floor((Math.max(h, h >= basis - TOLERANZ_H ? basis : h) - basis) / V.stunden_je_fenster); return i >= 0 && i < V.anzahl_zeitfenster ? i : null }
   const f = fenster(vb.seit_h)
   if (f === null) return null
   const grenze = ms(jetzt) - V.heute.rueckblick_tage * 24 * STUNDE
   const passend = frueher.filter(x => x.vorbelastung && x.vorbelastung.schluessel === vb.schluessel && ms(x.start) >= grenze &&
     ms(x.start) < ms(jetzt) && fenster(x.vorbelastung.seit_h) === f)
   const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-  const exakt = passend.filter(x => x.uebung_id === heute.uebung_id && gleich(x.vorgabe, heute.vorgabe) && x.antwort)
+  const genau = (x) => x.uebung_id === heute.uebung_id && gleich(x.vorgabe, heute.vorgabe) && !!x.antwort
+  const exakt = passend.filter(genau)
     .sort((a, b) => ms(b.start) - ms(a.start))
   const gruppe = passend.filter(x => x.familie === heute.familie && x.routine)
   const beantwortet = gruppe.filter(x => x.antwort)
@@ -130,7 +132,7 @@ export function verlaufAehnlich(heute, frueher, { jetzt }) {
     fenster: f, seit_h: vb.seit_h, exakt: exakt.slice(0, 10).map(x => ({ start: x.start, antwort: x.antwort })), letzte_exakt: exakt[0] ? { start: exakt[0].start, antwort: exakt[0].antwort } : null,
     gruppe: beantwortet.length >= V.heute.beantwortete_routineaufgaben_der_gruppe_min ? {
       anzahl: gruppe.length, bestaetigt: beantwortet.filter(x => BESTAETIGT.includes(x.antwort)).length,
-      zu_schwer: beantwortet.filter(x => x.antwort === 'zu_schwer').length, offen: gruppe.length - beantwortet.length, davon_exakt: exakt.length
+      zu_schwer: beantwortet.filter(x => x.antwort === 'zu_schwer').length, offen: gruppe.length - beantwortet.length, davon_exakt: gruppe.filter(genau).length
     } : null
   }
 }

@@ -11,16 +11,16 @@
 export const VORLAUF_S = 10
 export const VORLAUF_NEU_S = 5
 /** Gezählt wird in den letzten Sekunden vor dem Einstieg (Vorlauf). */
-export const ZAEHLEN_S = 3
+const ZAEHLEN_S = 3
 /** Zeitlücke zwischen zwei Takten, ab der der Ablauf als unterbrochen gilt (gesperrter Bildschirm, angehaltener Tab). */
-export const LUECKE_MS = 1500
+const LUECKE_MS = 1500
 /** Haltezeit ohne Intervall höchstens so lang (länger: Ausdauer in Minuten, kein Halten; Annahme). */
 export const HALTEN_MAX_S = 300
 /** Eine Ruhephase, die mehr als so viel zu spät angesagt wird, beginnt erst mit der Ansage (volle Ruhe). */
 const SPAET_MS = 500
 /** Verlängerung einer Entlastung oder Pause je Tipp. */
 export const PLUS_S = 15
-export const PLUS_MAX_S = 600
+const PLUS_MAX_S = 600
 
 const ganz = (v) => (Number.isInteger(v) && v >= 0 ? v : null)
 
@@ -91,7 +91,7 @@ const signalFuer = (alt, neu) => (neu.art === 'vorlauf' ? (alt.art === 'halten' 
 /** Neuer Zustand: Vorbereiten ist vorbei, der Vorlauf beginnt jetzt. */
 export function starten(soll, jetzt) {
   const p = phasen(soll)
-  if (!p.length) throw new Error('timer.nicht_faehig')
+  if (!p.length) throw new Error('nicht_faehig: Soll ohne Haltezeit')
   return { status: 'laeuft', phasen: p, i: 0, beginn: jetzt, plus: 0, letzter: jetzt, gezaehlt: null, gespielt: [], unterbrochen: [], grund: null }
 }
 
@@ -113,6 +113,16 @@ export function unterbrechen(z, grund, jetzt) {
   const ph = aktuelle(z)
   const unterbrochen = ph.art === 'halten' && !z.unterbrochen.includes(ph.nr) ? [...z.unterbrochen, ph.nr] : z.unterbrochen
   return { ...z, status: grund === 'stopp' ? 'gestoppt' : 'unterbrochen', grund, unterbrochen, letzter: jetzt }
+}
+
+/**
+ * Einzelne Haltezeit endet vor der Zeit (losgelassen, Bildschirm aus): Die bis dahin (ms) vollen Sekunden zählen als gehalten, danach geht es
+ * mit der anderen Seite weiter oder zu Ende. Im Intervalltimer nicht: Dort gilt ein unterbrochener Hang als unterbrochen.
+ */
+export function losgelassen(z, bis) {
+  const ph = aktuelle(z), s = Math.min(ph.s, Math.floor((bis - z.beginn) / 1000))
+  if (ph.art !== 'halten' || s < 1 || z.gespielt.includes(ph.nr)) return z
+  return { ...z, phasen: z.phasen.map((x, i) => (i === z.i ? { ...x, s } : x)), gespielt: [...z.gespielt, ph.nr], unterbrochen: z.unterbrochen.filter(nr => nr !== ph.nr) }
 }
 
 /**
@@ -177,7 +187,8 @@ export function fortsetzen(z, jetzt) {
   const weiterRuhe = []
   if (ph.art === 'wechsel' || ((ph.art === 'entlasten' || ph.art === 'satzpause') && ph.s === null)) weiterRuhe.push({ ...ph })
   else if (ph.art === 'entlasten' || ph.art === 'satzpause') {
-    const restS = Math.ceil((z.beginn + (ph.s + z.plus) * 1000 - jetzt) / 1000)
+    // Nie länger als geplant: Eine zurückgestellte Uhr des Geräts verlängert die Ruhe nicht.
+    const restS = Math.min(ph.s + z.plus, Math.ceil((z.beginn + (ph.s + z.plus) * 1000 - jetzt) / 1000))
     if (restS > 0) weiterRuhe.push({ ...ph, s: restS })
   }
   const dazwischen = z.phasen.slice(z.i + 1, ziel).filter(x => x.art !== 'vorlauf')

@@ -1,110 +1,154 @@
-// Browserprüfung des UI (Steuerung Nr. 3c2, 20.12.2026): App mit eingebetteter 3D-Ansicht in drei Fenstergrößen (Handy,
-// Tablet, Desktop). Prüft: Rahmen so hoch wie der Inhalt (kein inneres Scrollen), Phase im Ablauf (ks-phase), Sprung aus dem
-// Ablauf (ks-springen), Griffwechsel wechselt die Seite ohne Scrollen (ks-uebung), Menü „⋯“ unter dem Knopf, Esc schließt und
-// gibt den Fokus zurück, „Muskelkarte“ (ks-zeigen), Menü „Mehr“ der App, CSP-Verstöße und Fehler der Seite. Schreibt Bilder.
-// Aufruf (Playwright aus einem vorhandenen node_modules, z. B. auf einem Rechner mit Grafikkarte):
-//   GPU=1 node uitest.cjs http://127.0.0.1:18080 <ordner>   (frischer Server; PW=1, wenn Passwort und Geräte schon angelegt sind)
-const { chromium } = require('playwright')
+// Browserprüfung der Oberfläche mit eingebetteter 3D-Ansicht in drei Fenstergrößen (Handy, Tablet, Rechner). Prüft: die Seiten passen
+// ins Fenster, die Leiste nennt den Bereich, ein Tipp neben ein Blatt schließt es; 3D-Ansicht randlos auf der Bühne und so hoch wie ihr
+// Inhalt (kein inneres Scrollen), auch mit aufgeklappter Muskelkarte; Phase im Ablauf (ks-phase), Sprung aus dem Ablauf mit Blick auf
+// die Szene (ks-springen), Menü „⋯“ unter dem Knopf, Esc schließt es und gibt den Fokus zurück; ein anderer Griff wechselt die Seite
+// ohne Scrollen (ks-uebung), „Zurück“ führt zur Seite davor; in der laufenden Einheit bleiben Sprung und Griffwechsel im Blatt „Anleitung“;
+// Hell oder Dunkel fest gewählt, auch in der 3D-Ansicht. CSP-Verstöße und Fehler der Seite. Schreibt Bilder.
+// Aufruf: ENGINE=webkit node uitest.cjs http://127.0.0.1:18080 <ordner oder ergebnis.json>   (frischer Server mit Modell-Paket und dem
+// ersten Admin chef / Start-Passwort-1; ohne ENGINE Chromium, GPU=1 mit Grafikkarte; NUR=handy, SKALA=2 für doppelte Auflösung)
+const pw = require(process.env.KS_PLAYWRIGHT || 'playwright')
+const engine = process.env.ENGINE || 'chromium'
 const { huelle } = require('./zweiter-faktor.cjs')
-const [basis, aus = 'app-bilder'] = process.argv.slice(2)
-const fs = require('fs'); fs.mkdirSync(aus, { recursive: true })
-const GR = { handy: [390, 844, true], tablet: [820, 1180, true], desktop: [1440, 900, false] }
-const erg = { pruefungen: [], fehler: [], csp: [] }
-const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok, wert }); if (!ok) console.log('ABWEICHUNG', name, JSON.stringify(wert)) }
-async function apiRoh(ctx, m, p, d) { const r = await ctx.request.fetch(basis + '/api/v1' + p, { method: m, headers: { origin: basis, 'content-type': 'application/json' }, data: d }); if (!r.ok()) throw Error(m + p + r.status() + await r.text()); return r.status() === 204 ? null : r.json() }
-const api = huelle(apiRoh)
-async function bereit(f) { await f.waitForFunction(() => { const z = document.querySelector('#zeit'); return document.querySelector('canvas')?.dataset.modell && z && !z.disabled }, null, { timeout: 240000 }) }
-async function rahmen(page) { const f = await (await page.waitForSelector('iframe')).contentFrame(); await bereit(f); return f }
-async function hoeheOk(page, f, name) {
-  await page.waitForTimeout(700)
-  const r = await page.evaluate(() => { const i = document.querySelector('iframe'); return { aussen: i.getBoundingClientRect().height } })
-  const innen = await f.evaluate(() => ({ body: Math.ceil(document.body.getBoundingClientRect().height), scroll: document.documentElement.scrollHeight, client: document.documentElement.clientHeight }))
-  pruefe(name + ': Rahmen so hoch wie der Inhalt', Math.abs(r.aussen - innen.body) <= 2 && innen.scroll <= innen.client + 2, { ...r, ...innen })
-}
+const fs = require('fs'), path = require('path'), crypto = require('crypto')
+const [basis, ziel = 'uitest-erg'] = process.argv.slice(2)
+const aus = ziel.endsWith('.json') ? path.dirname(ziel) : ziel; fs.mkdirSync(aus, { recursive: true })
+const GR = { handy: [390, 844, true], tablet: [820, 1180, true], rechner: [1440, 900, false] }
+const erg = { pruefungen: [], fehler: [] }
+const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok: !!ok, wert }); console.log(ok ? 'ok' : 'ABWEICHUNG', name, ok ? '' : JSON.stringify(wert)) }
+const api = huelle(async (sitzung, methode, pfad, daten) => {
+  const r = await sitzung.fetch(basis + '/api/v1' + pfad, { method: methode, headers: { origin: basis, 'content-type': 'application/json' }, data: daten })
+  if (!r.ok()) throw Error(`${methode} ${pfad}: ${r.status()} ${await r.text()}`)
+  return r.status() === 204 ? null : r.json()
+})
+
 ;(async () => {
-  const browser = await chromium.launch(process.env.GPU ? { args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
-  const c0 = await browser.newContext()
-  const pw = 'UI-Test-Passwort-9'
-  if (!process.env.PW) {
-    await api(c0, 'POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
-    await api(c0, 'POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: pw })
-    const k = (await api(c0, 'POST', '/orte', { name: 'Keller', katalog_ort: 'keller' })).id
-    await api(c0, 'POST', '/geraete', { ort_id: k, typ: 'kurzhanteln', name: 'Kurzhanteln' })
-    await api(c0, 'POST', '/geraete', { ort_id: k, typ: 'maxxus_81', name: 'Kraftstation', hersteller: 'MAXXUS', modell: '8.1' })
-  }
-  for (const name of (process.env.NUR || 'handy,tablet,desktop').split(',')) {
-    const [w, h, mob] = GR[name]
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: +(process.env.SKALA || 1), isMobile: mob, hasTouch: mob, locale: 'de-DE' })
-    await api(ctx, 'POST', '/anmeldung', { name: 'chef', passwort: pw })
-    const page = await ctx.newPage()
-    page.on('pageerror', e => erg.fehler.push(name + ': ' + e.message))
-    page.on('console', m => { const t = m.text(); if (/Content Security Policy|Refused to/i.test(t)) erg.csp.push(name + ': ' + t); else if (m.type() === 'error' && !/Failed to load resource/.test(t)) erg.fehler.push(name + ' konsole: ' + t) })
-    if (name === 'handy') { await page.goto(basis + '/#geraete'); await page.getByRole('button', { name: 'Alle hier wählen' }).first().click(); await page.waitForTimeout(800) }
-    for (const s of ['start', 'training', 'uebungen', 'geraete', 'ziele']) { await page.goto(basis + '/#' + s); await page.waitForTimeout(1200); await page.screenshot({ path: `${aus}/app-${s}-${name}.png` }) }
-    if (name === 'handy') {
-      await page.click('.menue summary'); await page.waitForTimeout(300)
-      await page.screenshot({ path: `${aus}/app-mehr-${name}.png` })
-      await page.mouse.click(30, 200); await page.waitForTimeout(200)
-      pruefe(name + ': Menü schließt beim Tippen daneben', !(await page.evaluate(() => document.querySelector('.menue').open)))
+  let browser = null
+  try {
+    const chef = await pw.request.newContext(), zeitpunkt = new Date().toISOString()
+    await api(chef, 'POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
+    await api(chef, 'POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'UI-Test-Passwort-9' })
+    const geraete = (await api(chef, 'GET', '/geraete')).orte.flatMap(o => o.geraete.flatMap(g => g.funktionen))
+    await api(chef, 'PUT', '/ich/geraeteauswahl', { auswahl: geraete.map(f => ({ ausfuehrung_id: f.id, gewaehlt: true, geaendert_geraet: zeitpunkt })) })
+    // Ein Ziel, damit „Heute“ nicht mit dem Einstieg beginnt
+    await api(chef, 'POST', '/abgleich', { seit: 0, aenderungen: [{ tabelle: 'ziel', id: crypto.randomUUID(), geaendert_geraet: zeitpunkt, daten: { art: 'kraft', text: null, beobachtung: null, fokus: [], rang: 1, aktiv: true, abschluss: null } }] })
+    const zustand = await chef.storageState()
+    for (const [name, [w, h, mob]] of Object.entries(GR)) {
+      if (process.env.NUR && !process.env.NUR.split(',').includes(name)) continue
+      // Je Größe ein frischer Browser: Ohne Grafikkarte braucht jede 3D-Ansicht viele Fäden, und die sind im Container begrenzt
+      browser = await pw[engine].launch(engine === 'chromium' && process.env.GPU ? { args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: +(process.env.SKALA || 1), isMobile: mob, hasTouch: mob, locale: 'de-DE', timezoneId: 'Europe/Berlin', storageState: zustand })
+      const page = await ctx.newPage(); page.setDefaultTimeout(20000)
+      let bildLaeuft = false // Für ein Bild setzt Playwright kurz ein eigenes Stilelement ein, das WebKit als Verstoß meldet
+      page.on('pageerror', e => erg.fehler.push(`${name}: ${e.message}`))
+      page.on('console', m => { const t = m.text(); if (/Content.Security.Policy|Refused to/i.test(t) ? !bildLaeuft : m.type() === 'error' && !/Failed to load resource|Context is stopped/.test(t)) erg.fehler.push(`${name}, Konsole: ${t.slice(0, 300)}`) })
+      const bild = async (n) => { bildLaeuft = true; await page.screenshot({ path: `${aus}/${n}-${name}.png` }); bildLaeuft = false }
+      const eintritt = (fn, wert, frist = 8000) => page.waitForFunction(fn, wert, { timeout: frist }).then(() => true, () => false)
+
+      for (const s of ['start', 'training', 'uebungen', 'fortschritt', 'mehr', 'ziele', 'geraete']) {
+        await page.goto(basis + '/#' + s); await page.waitForFunction(() => document.querySelector('main.seite') && document.querySelector('h1') && !document.querySelector('.laden'))
+        const m = await page.evaluate(() => ({ breiter: Math.max(...['html', 'main.seite', 'main .weiteres'].map(q => document.querySelector(q)).filter(Boolean).map(e => e.scrollWidth - e.clientWidth)), leiste: document.querySelector('.fussleiste [aria-current=page]')?.getAttribute('href') }))
+        pruefe(`${name}: „${s}“ passt ins Fenster, die Leiste nennt den Bereich`, m.breiter <= 0 && m.leiste === '#' + (['ziele', 'geraete'].includes(s) ? 'mehr' : s), m)
+        await bild('app-' + s)
+      }
+      await page.goto(basis + '/#start'); await page.click('[data-anders]'); await page.waitForSelector('dialog.blatt[open]'); await page.mouse.click(10, 10)
+      pruefe(name + ': ein Tipp neben das Blatt schließt es', await eintritt(() => !document.querySelector('dialog[open]')))
+
+      // ---- 3D-Ansicht auf der Seite einer Übung ----
+      let f = null
+      const bereit = () => f.waitForFunction(() => { const z = document.querySelector('#zeit'); return document.querySelector('canvas')?.dataset.modell && z && !z.disabled }, null, { timeout: 240000 })
+      const rahmen = async (sel = 'iframe') => { f = await (await page.waitForSelector(sel, { timeout: 60000 })).contentFrame(); await bereit() }
+      const stelle = (ms) => f.evaluate(x => { const z = document.querySelector('#zeit'); z.value = String(x); z.dispatchEvent(new Event('input', { bubbles: true })) }, ms)
+      const ablauf = (nr, art) => eintritt(([n, a]) => { const li = document.querySelector('.schritte li.jetzt'); return li?.querySelector('.nr').textContent === n && li.dataset.art === a }, [String(nr), art])
+      const imAblauf = () => page.evaluate(() => { const li = document.querySelector('.schritte li.jetzt'); return li && [li.innerText.slice(0, 40), li.dataset.art] })
+      /** Rollstand dessen, was den Rahmen umschließt (Seite, Spalte, Blatt), und Lage des Rahmens im Fenster. */
+      const lage = () => page.evaluate(() => { let s = document.querySelector('iframe').parentElement; while (s && !(/auto|scroll/.test(getComputedStyle(s).overflowY) && s.scrollHeight > s.clientHeight + 1)) s = s.parentElement; return { rolle: Math.round(s?.scrollTop || 0), rahmen: Math.round(document.querySelector('iframe').getBoundingClientRect().top) } })
+      const hoehe = async (n) => {
+        const ok = await eintritt(() => { const i = document.querySelector('iframe'), d = i.contentDocument; return Math.abs(i.getBoundingClientRect().height - Math.ceil(d.body.getBoundingClientRect().height)) <= 2 && d.documentElement.scrollHeight <= d.documentElement.clientHeight + 2 })
+        pruefe(`${name}: Rahmen so hoch wie der Inhalt: ${n}`, ok, await page.evaluate(() => { const i = document.querySelector('iframe'), d = i.contentDocument; return [i.getBoundingClientRect().height, d.body.getBoundingClientRect().height, d.documentElement.scrollHeight, d.documentElement.clientHeight] }))
+      }
+      /** Im Ablauf auf Phase 4 tippen: Die Animation hält dort, der Ablauf folgt, die Szene ist zu sehen. */
+      const springen = async (wo) => {
+        const li = page.locator('.schritte li').nth(3)
+        await li.evaluate(e => e.scrollIntoView({ block: 'end' })); await li.locator('button').click()
+        const folgt = await ablauf(4, 'ein'), blick = await eintritt(() => { const o = document.querySelector('iframe').getBoundingClientRect().top; return o >= 0 && o <= innerHeight / 2 })
+        const s = await f.evaluate(() => ({ zeit, spielt }))
+        pruefe(`${name}: Tipp auf Phase 4 hält die Animation dort an und zeigt sie${wo}`, folgt && blick && Math.abs(s.zeit - 2.29) < 0.02 && !s.spielt, [s, await imAblauf(), await lage()])
+      }
+
+      await page.goto(basis + '/#uebung/UEB-000296'); await rahmen()
+      const rand = await page.evaluate(() => { const i = document.querySelector('iframe').getBoundingClientRect(), b = document.querySelector('.buehne').getBoundingClientRect(); return [i.left - b.left, b.right - i.right].map(Math.round) })
+      pruefe(name + ': 3D-Ansicht randlos auf der Bühne', rand.every(x => x === 0), rand)
+      await stelle(1000); await hoehe('Latzug')
+      pruefe(name + ': Ablauf hebt Phase 2 hervor (Ausatmen)', await ablauf(2, 'aus'), await imAblauf())
+      await bild('eingebettet')
+      await springen('')
+      await f.click('#mehr'); await f.waitForSelector('#mehrDialog[open]')
+      const m = await f.evaluate(() => { const d = document.querySelector('#mehrDialog').getBoundingClientRect(); return { oben: d.top, unten: d.bottom, knopf: document.querySelector('#mehr').getBoundingClientRect().bottom, hoehe: innerHeight } })
+      pruefe(name + ': Menü unter dem Knopf, ganz im Rahmen', m.oben >= m.knopf && m.unten <= m.hoehe, m)
+      await bild('eingebettet-menue')
+      await page.keyboard.press('Escape')
+      const zu = await f.waitForFunction(() => !document.querySelector('#mehrDialog').open && document.activeElement?.id === 'mehr', null, { timeout: 5000 }).then(() => true, () => false)
+      pruefe(name + ': Esc schließt das Menü, Fokus zurück auf „⋯“', zu, await f.evaluate(() => document.activeElement?.id))
+      // Muskelkarte: auf dem Handy und in der schmalen Spalte am Rechner zugeklappt, auf dem Tablet immer offen
+      if (await f.getAttribute('#muskelTitel', 'aria-expanded') === 'false') await f.click('#muskelTitel')
+      pruefe(name + ': Muskelkarte ist zu sehen', await f.locator('#abbildung svg').first().isVisible())
+      await hoehe('Muskelkarte offen')
+      await bild('eingebettet-karte')
+
+      // Ein anderer Griff in der Ansicht wechselt auf die Seite seiner Ausführung (UEB-000295), ohne zu scrollen
+      const seite = (kennung, griff) => eintritt(([k, g]) => location.hash === '#uebung/' + k && document.querySelector('main h1').textContent.includes(g), [kennung, griff], 30000)
+      await page.evaluate(() => document.querySelector('main.seite').scrollTo(0, 80))
+      const vorher = await lage()
+      await f.click('[data-griff=eng]')
+      const gewechselt = await seite('UEB-000295', 'eng'); await bereit(); await stelle(3000)
+      const folgt = await ablauf(4, 'ein'), nachher = await lage()
+      pruefe(name + ': Griff „Eng“ wechselt die Seite ohne Scrollen, der Ablauf folgt', gewechselt && folgt && Math.abs(nachher.rolle - vorher.rolle) < 40 && Math.abs(nachher.rahmen - vorher.rahmen) < 40, [vorher, nachher, await imAblauf(), page.url()])
+      await hoehe('nach dem Griffwechsel')
+      // Der Griffwechsel ist kein eigener Schritt im Verlauf: „Zurück“ führt gleich zur Seite vor der Übung
+      await page.goBack()
+      pruefe(name + ': „Zurück“ führt nach dem Griffwechsel zur Seite vor der Übung', await eintritt(() => location.hash === '#start'), page.url())
+
+      // Beispiel einer Grundübung (Kurzhantel): ohne Griffwahl
+      await page.goto(basis + '/#uebung/UEB-000429'); await rahmen()
+      pruefe(name + ': Beispiel aus derselben Grundübung, mit Hinweis und ohne Griffwahl', /Beispiel aus derselben Grundübung/.test(await page.innerText('.drei')) && !await f.locator('[data-griff]:visible').count(), await page.innerText('.drei'))
+      await hoehe('Kurzhantel')
+      await bild('eingebettet-kurzhantel')
+
+      // ---- Laufende Einheit: Anleitung mit 3D-Ansicht im Blatt ----
+      await page.goto(basis + '/#uebung/UEB-000296'); await page.click('[data-trainieren]'); await page.waitForSelector('dialog[open] [data-ja], [data-anleitung]')
+      if (await page.locator('dialog[open] [data-ja]').count()) await page.click('dialog[open] [data-ja]')
+      await page.click('[data-anleitung]'); await page.click('dialog[open] [data-drei]'); await rahmen('dialog[open] iframe')
+      await springen(', auch im Blatt der Einheit')
+      await bild('anleitung')
+      const einheit = await page.evaluate(() => location.hash)
+      await f.click('[data-griff=eng]')
+      const imBlatt = await eintritt(() => /eng/.test(document.querySelector('dialog[open] h2')?.textContent))
+      if (imBlatt) await page.click('dialog[open] .blatt-kopf button'); else await page.goto(basis + '/' + einheit)
+      pruefe(name + ': ein anderer Griff im Blatt zeigt seine Anleitung, die Einheit bleibt, wie sie ist', imBlatt && await page.evaluate(() => location.hash) === einheit && await eintritt(() => /mittel/.test(document.querySelector('[data-stufe=satz] h1')?.textContent)), [imBlatt, await page.innerText('main h1')])
+      // Für die nächste Größe: Die leere Einheit bleibt nicht liegen
+      await page.click('[data-beenden]'); await page.waitForSelector('[data-ende]'); await page.click('[data-verwerfen]')
+      await page.waitForFunction(() => location.hash === '#training' && document.documentElement.dataset.offen === '0')
+
+      // ---- Hell oder dunkel fest wählen; das Gerät steht hier auf hell ----
+      const farben = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { grund: s.getPropertyValue('--grund').trim(), schema: s.colorScheme } })
+      const dunkel = (x) => parseInt(x.grund.slice(1, 3), 16) < 64 && x.schema === 'dark'
+      const waehlen = async (w) => { await page.goto(basis + '/#mehr'); await page.click('[data-farben]'); await page.check(`dialog[open] input[value=${w}]`); return farben() }
+      const gleich = await waehlen('dunkel')
+      await bild('farben-blatt')
+      await page.reload(); await page.waitForSelector('[data-farben]')
+      const danach = await farben()
+      await page.goto(basis + '/#uebung/UEB-000296'); await rahmen()
+      const ansicht = await f.evaluate(() => ({ schema: getComputedStyle(document.documentElement).colorScheme, regeln: [...document.styleSheets].flatMap(b => [...b.cssRules]).map(r => r.media?.mediaText).filter(m => /color-scheme|0\.01px/.test(m)) }))
+      pruefe(name + ': „Dunkel“ gilt sofort, nach dem Neuladen und in der 3D-Ansicht', dunkel(gleich) && dunkel(danach) && ansicht.schema === 'dark' && ansicht.regeln.length > 1 && ansicht.regeln.every(m => m === '(min-width: 0.01px)'), [gleich, danach, ansicht])
+      await bild('eingebettet-dunkel')
+      const zurueck = await waehlen('geraet')
+      pruefe(name + ': „Wie das Gerät“ stellt zurück', !dunkel(zurueck) && zurueck.schema === 'light dark' && await page.evaluate(() => localStorage.getItem('ks.farben')) === null, zurueck)
+      await browser.close()
     }
-    // Latzug (genau): Rahmenhöhe, Phase im Ablauf, Sprung
-    await page.goto(basis + '/#uebung/UEB-000296')
-    let f = await rahmen(page)
-    await f.evaluate(() => { const z = document.querySelector('#zeit'); z.value = '1000'; z.dispatchEvent(new Event('input', { bubbles: true })) })
-    await hoeheOk(page, f, name + ' Latzug')
-    await page.waitForTimeout(300)
-    const jetzt = await page.evaluate(() => { const li = document.querySelector('.schritte li.jetzt'); return li ? { text: li.innerText.split('\n')[0], art: li.dataset.art } : null })
-    pruefe(name + ': Ablauf hebt Phase 2 hervor', jetzt && /^2/.test(jetzt.text) && jetzt.art === 'aus', jetzt)
-    await page.screenshot({ path: `${aus}/eingebettet-${name}.png` })
-    await page.screenshot({ path: `${aus}/eingebettet-${name}-ganz.png`, fullPage: true })
-    await page.locator('.schritte li').nth(3).locator('button').click()
-    await page.waitForTimeout(500)
-    const sprung = await f.evaluate(() => ({ zeit, spielt }))
-    pruefe(name + ': Sprung auf Phase 4 setzt die Zeit', Math.abs(sprung.zeit - 2.29) < 0.02 && !sprung.spielt, sprung)
-    const jetzt4 = await page.evaluate(() => document.querySelector('.schritte li.jetzt')?.dataset.art)
-    pruefe(name + ': Ablauf folgt dem Sprung (Einatmen)', jetzt4 === 'ein', jetzt4)
-    // Menü eingebettet: unter dem Knopf und vollständig im Rahmen
-    await f.click('#mehr'); await page.waitForTimeout(300)
-    const m = await f.evaluate(() => { const d = document.querySelector('#mehrDialog'), k = document.querySelector('#mehr'); const r = d.getBoundingClientRect(), b = k.getBoundingClientRect(); return { oben: r.top, unten: r.bottom, knopf: b.bottom, hoehe: innerHeight, offen: d.open } })
-    pruefe(name + ': Menü unter dem Knopf, ganz im Rahmen', m.offen && m.oben >= m.knopf && m.unten <= m.hoehe, m)
-    await page.evaluate(() => { const i = document.querySelector('iframe'); scrollTo(0, i.getBoundingClientRect().top + scrollY - 10) })
-    await page.waitForTimeout(300)
-    await page.screenshot({ path: `${aus}/eingebettet-menue-${name}.png` })
-    await page.keyboard.press('Escape')
-    await page.waitForTimeout(200)
-    const zu = await f.evaluate(() => ({ offen: document.querySelector('#mehrDialog').open, fokus: document.activeElement?.id }))
-    pruefe(name + ': Esc schließt das Menü, Fokus zurück auf „⋯“', !zu.offen && zu.fokus === 'mehr', zu)
-    // Muskelkarte (Handy): aufklappen und hinscrollen
-    if (name === 'handy') {
-      await f.click('#zurKarte'); await page.waitForTimeout(900)
-      const karte = await page.evaluate(() => { const i = document.querySelector('iframe'); return i.contentDocument.querySelector('#anatomie').getBoundingClientRect().top + i.getBoundingClientRect().top })
-      pruefe(name + ': „Muskelkarte“ scrollt zur Karte', karte > -5 && karte < 120, karte)
-      await hoeheOk(page, f, name + ' Karte offen')
-      await page.screenshot({ path: `${aus}/eingebettet-karte-${name}.png` })
-    }
-    // Griffwechsel in der Ansicht: App wechselt auf die Seite der Ausführung (UEB-000295), ohne nach oben zu scrollen
-    await page.goto(basis + '/#uebung/UEB-000296')
-    f = await rahmen(page)
-    await page.evaluate(() => { const i = document.querySelector('iframe'); scrollTo(0, i.getBoundingClientRect().top + scrollY - 10) })
-    await page.waitForTimeout(300)
-    const yVor = await page.evaluate(() => scrollY)
-    await f.click('[data-griff=eng]')
-    await page.waitForFunction(() => location.hash === '#uebung/UEB-000295' && /eng/i.test(document.querySelector('h2.titel')?.textContent || ''), null, { timeout: 30000 }).catch(() => {})
-    await bereit(f)
-    await f.evaluate(() => { const z = document.querySelector('#zeit'); z.value = '3000'; z.dispatchEvent(new Event('input', { bubbles: true })) })
-    await page.waitForTimeout(600)
-    const g = await page.evaluate(() => ({ hash: location.hash, titel: document.querySelector('h2.titel')?.textContent, y: scrollY, jetzt: document.querySelector('.schritte li.jetzt')?.dataset.art || null }))
-    pruefe(name + ': Griff „Eng“ wechselt auf UEB-000295 ohne Scrollen, Ablauf folgt', g.hash === '#uebung/UEB-000295' && /eng/i.test(g.titel) && Math.abs(g.y - yVor) < 40 && g.jetzt === 'ein', { ...g, yVor })
-    await hoeheOk(page, f, name + ' nach Griffwechsel')
-    // Beispiel einer Grundübung (Kurzhantel): ohne Griffwahl
-    await page.goto(basis + '/#uebung/UEB-000429')
-    f = await rahmen(page)
-    await hoeheOk(page, f, name + ' Kurzhantel')
-    await page.screenshot({ path: `${aus}/eingebettet-kh-${name}.png` })
-    await ctx.close(); console.log(name, 'fertig')
-  }
-  await browser.close()
-  fs.writeFileSync(aus + '/ergebnis.json', JSON.stringify(erg, null, 1))
-  console.log('Prüfungen', erg.pruefungen.length, 'Abweichungen', erg.pruefungen.filter(p => !p.ok).length, 'CSP', erg.csp.length, 'Fehler', erg.fehler.length)
-  console.log(JSON.stringify({ csp: erg.csp, fehler: erg.fehler }, null, 1))
-})().catch(e => { console.error(e); process.exit(1) })
+  } catch (e) { erg.fehler.push('Abbruch: ' + (e.stack || String(e)).slice(0, 900)); await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: `${aus}/abbruch.png`, timeout: 10000 }).catch(() => {}) }
+  await browser?.close()
+  fs.writeFileSync(path.join(aus, 'uitest.json'), JSON.stringify(erg, null, 1))
+  const ab = erg.pruefungen.filter(p => !p.ok).length
+  console.log('Prüfungen', erg.pruefungen.length, 'Abweichungen', ab, 'Fehler', erg.fehler.length, erg.fehler.join('\n'))
+  process.exit(ab || erg.fehler.length ? 1 : 0)
+})()

@@ -2,9 +2,9 @@
 
 [Overview](../../README.en.md) · [User guide](user-guide.md) · Exercise review
 
-Every variant in the bundled catalog is reviewed by the same fixed procedure. In the app the result appears as **„Geprüft, mit Belegen“** ("Reviewed, with evidence"), on every exercise page in the box **Fachliche Prüfung** ("Technical review") and on the page „Wie die Übungen geprüft sind“ ("How the exercises are reviewed").
+Every variant in the bundled catalog is reviewed by the same fixed procedure. In the app the result is on every exercise page under **Fachliche Prüfung** ("Technical review"), for example as **„Geprüft, mit Belegen“** ("Reviewed, with evidence"); how the review works is described under **Mehr → Wie die Übungen geprüft sind** ("More → How the exercises are reviewed").
 
-> **Important:** The review is **not an approval by a qualified professional** and **not a medical clearance**. It classifies exercises by traceable rules and sources so that the coach plans cautiously. If you have complaints, get advice and enter them in the profile under „Das soll ich berücksichtigen“ ("Things to take into account").
+> **Important:** The review is **not an approval by a qualified professional** and **not a medical clearance**. It classifies exercises by traceable rules and sources so that the coach plans cautiously. If you have complaints, get advice and enter them under **Mehr → Profil** ("More → Profile") at „Das soll ich berücksichtigen“ ("Things to take into account", [user guide](user-guide.md#complaints-and-protection)).
 
 ## What is reviewed
 
@@ -28,7 +28,7 @@ Every variant in the bundled catalog is reviewed by the same fixed procedure. In
 | Result in the app | Meaning | What the coach does |
 |---|---|---|
 | Geprüft, mit Belegen ("Reviewed, with evidence") | passed | suggests the variant |
-| Geprüft, mit Belegen, mit Auflage ("Reviewed, with evidence, with condition") | passed under a condition that you confirm once | asks once about the condition, then suggests |
+| Geprüft, mit Belegen, mit Auflage ("Reviewed, with evidence, with condition") | passed under a condition that you confirm once | suggests it as soon as you have confirmed the condition |
 | Geprüft: nicht für automatische Vorschläge freigegeben ("Reviewed: not approved for automatic suggestions") | advanced skill with a high risk to joints, of falls or of overload | does not plan it; you can view it and log it yourself; its load still counts for rests |
 
 **Conditions:**
@@ -40,10 +40,15 @@ Every variant in the bundled catalog is reviewed by the same fixed procedure. In
 | Sprung (jump) | Only with knees and ankles free of complaints and if you master soft, controlled landings. |
 | Schnell (fast) | Only if you safely master the same movement slowly and with a light load. |
 | Ablage (setting down) | Only with a load that you can set down or put away safely at any time without help. |
-| Hilfe (help) | Only with an instructed second person, when the catalog text requires a spotter or securing. |
+| Fixpunkt (fixed point) | Only if your guided bar is secured against turning, lifting and coming loose independently of the normal hook. |
+| Hilfe (help) | Only with an instructed second person for taking over the load and getting out. |
 | Anleitung (instruction) | Learn the technique first with qualified instruction. After that only if you safely master the start, the movement and stopping on your own. |
 
-Confirmed conditions are in the profile and can be withdrawn there.
+You confirm a condition with the suggestion under **Mehr Übungen mit Auflage** ("More exercises with a condition"); the confirmed ones are in the profile, where you can withdraw them. The coach treats three conditions specially:
+
+- **Vorstufe:** your confirmation alone is not enough. Your history must show a confirmed easier variant or the confirmed step before it on the way to your target exercise.
+- **Finger:** applies only if the profile says that you boulder. Exercises on the fingerboard are for adults only.
+- **Hilfe:** is a safety note. The coach also suggests such exercises when you train alone and shows the note with them.
 
 ## What the review is not
 

@@ -11,12 +11,16 @@
 //   halten   zugEnde bis halteEnde
 //   zurueck  halteEnde bis dauer
 //   umlauf1  erste Hälfte eines Umlaufs, umlauf2 zweite Hälfte (Rumpfdrehung)
+//   ganz     der ganze Ablauf (etwa Gehen mit Last: eine Phase, viele Schritte)
 // Ein Abschnitt ohne Katalogphase zeigt keinen Hinweis (nichts dazuerfinden).
 // bezug:
 //   genau        die Animation ist diese Katalogübung (Latzug, UEB-000295 bis -297)
 //   ausfuehrung  Beispiel einer Grundübung (GRU); die Animation zeigt genau diese Ausführung der Grundübung
 //   aehnlich     Beispiel einer Grundübung ohne genau passende Ausführung; nächstliegende Ausführung derselben
 //                Grundübung (der Unterschied steht in hinweis)
+//
+// Übungen aus freigaben.json (Reihe vom 22.12.2026, appuebungen.mjs) sind immer „genau“. Bei ihnen dürfen Phasen offen
+// bleiben, die die Animation nicht zeigt (etwa ein zweiter Durchgang); sie stehen dann nur im Text der App.
 //
 // Aufruf: node atmung.mjs            schreibt das Feld atmung in Ansichten/uebungen.js und Ansichten/atmung.js
 //         node atmung.mjs --pruefen  prüft nur, ob beides zum Katalog passt (webfassung.mjs, verpacken.mjs)
@@ -31,6 +35,9 @@ const S=(abschnitte,namen)=>Object.fromEntries(abschnitte.map((a,i)=>[i+1,[a,nam
 const VIER=S(['start','hin','halten','zurueck'],['Ansetzen','Kraftphase','Zielposition','Rückführung'])
 const KH=S(['start','hin','halten','zurueck'],['Hebel einstellen','Anheben','Höhe prüfen','Gebremst senken'])
 
+const FREIGABEN=fileURLToPath(new URL('./freigaben.json',import.meta.url))
+const freigaben=fs.existsSync(FREIGABEN)?JSON.parse(fs.readFileSync(FREIGABEN,'utf8')):{}
+
 // Übungen mit eigener Szene (Ansichten/uebungen.js)
 export const ZUORDNUNG={
   latzug:{katalog:'UEB-000296',bezug:'genau',phasen:VIER},
@@ -41,6 +48,10 @@ export const ZUORDNUNG={
   kh_curl:{katalog:'UEB-000444',bezug:'aehnlich',phasen:S(['start','hin','halten','zurueck'],['Griff einstellen','Ellenbogen beugen','Oben kontrollieren','Gebremst öffnen']),
     hinweis:'Die Animation dreht aus dem Neutralgriff in den Untergriff.'},
   kh_rudern:{katalog:'UEB-000390',bezug:'ausfuehrung',phasen:S(['start','hin','halten','zurueck'],['Stützpunkte ordnen','Ziehen','Zugende halten','Kontrolliert lösen'])}
+}
+for(const [id,f] of Object.entries(freigaben)){
+  assert(!ZUORDNUNG[id],id+' · doppelt zugeordnet')
+  ZUORDNUNG[id]={katalog:f.eintrag.katalog,bezug:'genau',phasen:f.phasen,zeiten:f.zeiten,teilweise:true}
 }
 
 // Bewegungen ohne Gerät unter „Körper“ (posen.mjs). Dort gibt es keinen Clip, sondern den Regler „Bewegung“:
@@ -67,6 +78,15 @@ export const KOERPER={
     hinweis:'In der Animation reichen die Arme nach vorn, im Katalog liegen die Hände vor den Hüften.'},
   seitheben:{grund:'GRU-009',katalog:'UEB-000053',bezug:'ausfuehrung',
     phasen:S(['hin','halten','zurueck'],['Überwinden','Halten','Nachgeben'])},
+  // Bündel M1
+  vorbeuge_lang:{grund:'GRU-085',katalog:'UEB-001160',bezug:'ausfuehrung',
+    phasen:S(['start','hin','halten','zurueck'],['Hüfte nach hinten schieben','In die Vorbeuge sinken','Zug halten','Aufrichten']),
+    hinweis:'In der Animation hängen die Arme von Anfang an, im Katalog gleiten die Hände an den Oberschenkeln abwärts.'},
+  graetsch_kniebeuge:{grund:'GRU-001',katalog:'UEB-000225',bezug:'ausfuehrung',phasen:S(['hin','zurueck'],['Nachgeben','Überwinden']),
+    hinweis:'In der Animation sind die Hände vor den Oberschenkeln, im Katalog liegen sie an den Hüften.'},
+  seitbeuge_federnd:{grund:'GRU-080',katalog:'UEB-001251',bezug:'ausfuehrung',
+    phasen:S(['start','hin','halten','zurueck'],['Einrichten','Neigen','Kleine Wippbewegungen','Aufrichten']),
+    hinweis:'Die Animation neigt einmal und wippt nicht nach.'},
   // Umlauf (mobilitaet.mjs, rumpfdrehung): erste Hälfte Drehung nach links, zweite nach rechts. Phase 1 des Katalogs
   // („linken Ellbogen zum rechten Knie“) ist die Drehung nach rechts.
   rumpfdrehung:{grund:'GRU-047',katalog:'UEB-000093',bezug:'aehnlich',phasen:S(['umlauf2','umlauf1'],['Koordinieren','Koordinieren']),umlauf:true,
@@ -96,6 +116,7 @@ function abschnittZeit(abschnitt,z){
     case 'zurueck':return [z.halteEnde,z.dauer]
     case 'umlauf1':return [0,z.dauer/2]
     case 'umlauf2':return [z.dauer/2,z.dauer]
+    case 'ganz':return [0,z.dauer]
   }
   throw Error('Unbekannter Abschnitt '+abschnitt)
 }
@@ -109,7 +130,18 @@ export function atmungBauen(id,z,eintrag,grund,zeiten){
     assert(['ausfuehrung','aehnlich'].includes(z.bezug),id+' · bezug')
     assert.equal(eintrag.ordnung?.grund_id,grund,id+' · '+z.katalog+' gehört nicht zur Grundübung '+grund)
   }
-  const phasen=eintrag.phasen||[]
+  // Geräteübungen bringen eigene Zeiten mit (längere Abläufe, Phasen in Durchgängen mehrfach): nur Name und Reihenfolge prüfen.
+  if(z.zeiten){
+    let zuletzt=0
+    return {katalog:z.katalog,name:eintrag.name,bezug:z.bezug,phasen:z.zeiten.map(([nr,name,abschnitt,von,bis])=>{
+      const p=eintrag.phasen.find(q=>q.nr===nr)
+      assert(p?.phase===name&&p.atmung,id+' · Phase '+nr+' von '+z.katalog+' heißt jetzt „'+p?.phase+'“ statt „'+name+'“')
+      assert(von>=zuletzt-1e-6||(von===0&&bis===0),id+' · Phase '+nr+' beginnt vor der vorigen');assert(bis>=von&&bis<=zeiten.dauer+1e-6,id+' · Zeit der Phase '+nr)
+      zuletzt=Math.max(zuletzt,von)
+      return {nr,phase:p.phase,atmung:p.atmung,art:atemArt(p.atmung),abschnitt,von,bis}
+    })}
+  }
+  const phasen=(eintrag.phasen||[]).filter(p=>!z.teilweise||z.phasen[p.nr])
   assert.deepEqual(Object.keys(z.phasen).map(Number).sort((a,b)=>a-b),phasen.map(p=>p.nr),id+' · nicht jede Phase von '+z.katalog+' zugeordnet')
   const belegt=new Set()
   const aus=phasen.map(p=>{
@@ -133,7 +165,7 @@ export function atmungBauen(id,z,eintrag,grund,zeiten){
   assert(s<0||s===0||s===aus.length-1,id+' · start nur am Anfang oder Ende')
   if(!z.umlauf){
     const folge=['hin','halten','zurueck']
-    const bewegt=aus.filter(p=>p.abschnitt!=='start').map(p=>folge.indexOf(p.abschnitt))
+    const bewegt=aus.filter(p=>p.abschnitt!=='start'&&!(p.abschnitt==='ganz'&&aus.every(q=>q===p||q.abschnitt==='start'))).map(p=>folge.indexOf(p.abschnitt))
     assert(bewegt.every(i=>i>=0),id+' · Abschnitt')
     assert.deepEqual(bewegt,[...bewegt].sort((a,b)=>a-b),id+' · Phasen nicht in der Reihenfolge der Animation')
   }
@@ -169,7 +201,7 @@ const lesen=d=>JSON.parse(fs.readFileSync(basis+d,'utf8').replace(/^\s*const UEB
 // Prüft Ansichten/uebungen.js und Ansichten/atmung.js gegen den Katalog.
 export function atmungPruefen({katalog=katalogPfad}={}){
   const uebungen=lesen('uebungen.js')
-  for(const [id,u] of Object.entries(uebungen))assert(u.atmung?.phasen?.length,'Atmung fehlt bei '+id+'. Bitte node atmung.mjs ausführen.')
+  for(const [id,u] of Object.entries(uebungen))assert(u.atmung?.phasen?.length||(ZUORDNUNG[u.szene||id]?.teilweise&&u.atmung),'Atmung fehlt bei '+id+'. Bitte node atmung.mjs ausführen.')
   // Ohne Katalog lässt sich nicht prüfen, ob die Texte aktuell sind: dann abbrechen (Arbeitskopie mit Uebungskatalog/).
   assert(fs.existsSync(katalog),'Katalog fehlt: '+katalog+'. Die Arbeitskopie braucht Uebungskatalog/03_Übungskatalog/Katalog.json.')
   const soll=alleBauen(uebungen,JSON.parse(fs.readFileSync(katalog,'utf8')))

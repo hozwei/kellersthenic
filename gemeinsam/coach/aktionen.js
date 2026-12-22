@@ -1,21 +1,33 @@
 // Handlungen rund um den Vorschlag (08_Entscheidungsablauf, Abschnitte 2 und 4; 06_Eigene_Einheiten): „Heute gebouldert“,
 // was eine Bouldermeldung an offenen Vorschlägen und laufenden Einheiten ändert, und die Prüfung einer eigenen Vorlage.
-import { lokal } from './zeit.js'
+import { datumPlus, lokal, ms, STUNDE } from './zeit.js'
+
+/** Bis zu dieser Stunde meint „Heute gebouldert“ den Abend davor. */
+export const NACHT_BIS = 4
+const inDerNacht = (jetzt, zone) => lokal(jetzt, zone).stunde < NACHT_BIS
+/** Der Tag, den „Heute gebouldert“ meint: in der Nacht der Abend davor. */
+export const boulderTag = ({ jetzt, zone }) => datumPlus(lokal(jetzt, zone).datum, inDerNacht(jetzt, zone) ? -1 : 0)
 
 /**
  * „Heute gebouldert“: ein geplanter Bouldertermin und seine Bestätigung sind dasselbe Ereignis (V01). Ein zweiter Tipp
- * ändert nichts; keine erfundene Dauer und keine Intensität. Ergebnis {aktion: 'neu'|'bestaetigen'|'unveraendert', id?, daten}.
+ * ändert nichts; keine erfundene Dauer und keine Intensität. In der Nacht (vor 4 Uhr) gilt die Meldung dem Abend davor (`gestern`).
+ * Ergebnis {aktion: 'neu'|'bestaetigen'|'unveraendert', id?, daten, gestern?}.
  */
 export function heuteGebouldert(sporttage, { jetzt, zone }) {
-  const heute = lokal(jetzt, zone).datum
-  const z = sporttage.filter(s => s.art === 'bouldern' && s.datum === heute && s.status !== 'ausgefallen')
+  const tag = boulderTag({ jetzt, zone }), gestern = inDerNacht(jetzt, zone) ? { gestern: true } : {}
+  const z = sporttage.filter(s => s.art === 'bouldern' && s.datum === tag && s.status !== 'ausgefallen')
   const gemeldet = z.find(s => s.status === 'stattgefunden')
-  if (gemeldet) return { aktion: 'unveraendert', id: gemeldet.id, daten: gemeldet }
+  if (gemeldet) return { aktion: 'unveraendert', id: gemeldet.id, daten: gemeldet, ...gestern }
   const geplant = z[0]
   const zeit = new Date(jetzt).toISOString()
-  if (geplant) return { aktion: 'bestaetigen', id: geplant.id, daten: { ...geplant, status: 'stattgefunden', gemeldet_am: geplant.gemeldet_am || zeit } }
-  return { aktion: 'neu', daten: { art: 'bouldern', name: null, datum: heute, beginn: null, ende: null, status: 'stattgefunden', intensitaet: null, gemeldet_am: zeit, notiz: null } }
+  if (geplant) return { aktion: 'bestaetigen', id: geplant.id, daten: { ...geplant, status: 'stattgefunden', gemeldet_am: geplant.gemeldet_am || zeit }, ...gestern }
+  return { aktion: 'neu', daten: { art: 'bouldern', name: null, datum: tag, beginn: null, ende: null, status: 'stattgefunden', intensitaet: null, gemeldet_am: zeit, notiz: null }, ...gestern }
 }
+
+/** So lange nach dem Beginn läuft eine offene Einheit noch, auch über Mitternacht. */
+const LAEUFT_HOECHSTENS_H = 6
+/** Eine offene Einheit läuft, wenn sie heute oder vor höchstens sechs Stunden begonnen hat; eine ältere ist vergessen worden. */
+export const laeuft = (einheit, { jetzt, zone }) => !einheit.beendet_am && (lokal(einheit.begonnen_am, zone).datum === lokal(jetzt, zone).datum || ms(jetzt) - ms(einheit.begonnen_am) < LAEUFT_HOECHSTENS_H * STUNDE)
 
 /**
  * Folgen einer Bouldermeldung für heute (V02): offene Vorschläge von heute ziehen sich zurück; eine laufende Einheit
@@ -25,7 +37,7 @@ export function heuteGebouldert(sporttage, { jetzt, zone }) {
 export function boulderMeldungFolgen({ entscheidungen = [], einheiten = [], jetzt, zone }) {
   const heute = lokal(jetzt, zone).datum
   const zurueckziehen = entscheidungen.filter(d => d.art === 'VORSCHLAG' && !d.einheit_id && !d.zurueckgezogen_am && lokal(d.zeit, zone).datum === heute).map(d => d.id)
-  const laufend = einheiten.filter(x => !x.beendet_am)
+  const laufend = einheiten.filter(x => laeuft(x, { jetzt, zone }))
   return {
     zurueckziehen,
     pausieren: laufend.map(x => x.id),
@@ -35,8 +47,9 @@ export function boulderMeldungFolgen({ entscheidungen = [], einheiten = [], jetz
 
 /**
  * Eigene Vorlage prüfen (V03, V20): Blöcke mit inzwischen abgewähltem oder fehlendem Gerät markieren und gleichwertige
- * Ausführungen derselben Familie zum Tausch anbieten (keine automatische Wiederwahl). Zwei fordernde Blöcke im Griff- oder
- * Zugbereich ohne geprüfte gemeinsame Dosierung: Überschneidung markieren, in dieser Kombination kein Start.
+ * Ausführungen derselben Familie zum Tausch anbieten (keine automatische Wiederwahl). Griffarbeit mit Hauptlast zusammen mit einem
+ * weiteren fordernden Block, der den Griff mitbelastet: Überschneidung markieren, in dieser Kombination kein Start. Andere gemeinsame
+ * Bereiche (zweimal Zug, zweimal Beine) sind in einer eigenen Vorlage eine bewusste Wahl und bleiben ohne Sperre.
  * vorlage: {bloecke: [{art, uebung_quelle, uebung_id}]}, katalog: Map id → Zeile der Übersicht, verfuegbar: Set, nichtGewaehlt: Set
  */
 export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = new Set() }) {

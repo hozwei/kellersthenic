@@ -4,7 +4,7 @@
 
 Kellersthenic ist an einem echten Trainingsraum entstanden: einem Keller mit Griffbrett, Kraftstation und Sprossenwand und einem Sportpark im Garten. Der Übungskatalog, die 3D-Modelle und der Coach kennen diese Geräte genau. Damit sich jemand dasselbe besorgen kann, stehen sie hier mit Hersteller, Modell und Link.
 
-Deine Installation ist nicht auf diese Geräte festgelegt. Im [Gerätebestand](administration.md#gerätebestand) stehen von Anfang an alle Gerätearten zur Auswahl; Übungen, die eine allgemeine Geräteart brauchen (z. B. Kurzhanteln, Klimmzugstange, Turnringe), gehen mit jedem passenden Gerät. Die Links führen zu Herstellern oder Händlern; das Projekt bekommt dafür nichts.
+Deine Installation ist nicht auf diese Geräte festgelegt. Im [Gerätebestand](administration.md#gerätebestand) stehen von Anfang an alle Gerätearten zur Auswahl; Übungen, die eine allgemeine Geräteart brauchen (z. B. Kurzhanteln, Klimmzugstange, Turnringe), gehen mit jedem passenden Gerät. Womit sie trainiert, wählt jede Person selbst ([Handbuch](handbuch.md#geräte)). Die Links führen zu Herstellern oder Händlern; das Projekt bekommt dafür nichts.
 
 ## Keller
 

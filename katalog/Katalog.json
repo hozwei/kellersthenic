@@ -62572,7 +62572,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.1",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Koordination",
@@ -62813,8 +62813,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-053",
         "klasse": "balance",
@@ -62988,7 +62988,7 @@
     ],
     "dosierung": {
       "messgroesse": "haltezeit_s",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -63029,7 +63029,7 @@
       "rolle": "halten",
       "begruendung": null,
       "grund": "Klasse balance: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -78933,7 +78933,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.2",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Ausdauer",
@@ -79296,8 +79296,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-071",
         "klasse": "ausdauer",
@@ -79575,7 +79575,7 @@
     ],
     "dosierung": {
       "messgroesse": "dauer_min",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -79616,7 +79616,7 @@
       "rolle": "druecken",
       "begruendung": null,
       "grund": "Klasse ausdauer: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -116765,7 +116765,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Gerät fehlt",
     "art": "Kraft",
@@ -117047,8 +117047,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kraft_klein",
@@ -117254,8 +117254,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -117323,7 +117323,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Schultergürtel anheben“, beidseitig gleichzeitig, dynamisch, Niveau 1–2. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -117358,7 +117358,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Gerät fehlt",
     "art": "Kraft",
@@ -117641,8 +117641,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kraft_klein",
@@ -117855,8 +117855,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -117924,7 +117924,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Schultergürtel anheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -266084,7 +266084,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraftausdauer",
@@ -266433,8 +266433,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-063",
         "klasse": "kraftausdauer",
@@ -266691,7 +266691,7 @@
     ],
     "dosierung": {
       "messgroesse": "haltezeit_s",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -266732,7 +266732,7 @@
       "rolle": "bewegen",
       "begruendung": null,
       "grund": "Klasse kraftausdauer: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -266769,7 +266769,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraftausdauer",
@@ -267123,10 +267123,10 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
-        "regel": "GRU-063",
+        "regel": "GRU-063/UEB-000552",
         "klasse": "kraftausdauer",
         "einsatzbereich": "Erwachsene Freizeitaktive ohne akute Beschwerden, die die Bewegung ohne Hilfe sicher beginnen, ausführen und beenden können.",
         "voraussetzungen": [
@@ -267439,7 +267439,7 @@
       "rolle": "bewegen",
       "begruendung": null,
       "grund": "Klasse kraftausdauer: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -413145,7 +413145,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.5",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Gerät fehlt",
     "art": "Kraftausdauer",
@@ -413490,8 +413490,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-063",
         "klasse": "kraftausdauer",
@@ -413821,7 +413821,7 @@
     ],
     "dosierung": {
       "messgroesse": "haltezeit_s",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -413862,7 +413862,7 @@
       "rolle": "halten",
       "begruendung": null,
       "grund": "Klasse kraftausdauer: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -414676,7 +414676,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.5",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Gerät fehlt",
     "art": "Kraftausdauer",
@@ -415053,8 +415053,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-063",
         "klasse": "kraftausdauer",
@@ -415381,7 +415381,7 @@
     ],
     "dosierung": {
       "messgroesse": "haltezeit_s",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -415422,7 +415422,7 @@
       "rolle": "halten",
       "begruendung": null,
       "grund": "Klasse kraftausdauer: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -454943,7 +454943,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -455377,8 +455377,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -455710,8 +455710,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -455790,7 +455790,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Rumänisches Kreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -455831,7 +455831,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -456267,8 +456267,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -456625,8 +456625,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -456705,7 +456705,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Einseitig betonte Hüftbeuge“, je seite, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -456745,7 +456745,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
@@ -457168,8 +457168,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -457508,8 +457508,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -457588,7 +457588,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Einseitig betonte Hüftbeuge“, je seite, dynamisch, Niveau 4. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -457628,7 +457628,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -458005,8 +458005,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -458312,8 +458312,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -458392,7 +458392,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Rumänisches Kreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -458432,7 +458432,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -458838,8 +458838,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -459150,8 +459150,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -459230,7 +459230,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Rumänisches Kreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -459271,7 +459271,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -459728,8 +459728,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -460064,8 +460064,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -460144,7 +460144,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Kreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -460184,7 +460184,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -460581,8 +460581,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -460914,8 +460914,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -460994,7 +460994,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Teilkreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -461034,7 +461034,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -461463,8 +461463,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -461778,8 +461778,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -461858,7 +461858,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Kreuzheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -461898,7 +461898,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -462335,8 +462335,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-005",
         "klasse": "kraft",
@@ -462656,8 +462656,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -462736,7 +462736,7 @@
       "rolle": "druecken",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Kreuzheben mit Unterbrechung“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -514942,7 +514942,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -515346,8 +515346,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kraft_klein",
@@ -515663,8 +515663,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -515732,7 +515732,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Geführtes Schulterheben“, beidseitig gleichzeitig, dynamisch, Niveau 1–2. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -515772,7 +515772,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -516154,8 +516154,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kraft_klein",
@@ -516456,8 +516456,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -516525,7 +516525,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Geführtes Schulterheben“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -516565,7 +516565,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -516953,8 +516953,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kraft_klein",
@@ -517271,8 +517271,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -517340,7 +517340,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Geführtes Schulterheben“, je seite, dynamisch, Niveau 4. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -517380,7 +517380,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status": "Aufbau prüfen",
     "art": "Kraft",
@@ -517776,8 +517776,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-031",
         "klasse": "kraft_klein",
@@ -518094,8 +518094,8 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht",
-          "hoch": "leicht"
+          "regulaer": "regulaer",
+          "hoch": "regulaer"
         }
       },
       {
@@ -518183,7 +518183,7 @@
       "rolle": "ziehen",
       "begruendung": "Gleiche Grundübung, Bewegungsmuster „Geführtes aufrechtes Rudern“, beidseitig gleichzeitig, dynamisch, Niveau 3. Gerät, Griff und Last behalten eigene Vorgaben.",
       "grund": null,
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -761501,8 +761501,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.32",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-032",
         "klasse": "kontrolle",
@@ -761665,7 +761665,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.13",
-      "geaendert": "1.32"
+      "geaendert": "1.34"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -761755,7 +761755,7 @@
         "haupt": false,
         "stufe": {
           "leicht": "leicht",
-          "regulaer": "leicht"
+          "regulaer": "regulaer"
         }
       },
       {
@@ -761820,7 +761820,7 @@
       "rolle": "ziehen",
       "begruendung": null,
       "grund": "Klasse kontrolle: nur dynamische Kraftaufgaben werden gemeinsam verglichen (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -915775,10 +915775,10 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
-        "regel": "GRU-059",
+        "regel": "GRU-059/UEB-001280",
         "klasse": "halten",
         "einsatzbereich": "Erwachsene Freizeitaktive ohne akute Beschwerden, die die Bewegung ohne Hilfe sicher beginnen, ausführen und beenden können.",
         "voraussetzungen": [
@@ -915985,7 +915985,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.18",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -916155,7 +916155,7 @@
       "rolle": "stuetzen",
       "begruendung": null,
       "grund": "Haltearbeit wird getrennt von dynamischen Bewegungen betrachtet (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -923999,8 +923999,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT_MIT_AUFLAGE",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-059/UEB-001291",
         "klasse": "halten",
@@ -924037,6 +924037,10 @@
           {
             "kennung": "A-VORSTUFE",
             "text": "Nur, wenn du eine leichtere Ausführung derselben Grundübung sicher und beschwerdefrei beherrschst."
+          },
+          {
+            "kennung": "A-ANLEITUNG",
+            "text": "Erlerne die Technik zuerst mit fachkundiger Anleitung. Danach nur, wenn du Einstieg, Bewegung und Abbruch selbstständig sicher beherrschst."
           }
         ],
         "grund": null,
@@ -924197,7 +924201,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.18",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -924369,7 +924373,7 @@
       "rolle": "halten",
       "begruendung": null,
       "grund": "Haltearbeit wird getrennt von dynamischen Bewegungen betrachtet (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {
@@ -945605,8 +945609,8 @@
       "einsatz": {
         "ergebnis": "GEPRUEFT",
         "art": "Geprüft, mit Belegen. Keine Freigabe durch eine Fachperson und keine medizinische Freigabe.",
-        "datum": "2026-12-20",
-        "katalogversion": "1.33",
+        "datum": "2026-12-22",
+        "katalogversion": "1.34",
         "verfahren": "1.0",
         "regel": "GRU-040",
         "klasse": "halten",
@@ -945770,7 +945774,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.18",
-      "geaendert": "1.33"
+      "geaendert": "1.34"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -945888,7 +945892,7 @@
     ],
     "dosierung": {
       "messgroesse": "haltezeit_s",
-      "je_seite": true,
+      "je_seite": false,
       "einstieg": "leicht",
       "stufen": {
         "leicht": {
@@ -945939,7 +945943,7 @@
       "rolle": "halten",
       "begruendung": null,
       "grund": "Haltearbeit wird getrennt von dynamischen Bewegungen betrachtet (05_Uebungswechsel).",
-      "stand": "2026-12-20"
+      "stand": "2026-12-22"
     }
   },
   {

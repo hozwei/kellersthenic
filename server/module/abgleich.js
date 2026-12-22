@@ -5,6 +5,7 @@
 // Bei gleichzeitiger Änderung gewinnt die spätere Gerätezeit; die andere Fassung kommt in abgleich_konflikt.
 import { transaktion } from '../db.js'
 import { Fehler } from '../hilfen.js'
+import { grosseAntwort, nacheinander } from '../anmeldeschutz.js'
 import { protokoll } from './sitzung.js'
 import { FUNKTIONEN } from '../../gemeinsam/coach/geraete.js'
 import { ARTEN, SEITEN, ORTE } from '../../gemeinsam/coach/eigene.js'
@@ -17,6 +18,8 @@ const SOLL = {
   type: 'object', additionalProperties: false, properties: {
     saetze: { type: 'integer', minimum: 1, maximum: 20 }, wiederholungen: { type: 'integer', minimum: 0, maximum: 1000 },
     last_kg: { type: 'number', minimum: -500, maximum: 1000 }, dauer_s: { type: 'integer', minimum: 0, maximum: 86400 },
+    // Schritt des Coachs auf die nächste Last (1.8): schwerer als zuletzt, die genaue Last trägt die Person ein
+    last_ab: { type: 'number', minimum: 0, maximum: 1000 },
     pause_s: { type: 'integer', minimum: 0, maximum: 3600 }, strecke_m: { type: 'number', minimum: 0, maximum: 1000000 },
     seitenweise: { type: 'boolean' }, wdh_saetze: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'integer', minimum: 0, maximum: 1000 } },
     // Schritt 3e: Dosierstufe aus dem Katalog (bestimmt die Belastungsklasse je Bereich) und Intervall (Hänge mit Entlastung)
@@ -31,7 +34,8 @@ const SOLL = {
 const DATUM = { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', format: 'date' }
 const MUSKELN = { type: 'array', maxItems: 20, uniqueItems: true, items: { type: 'string', pattern: '^[a-z_]{2,40}$' } }
 const UEB = '(UEB-[0-9]{6}(-A[0-9]+)?)'
-const KATALOG_ID = '^UEB-[0-9]{6}(-A[0-9]+)?$'
+/** Kennung einer Ausführung des Katalogs, auch mit Zusatz (UEB-000985-A01). */
+export const KATALOG_ID = '^UEB-[0-9]{6}(-A[0-9]+)?$'
 const UUID_MUSTER = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 /** Übung einer Einheit oder Vorlage: Katalog-ID oder ID einer eigenen Übung. */
 const UEBUNG_ID = '^(UEB-[0-9]{6}(-A[0-9]+)?|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'
@@ -127,8 +131,8 @@ export const TABELLEN = {
   // Etappe 4: Coach (Migration 0004). Steht vor vorlage, damit ein neues Ziel und eine Vorlage mit Bezug darauf im selben
   // Abgleich ankommen, ohne dass der weiche Bezug verloren geht (Review A R2).
   ziel: {
-    // Paket E1 (0012): Ausgangswert, Erfolge, „Andere Vorbereitung“; ältere App-Stände senden sie nicht (Wert bleibt erhalten).
-    optional: { ausgangswert: null, erfolge: [], vorbereitung_ab: null },
+    // Paket E1 (0012): Ausgangswert, Erfolge, „Andere Vorbereitung“; 0015: Zielübung. Ältere App-Stände senden sie nicht (Wert bleibt erhalten).
+    optional: { ausgangswert: null, erfolge: [], vorbereitung_ab: null, uebung_id: null },
     spalten: {
       art: ['text', { enum: ['kraft', 'gewicht', 'schwaeche', 'ausdauer', 'beweglichkeit', 'gleichgewicht', 'bouldern', 'eigenes'] }],
       text: ['text', TEXT(500)], beobachtung: ['text', TEXT(500)], fokus: ['liste', MUSKELN],
@@ -136,7 +140,7 @@ export const TABELLEN = {
       ausgangswert: ['text', TEXT(500)],
       erfolge: ['json', { type: 'array', maxItems: 20, items: { type: 'object', required: ['am'], additionalProperties: false, properties: {
         am: ZEIT, kriterium: n({ type: 'string', maxLength: 500 }), ausgangswert: n({ type: 'string', maxLength: 500 }) } } }],
-      vorbereitung_ab: ['zeit', n(ZEIT)]
+      vorbereitung_ab: ['zeit', n(ZEIT)], uebung_id: ['text', n({ type: 'string', pattern: `^${UEB}$` })]
     }
   },
   vorlage: {
@@ -244,16 +248,23 @@ export const TABELLEN = {
     schluessel: 'schluessel',
     spalten: {
       // Paket E1: heute (frei, Geräte), wunsch (Tage, Zeitfenster, Häufigkeit), rueckfrage:<Sporttag> (Antwort „Unklar“),
-      // neubewertung:<Ausführung> (ab). Paket A: ausblenden:GRU-… (Familie).
-      schluessel: ['text', { type: 'string', pattern: `^(ausblenden:${UEB}|ausblenden:GRU-[0-9]{3,6}|abstand:${UEB}|neubewertung:${UEB}|rueckfrage:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|abschnitt|test_hinweis|heute|wunsch)$` }],
+      // neubewertung:<Ausführung> (ab). Paket A: ausblenden:GRU-… (Familie). favorit:<Übung> und beschwerden: seit `ab`, mit
+      // `aus` wieder aufgehoben; notiz:<Übung>: bleibender `text`. bekannt:<Ausführung>: „Kenne ich schon“, der Einstieg entfällt;
+      // abgeklaert:<Beschwerde>: mit einer Fachperson besprochen, Übungen mit „vorher klären“ sind dafür offen.
+      schluessel: ['text', { type: 'string', pattern: `^(ausblenden:${UEB}|ausblenden:GRU-[0-9]{3,6}|abstand:${UEB}|neubewertung:${UEB}|favorit:${UEB}|notiz:${UEB}|bekannt:${UEB}|abgeklaert:B-[A-Z]{1,3}|(favorit|notiz|rueckfrage):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|abschnitt|test_hinweis|heute|wunsch|beschwerden)$` }],
       daten: ['json', { type: 'object', maxProperties: 10, additionalProperties: false, properties: {
         aus: { type: 'boolean' }, angenommen: { type: 'boolean' }, grenze_h: { type: 'integer', minimum: 0, maximum: 400 },
-        vorbelastung: { enum: ['bouldern', 'training'] }, ab: ZEIT, gezeigt: ZEIT, grund: { type: 'string', maxLength: 200 },
+        vorbelastung: { enum: ['bouldern', 'training'] }, ab: ZEIT, gezeigt: ZEIT,
+        // Persönlicher Abstand für eine weitere Vorbelastung derselben Übung (05 §5: je Kombination)
+        weitere: { type: 'array', maxItems: 1, items: { type: 'object', required: ['vorbelastung', 'grenze_h'], additionalProperties: false, properties: {
+          vorbelastung: { enum: ['bouldern', 'training'] }, grenze_h: { type: 'integer', minimum: 0, maximum: 400 }, ab: ZEIT } } }, grund: { type: 'string', maxLength: 200 },
         frei: { type: 'boolean' }, geraete: { type: 'array', maxItems: 60, uniqueItems: true, items: UUID },
+        muede: { type: 'array', maxItems: 8, uniqueItems: true, items: { enum: ['finger_griff', 'zug', 'schulter', 'druck', 'beine', 'rumpf', 'allgemein'] } },
+        beschwerden: { type: 'boolean' }, ruhig: { type: 'boolean' }, notiz: TEXT(300),
         tage: { type: 'array', maxItems: 7, uniqueItems: true, items: { type: 'integer', minimum: 0, maximum: 6 } },
         fenster: { type: 'array', maxItems: 14, items: { type: 'object', required: ['tag', 'von', 'bis'], additionalProperties: false, properties: {
           tag: { type: 'integer', minimum: 0, maximum: 6 }, von: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }, bis: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' } } } },
-        haeufigkeit: n({ type: 'integer', minimum: 1, maximum: 7 }), antwort: { enum: ['unklar'] } } }]
+        haeufigkeit: n({ type: 'integer', minimum: 1, maximum: 7 }), antwort: { enum: ['unklar'] }, text: { type: 'string', maxLength: 500 } } }]
     }
   },
   entscheidung: {
@@ -265,7 +276,7 @@ export const TABELLEN = {
         angebote: { type: 'array', maxItems: 10, items: { type: 'object', required: ['uebung_id'], additionalProperties: false, properties: {
           uebung_id: { type: 'string', pattern: KATALOG_ID }, von: { type: ['array', 'null'], maxItems: 20, items: { type: 'integer', minimum: 0, maximum: 86400 } },
           zu: { type: 'array', maxItems: 20, items: { type: 'integer', minimum: 0, maximum: 86400 } }, angenommen: { type: 'boolean' },
-          art: { enum: ['schritt', 'stufe', null] } } } } } }],
+          art: { enum: ['schritt', 'stufe', 'last', 'satz', 'dauer', null] } } } } } }],
       einheit_id: ['text', n(UUID)], zurueckgezogen_am: ['zeit', n(ZEIT)]
     }
   }
@@ -316,6 +327,14 @@ export async function benutzerSperre(c, benutzerId) {
   await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('abgleich:' || $1::text, 0))`, [benutzerId])
 }
 
+/**
+ * Transaktion unter der Sperre der Person. Weitere Anfragen derselben Person warten im Prozess statt mit einer eigenen
+ * Verbindung an der Sperre (höchstens 10, darüber 429): Sonst belegte eine Person alle 10 Verbindungen des Pools.
+ */
+export function fuerPerson(pool, ich, fn) {
+  return nacheinander('person:' + ich, () => transaktion(pool, async (c) => { await benutzerSperre(c, ich); return fn(c) }))
+}
+
 /** Vor Admin-Änderungen, die über Fremdschlüssel Zeilen vieler Benutzer ändern (Ort oder Gerät löschen). Feste Reihenfolge. */
 export async function alleBenutzerSperren(c) {
   await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('abgleich:' || id::text, 0)) FROM (SELECT id FROM benutzer ORDER BY id) b`)
@@ -350,6 +369,10 @@ function tiefe(w) {
   return max
 }
 
+/** Halbe Ersatzzeichen (etwa ein beim Kürzen zerschnittenes Emoji) werden zu U+FFFD: jsonb nimmt sie nicht an (22P02), Textspalten speichern sie ohnehin so. */
+const wohlgeformt = (w) => (typeof w === 'string' ? w.toWellFormed() : Array.isArray(w) ? w.map(wohlgeformt)
+  : w && typeof w === 'object' ? Object.fromEntries(Object.entries(w).map(([k, v]) => [k.toWellFormed(), wohlgeformt(v)])) : w)
+
 const dbWert = (typ, v) => (v === undefined ? null : typ === 'json' ? JSON.stringify(v) : v)
 
 /** zeile: aktuelle Fassung des Servers, die das Gerät übernimmt; konflikt: unterlegene Fassung des Geräts, die erhalten bleibt. */
@@ -376,16 +399,16 @@ async function bezuegePruefen(c, ich, d, daten) {
 }
 
 /** Kinder bekommen die Löschzeit der Eltern; so holt das Wiederherstellen genau die mitgelöschten Kinder zurück. */
-async function kinderLoeschen(c, tabelle, id, zeit) {
-  for (const [kind, spalte] of TABELLEN[tabelle].kinder || []) {
-    const { rows } = await c.query(`UPDATE ${kind} SET geloescht_am = $2 WHERE ${spalte} = $1 AND geloescht_am IS NULL RETURNING id`, [id, zeit])
-    for (const r of rows) await kinderLoeschen(c, kind, r.id, zeit)
+async function kinderLoeschen(c, tabelle, ids, zeit) {
+  for (const [kind, spalte] of ids.length ? TABELLEN[tabelle].kinder || [] : []) {
+    const { rows } = await c.query(`UPDATE ${kind} SET geloescht_am = $2 WHERE ${spalte} = ANY($1) AND geloescht_am IS NULL RETURNING id`, [ids, zeit])
+    await kinderLoeschen(c, kind, rows.map(r => r.id), zeit)
   }
 }
-async function kinderWiederherstellen(c, tabelle, id, zeit) {
-  for (const [kind, spalte] of TABELLEN[tabelle].kinder || []) {
-    const { rows } = await c.query(`UPDATE ${kind} SET geloescht_am = NULL WHERE ${spalte} = $1 AND geloescht_am = $2 RETURNING id`, [id, zeit])
-    for (const r of rows) await kinderWiederherstellen(c, kind, r.id, zeit)
+async function kinderWiederherstellen(c, tabelle, ids, zeit) {
+  for (const [kind, spalte] of ids.length ? TABELLEN[tabelle].kinder || [] : []) {
+    const { rows } = await c.query(`UPDATE ${kind} SET geloescht_am = NULL WHERE ${spalte} = ANY($1) AND geloescht_am = $2 RETURNING id`, [ids, zeit])
+    await kinderWiederherstellen(c, kind, rows.map(r => r.id), zeit)
   }
 }
 
@@ -447,6 +470,9 @@ export function grenzeFuer(tabelle) {
   return { zeilen: Math.min(GRENZEN.zeilen, t.zeilen ?? Infinity), byte: t.byte ?? GRENZEN.byte }
 }
 
+/** Gerätezeit als Date; null, wenn sie fehlt oder kein Zeitpunkt ist (Schaltsekunde 23:59:60 besteht das Schema, Date kennt sie nicht). */
+const geraetezeit = (s) => { const d = s ? new Date(s) : null; return d && !Number.isNaN(d.getTime()) ? d : null }
+
 async function konfliktMerken(c, ich, tabelle, id, gewinner, daten, geloescht, geraet) {
   await c.query(`INSERT INTO abgleich_konflikt (benutzer_id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, unterlegen_geraet)
     VALUES ($1, $2, $3, $4, $5, $6, $7)`, [ich, tabelle, id, gewinner, JSON.stringify(daten), geloescht, geraet])
@@ -454,9 +480,10 @@ async function konfliktMerken(c, ich, tabelle, id, gewinner, daten, geloescht, g
 }
 
 /** Darf die Person diese eigene Übung im Training nutzen? Die eigene (auch gelöscht) oder eine freigegebene einer anderen Person. */
-async function eigeneSichtbar(c, ich, id) {
-  const { rows: [u] } = await c.query('SELECT benutzer_id, status, geloescht_am FROM eigene_uebung WHERE id = $1', [id])
-  return !!u && (u.benutzer_id === ich || (u.status === 'freigegeben' && !u.geloescht_am))
+async function eigeneSichtbar(c, ich, ids) {
+  if (!ids.length) return new Set()
+  const { rows } = await c.query(`SELECT id FROM eigene_uebung WHERE id = ANY($1) AND (benutzer_id = $2 OR (status = 'freigegeben' AND geloescht_am IS NULL))`, [ids, ich])
+  return new Set(rows.map(r => r.id))
 }
 
 /** Muskeln einer eigenen Übung müssen Begriffe des Katalogs sein (sonst passt weder Filter noch Muskelkarte). */
@@ -491,7 +518,7 @@ function eigeneRegeln(alt, daten, e) {
 async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, buchung = {}) {
   const d = TABELLEN[e.tabelle]
   const spalten = Object.keys(d.spalten)
-  const geraet = e.geaendert_geraet ? new Date(e.geaendert_geraet) : null
+  const geraet = geraetezeit(e.geaendert_geraet)
   let id = e.id
   let alt = (await c.query(`SELECT * FROM ${e.tabelle} WHERE id = $1 FOR UPDATE`, [id])).rows[0]
   if (alt && alt.benutzer_id !== ich) throw new Abgelehnt('abgleich.fremd')
@@ -513,10 +540,10 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
     // Spalten, die die App nur liest (Begründung, Prüfzeit), darf sie mitsenden; sie werden nicht geschrieben.
     if (d.lesen && Object.keys(d.lesen).some(k => k in e.daten)) { e.daten = { ...e.daten }; for (const k of Object.keys(d.lesen)) delete e.daten[k] }
     if (!req.compileValidationSchema(d.schema)(e.daten) || mitNul(e.daten)) throw new Abgelehnt('abgleich.schema')
-    if (e.tabelle === 'eigene_uebung' && Buffer.byteLength(JSON.stringify(e.daten.daten)) > 60000) throw new Abgelehnt('abgleich.schema')
+    if (['eigene_uebung', 'entscheidung'].includes(e.tabelle) && Buffer.byteLength(JSON.stringify(e.daten.daten)) > 60000) throw new Abgelehnt('abgleich.schema')
     // JSON-Felder höchstens 12 Ebenen tief (sonst scheitern Vergleich und PostgreSQL an der Tiefe)
     if (Object.values(d.spalten).some(([typ], i) => typ === 'json' && tiefe(e.daten[Object.keys(d.spalten)[i]]) > 12)) throw new Abgelehnt('abgleich.schema')
-    daten = { ...e.daten }
+    daten = wohlgeformt(e.daten)
     for (const [k, leer] of Object.entries(d.optional || {})) if (!(k in daten)) daten[k] = alt && alt[k] != null ? alt[k] : leer
   } else if (!e.geloescht) throw new Abgelehnt('abgleich.schema')
   if (daten && e.tabelle === 'einheit_uebung' && (daten.uebung_quelle === 'frei') !== (daten.uebung_id === null)) throw new Abgelehnt('abgleich.schema')
@@ -532,6 +559,8 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
 
   // Feste IDs: Profil = eigener Benutzer, Rückmeldung = eigene Übung einer Einheit.
   if (d.festeId === 'benutzer' && id !== ich) throw new Abgelehnt('abgleich.fremd')
+  // Löschen, was es hier nicht gibt (ohne Netz angelegt und wieder gelöscht), ist erledigt, auch wenn die Übung einer Rückmeldung fehlt.
+  if (!alt && !daten) return { status: 'ok', zeile: null }
   if (d.festeId === 'einheit_uebung') {
     const { rows: [u] } = await c.query('SELECT benutzer_id, geloescht_am FROM einheit_uebung WHERE id = $1', [id])
     if (!u) throw new Abgelehnt('abgleich.bezug_fehlt')
@@ -550,15 +579,15 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
     // Eigene Übung: die eigene (auch gelöschte, sie bleibt im Verlauf) oder eine freigegebene einer anderen Person. Ist sie
     // inzwischen zurückgezogen, gelöscht oder unbekannt (z. B. offline aus einem alten Stand gewählt), wird der Eintrag eine
     // freie Aktivität mit demselben Namen: Sätze und Rückmeldung gehen nie verloren, fremde private Übungen bleiben verborgen.
-    if (e.tabelle === 'einheit_uebung' && daten.uebung_quelle === 'eigene' && !(await eigeneSichtbar(c, ich, daten.uebung_id))) {
+    if (e.tabelle === 'einheit_uebung' && daten.uebung_quelle === 'eigene' && !(await eigeneSichtbar(c, ich, [daten.uebung_id])).has(daten.uebung_id)) {
       daten.uebung_quelle = 'frei'; daten.uebung_id = null
     }
     if (e.tabelle === 'vorlage') {
-      for (const b of daten.bloecke) {
-        if (b.art !== 'uebung' || !b.uebung_quelle || b.uebung_quelle === 'frei') continue
-        if (!b.uebung_id || !QUELLE_PASST[b.uebung_quelle].test(b.uebung_id)) throw new Abgelehnt('abgleich.schema')
-        if (b.uebung_quelle === 'eigene' && !(await eigeneSichtbar(c, ich, b.uebung_id))) { b.uebung_quelle = 'frei'; delete b.uebung_id }
-      }
+      const bloecke = daten.bloecke.filter(b => b.art === 'uebung' && b.uebung_quelle && b.uebung_quelle !== 'frei')
+      for (const b of bloecke) if (!b.uebung_id || !QUELLE_PASST[b.uebung_quelle].test(b.uebung_id)) throw new Abgelehnt('abgleich.schema')
+      const eigene = bloecke.filter(b => b.uebung_quelle === 'eigene')
+      const sichtbar = await eigeneSichtbar(c, ich, [...new Set(eigene.map(b => b.uebung_id))])
+      for (const b of eigene) if (!sichtbar.has(b.uebung_id)) { b.uebung_quelle = 'frei'; delete b.uebung_id }
     }
     if (e.tabelle === 'eigene_uebung') await muskelnPruefen(c, [...daten.muskeln_primaer, ...daten.muskeln_sekundaer])
     await bezuegePruefen(c, ich, d, daten)
@@ -585,17 +614,14 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
         geloescht_am = CASE WHEN $4::timestamptz IS NOT NULL THEN $4::timestamptz WHEN $3 THEN COALESCE(geloescht_am, now()) ELSE NULL END
         ${satz.map((k, i) => `, ${k} = $${i + 6}`).join('')} WHERE id = $1 RETURNING *`, werte)
     buchen(alt, z)
-    if (loeschen && !alt.geloescht_am) await kinderLoeschen(c, e.tabelle, id, z.geloescht_am)
-    if (!loeschen && alt.geloescht_am) await kinderWiederherstellen(c, e.tabelle, id, alt.geloescht_am)
+    if (loeschen && !alt.geloescht_am) await kinderLoeschen(c, e.tabelle, [id], z.geloescht_am)
+    if (!loeschen && alt.geloescht_am) await kinderWiederherstellen(c, e.tabelle, [id], alt.geloescht_am)
     return z
   }
 
   const gleich = !!alt && (!!alt.geloescht_am === loeschen) && (!daten || spalten.every(k => kanon(d.spalten[k][0], alt[k]) === kanon(d.spalten[k][0], daten[k])))
   if (e.tabelle === 'eigene_uebung' && !gleich) eigeneRegeln(alt, daten, e)
-  if (!alt) {
-    if (e.geloescht && !daten) return { status: 'ok', zeile: null }
-    return { status: 'ok', zeile: await schreiben() }
-  }
+  if (!alt) return { status: 'ok', zeile: await schreiben() }
   if (gleich) return { status: 'ok', zeile: alt }
   if (alt.version === e.version_basis) return { status: 'ok', zeile: await schreiben() }
   // Neu angelegt auf einem Grabstein (feste IDs: Rückmeldung, Profil; das Gerät kannte die Zeile nicht mehr): kein Konflikt.
@@ -606,9 +632,12 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   const altDaten = ausgabe(e.tabelle, alt).daten
   const vereint = (k) => [...new Set([...(alt[k] || []), ...(daten[k] || [])])].sort()
   if (geraet && (!alt.geaendert_geraet || geraet > alt.geaendert_geraet)) {
+    // Bringt die Vereinigung etwas dazu, was das Gerät nicht geschickt hat, nennt die Antwort den Server als Gewinner: Die App
+    // hält die Zeile sonst für ihre eigene Fassung, und ein noch offenes Formular überschreibt die ergänzte Beschwerde still.
+    const dazu = !!daten && (d.vereinigen || []).some(k => vereint(k).length > (daten[k] || []).length)
     if (daten) for (const k of d.vereinigen || []) daten[k] = vereint(k)
     await konfliktMerken(c, ich, e.tabelle, id, 'geraet', altDaten, !!alt.geloescht_am, alt.geaendert_geraet)
-    return { status: 'konflikt', gewinner: 'geraet', zeile: await schreiben() }
+    return { status: 'konflikt', gewinner: dazu ? 'server' : 'geraet', zeile: await schreiben() }
   }
   await konfliktMerken(c, ich, e.tabelle, id, 'server', daten ?? altDaten, loeschen, geraet)
   // Der Server gewinnt (Prüfbericht S1): Einträge, die nur das Gerät in diesen Listen hatte, kommen in die Zeile des Servers,
@@ -657,7 +686,7 @@ export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') 
       const schluessel = err instanceof Abgelehnt ? err.schluessel : err instanceof RangeError || datenfehler ? 'abgleich.schema' : null
       if (!schluessel) throw err
       if (err instanceof Abgelehnt && err.konflikt?.daten && err.zeile)
-        await konfliktMerken(c, ich, e.tabelle, e.id, 'server', err.konflikt.daten, err.konflikt.geloescht, e.geaendert_geraet ? new Date(e.geaendert_geraet) : null)
+        await konfliktMerken(c, ich, e.tabelle, e.id, 'server', err.konflikt.daten, err.konflikt.geloescht, geraetezeit(e.geaendert_geraet))
       ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: 'abgelehnt', fehler: schluessel, ...(err instanceof Abgelehnt && err.zeile ? { gewinner: 'server' } : {}), zeile: err instanceof Abgelehnt && err.zeile ? ausgabe(e.tabelle, err.zeile) : null }
     }
   }
@@ -674,11 +703,9 @@ const GRENZE = 1000
 export async function aenderungenLesen(db, ich, seit, grenze = GRENZE, tabellen = NAMEN, bereinigt = 0) {
   // Grabsteine bis zu dieser Nummer sind entfernt (aufbewahrung.js): Ein älterer Stand muss alles neu laden (voll). Wer schon
   // ab 0 neu lädt, schickt die Nummer als „bereinigt“ mit und blättert ohne erneutes „voll“ weiter.
-  if (seit > 0) {
-    const { rows: [b] } = await db.query('SELECT bis_nr FROM abgleich_bereinigt WHERE benutzer_id = $1', [ich])
-    const bis = b ? Number(b.bis_nr) : 0
-    if (seit < bis && bereinigt < bis) return { aenderungen: [], stand: 0, mehr: false, voll: true, bereinigt: bis }
-  }
+  const { rows: [b] } = await db.query('SELECT bis_nr FROM abgleich_bereinigt WHERE benutzer_id = $1', [ich])
+  const bis = b ? Number(b.bis_nr) : 0
+  if (seit > 0 && seit < bis && bereinigt < bis) return { aenderungen: [], stand: 0, mehr: false, voll: true, bereinigt: bis }
   const kopf = []
   for (const t of tabellen) {
     const { rows } = await db.query(`SELECT id, aenderung_nr, groesse FROM ${t} WHERE benutzer_id = $1 AND aenderung_nr > $2 ORDER BY aenderung_nr LIMIT $3`, [ich, seit, grenze + 1])
@@ -698,8 +725,10 @@ export async function aenderungenLesen(db, ich, seit, grenze = GRENZE, tabellen 
     alle.push(...rows.map(z => ausgabe(t, z)))
   }
   alle.sort((a, b) => a.aenderung_nr - b.aenderung_nr)
-  // Stand: bis zur letzten Nummer der Seite ist alles da.
-  return { aenderungen: alle, stand: seite.length ? seite.at(-1).nr : seit, mehr: n < kopf.length }
+  // Stand: bis zur letzten Nummer der Seite ist alles da. Auf der letzten Seite mindestens die Nummer, bis zu der Grabsteine
+  // entfernt sind: Sonst läge der neue Stand gleich wieder davor, und die nächste Antwort wäre wieder „voll“.
+  const mehr = n < kopf.length
+  return { aenderungen: alle, stand: mehr ? seite.at(-1).nr : Math.max(seit, bis, seite.at(-1)?.nr ?? 0), mehr }
 }
 
 const ZEILE = {
@@ -714,7 +743,7 @@ export default async function (app) {
 
   app.post('/abgleich', {
     bodyLimit: 4 * 1024 * 1024,
-    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    config: { packen: true, rateLimit: { max: 120, timeWindow: '1 minute' } },
     schema: {
       body: { type: 'object', required: ['seit', 'aenderungen'], additionalProperties: false, properties: {
         seit: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, bereinigt: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, benutzer_id: UUID,
@@ -726,31 +755,34 @@ export default async function (app) {
           tabelle: { type: 'string' }, id: { type: 'string' }, status: { type: 'string' }, fehler: { type: 'string' }, gewinner: { enum: ['geraet', 'server'] }, zeile: { ...ZEILE, type: ['object', 'null'] } } } },
         aenderungen: { type: 'array', items: ZEILE }, stand: { type: 'integer' }, mehr: { type: 'boolean' }, voll: { type: 'boolean' }, bereinigt: { type: 'integer' }, konflikte: { type: 'integer' } } } }
     }
-  }, async (req) => {
+  }, grosseAntwort(async (req) => {
     const ich = req.benutzer.id
     const { seit, aenderungen } = req.body
     // Die Daten auf dem Gerät gehören einem anderen Konto als die Sitzung: nichts schreiben (Wechsel des Kontos am selben Gerät).
     if (req.body.benutzer_id && req.body.benutzer_id !== ich) throw new Fehler(409, 'abgleich.anderes_konto')
     const doppelt = new Set()
     for (const e of aenderungen) { const k = e.tabelle + ':' + e.id; if (doppelt.has(k)) throw new Fehler(400, 'fehler.eingabe'); doppelt.add(k) }
-    return transaktion(pool, async (c) => {
-      await benutzerSperre(c, ich)
+    return fuerPerson(pool, ich, async (c) => {
       const ergebnisse = await korbSchreiben(c, req, ich, aenderungen)
       const r = await aenderungenLesen(c, ich, seit, GRENZE, NAMEN, req.body.bereinigt || 0)
       const { rows: [k] } = await c.query('SELECT count(*)::int AS n FROM abgleich_konflikt WHERE benutzer_id = $1 AND gesehen_am IS NULL', [ich])
       return { ergebnisse, ...r, konflikte: k.n }
     })
-  })
+  }))
 
-  // Unterlegene Fassungen zum Ansehen im Verlauf.
+  // Unterlegene Fassungen zum Ansehen im Verlauf: die neuesten, höchstens 100 und KONFLIKTE_BYTE (mindestens eine); die App lädt
+  // nach „gesehen“ neu und bekommt dann die nächsten.
   app.get('/ich/konflikte', {
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
     schema: { response: { 200: { type: 'array', items: { type: 'object', properties: {
       id: { type: 'string' }, tabelle: { type: 'string' }, zeile_id: { type: 'string' }, gewinner: { type: 'string' },
       unterlegen: { type: 'object', additionalProperties: true }, unterlegen_geloescht: { type: 'boolean' },
       unterlegen_geraet: { type: ['string', 'null'], format: 'date-time' }, erstellt_am: { type: 'string', format: 'date-time' } } } } } }
-  }, async (req) => (await pool.query(
-    `SELECT id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, unterlegen_geraet, erstellt_am FROM abgleich_konflikt
-      WHERE benutzer_id = $1 AND gesehen_am IS NULL ORDER BY erstellt_am DESC LIMIT 100`, [req.benutzer.id])).rows)
+  }, grosseAntwort(async (req) => (await pool.query(
+    `SELECT id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, unterlegen_geraet, erstellt_am FROM (
+       SELECT k.*, octet_length(unterlegen::text) AS byte, sum(octet_length(unterlegen::text)) OVER (ORDER BY erstellt_am DESC, id DESC) AS bis_hier
+         FROM abgleich_konflikt k WHERE benutzer_id = $1 AND gesehen_am IS NULL ORDER BY erstellt_am DESC, id DESC LIMIT 100) x
+      WHERE bis_hier - byte < $2 ORDER BY erstellt_am DESC, id DESC`, [req.benutzer.id, GRENZEN.ansicht.byte])).rows))
 
   app.post('/ich/konflikte/gesehen', {
     schema: { body: { type: 'object', required: ['ids'], additionalProperties: false, properties: { ids: { type: 'array', maxItems: 100, items: UUID } } } }
@@ -763,7 +795,7 @@ export default async function (app) {
 
   // Admins sehen Profil, Fortschritt und Trainingsdaten aller Benutzer (Anforderungen „Admin sieht alles“); jeder Blick steht im Protokoll.
   app.get('/benutzer/:id/daten', {
-    config: { recht: 'admin' },
+    config: { recht: 'admin', packen: true },
     schema: { params: { type: 'object', required: ['id'], properties: { id: UUID } } }
   }, async (req) => {
     const id = req.params.id
@@ -777,8 +809,10 @@ export default async function (app) {
       ergebnis[t] = rows.map(z => ausgabe(t, z))
       ergebnis.anzahl[t] = (await pool.query(`SELECT count(*)::int AS n FROM ${t} WHERE benutzer_id = $1 AND geloescht_am IS NULL`, [id])).rows[0].n
     }
-    ergebnis.konflikte = (await pool.query(`SELECT id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, erstellt_am, gesehen_am
-      FROM abgleich_konflikt WHERE benutzer_id = $1 ORDER BY erstellt_am DESC LIMIT 200`, [id])).rows
+    ergebnis.konflikte = (await pool.query(`SELECT id, tabelle, zeile_id, gewinner, unterlegen, unterlegen_geloescht, erstellt_am, gesehen_am FROM (
+        SELECT k.*, octet_length(unterlegen::text) AS byte, sum(octet_length(unterlegen::text)) OVER (ORDER BY erstellt_am DESC, id DESC) AS bis_hier
+          FROM abgleich_konflikt k WHERE benutzer_id = $1 ORDER BY erstellt_am DESC, id DESC LIMIT 200) x
+      WHERE bis_hier - byte < $2 ORDER BY erstellt_am DESC, id DESC`, [id, GRENZEN.ansicht.byte])).rows
     await protokoll(pool, req.benutzer.id, 'benutzer.daten_angesehen', id)
     return ergebnis
   })

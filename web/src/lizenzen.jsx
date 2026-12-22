@@ -10,6 +10,7 @@ import schriftLizenz from '../schrift/Manrope-Lizenz.txt' with { type: 'text' }
 import preactLizenz from '../../node_modules/preact/LICENSE' with { type: 'text' }
 import { t } from './sprache.js'
 import { bloecke } from './nennungen.js'
+import { Abschnitt, Buehne, Rollend, Seite } from './seite.jsx'
 
 /** Nur Links ins Netz werden Links; Pfade im Repo (README.md, docs/…) bleiben Text, die Seite zeigt die Lizenzen selbst. */
 const extern = (url) => /^https:\/\/[^\s]+$/.test(url)
@@ -35,10 +36,10 @@ function Block({ b }) {
   if (b.art === 'h2') return <h2>{inline(b.text)}</h2>
   if (b.art === 'h3') return <h3>{inline(b.text)}</h3>
   if (b.art === 'p') return <p>{inline(b.text)}</p>
-  return <div class="tabelle"><table>
+  return <Rollend klasse="tabelle"><table>
     <thead><tr>{b.kopf.map((k, i) => <th key={i} scope="col">{inline(k)}</th>)}</tr></thead>
     <tbody>{b.zeilen.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody>
-  </table></div>
+  </table></Rollend>
 }
 
 /** Erlaubnistext der MIT-Lizenz (ab „Permission is hereby granted“) aus LICENSE. */
@@ -50,15 +51,12 @@ const BIBLIOTHEKEN = [
 
 export function Lizenzen() {
   const teile = bloecke(nennungen)
-  return <div class="lizenzen">
-    {teile.map((b, i) => <Block key={i} b={b} />)}
-    <h2>{t('lizenzen.mit')}</h2>
-    <pre class="lizenztext">{lizenz}</pre>
-    <details>
-      <summary>{t('lizenzen.ofl')}</summary>
-      <pre class="lizenztext">{schriftLizenz}</pre>
-    </details>
-    <h2>{t('lizenzen.bibliotheken')}</h2>
-    {BIBLIOTHEKEN.map(([name, text]) => <details key={name}><summary>{name}</summary><pre class="lizenztext">{text}</pre></details>)}
-  </div>
+  return <Seite titel={t('nav.lizenzen')} zurueck="mehr">
+    <Buehne><h1 class="ansage">{t('lizenzen.text')}</h1></Buehne>
+    <div class="weiteres lizenzen">
+      <div class="fliess">{teile.map((b, i) => <Block key={i} b={b} />)}</div>
+      <Abschnitt titel={t('lizenzen.mit')}><pre class="lizenztext">{lizenz}</pre></Abschnitt>
+      <Abschnitt titel={t('lizenzen.bibliotheken')}>{[[t('lizenzen.ofl'), schriftLizenz], ...BIBLIOTHEKEN].map(([name, text]) => <details key={name}><summary>{name}</summary><div class="auf-inhalt"><pre class="lizenztext">{text}</pre></div></details>)}</Abschnitt>
+    </div>
+  </Seite>
 }

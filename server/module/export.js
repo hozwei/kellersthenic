@@ -14,6 +14,7 @@ import { t } from '../sprache.js'
 import { ausgabe, MESSGRUPPEN } from './abgleich.js'
 import { protokoll } from './sitzung.js'
 import { lokal, zoneGueltig } from '../../gemeinsam/coach/zeit.js'
+import { umfang } from '../../gemeinsam/umfang.js'
 import { achse, fortschrittWorte, hoehepunktAufloesen, hoehepunktFuer, KURVENFARBEN, messGruppe, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
 
 const BEREICHE = ['profil', 'training', 'fortschritt', 'tests', 'ziele', 'eigene']
@@ -43,8 +44,8 @@ export const EXPORT_GRENZEN = { zeilen: 50_000, byte: 24 * 1024 * 1024, seite: 5
  * Ziele, Vorlagen, eigene Übungen und Profil liest der Export immer ganz.
  */
 function vorfilter(tab, zr, n) {
-  // Vom Zustand des Coachs nur der Beginn nach einer Pause (Wiedereinstieg im Rückblick, Paket E2)
-  if (tab === 'coach_zustand') return { bedingung: `AND schluessel = 'abschnitt'`, werte: [] }
+  // Vom Zustand des Coachs nur der Beginn nach einer Pause (Wiedereinstieg im Rückblick, Paket E2), Favoriten und Übungsnotizen
+  if (tab === 'coach_zustand') return { bedingung: `AND schluessel ~ '^(abschnitt$|favorit:|notiz:)'`, werte: [] }
   if (!zr) return { bedingung: '', werte: [] }
   const zeit = (spalte) => `AND ($${n}::timestamptz IS NULL OR ${spalte} >= $${n}) AND ($${n + 1}::timestamptz IS NULL OR ${spalte} < $${n + 1})`
   const einheiten = `SELECT e.id FROM einheit e WHERE e.benutzer_id = $1 AND e.geloescht_am IS NULL ${zeit('e.begonnen_am')}`
@@ -128,16 +129,39 @@ function zeitText(iso, zone) {
 const tagText = (tag) => { if (!tag) return null; const [j, m, d] = tag.split('-'); return `${d}.${m}.${j}` }
 
 /** Dateien der gewählten Bereiche für einen Zeitraum. */
-export function csvDateien(z, { bereiche, von, bis, zone }) {
+/** Eingetragene Sätze je Übung der Einheit. */
+function jeUebung(satz) {
+  const m = new Map()
+  for (const s of satz) { const l = m.get(s.daten.einheit_uebung_id); if (l) l.push(s.daten); else m.set(s.daten.einheit_uebung_id, [s.daten]) }
+  return m
+}
+
+/** Favoriten und Notizen je Übung aus coach_zustand: Kennung → {favorit, notiz}. */
+function vorlieben(zeilen) {
+  const m = new Map()
+  for (const { daten: { schluessel, daten } } of zeilen || []) {
+    const [art, id] = schluessel.split(/:(.*)/)
+    if (art === 'favorit' ? !daten?.ab || daten.aus : art !== 'notiz' || !daten?.text) continue
+    m.set(id, { ...m.get(id), ...(art === 'notiz' ? { notiz: daten.text } : { favorit: true }) })
+  }
+  return m
+}
+
+/** namen: Kennung → Name der Katalog-Übungen (für Favoriten und Notizen ohne Training). */
+export function csvDateien(z, { bereiche, von, bis, zone, namen = new Map() }) {
   const tag = (iso) => lokal(iso, zone).datum
   const im = (iso) => (!von || tag(iso) >= von) && (!bis || tag(iso) <= bis)
   const imTag = (d) => (!von || d >= von) && (!bis || d <= bis)
   const f = {}
   const einheiten = z.einheit.filter(e => im(e.daten.begonnen_am))
   const eMap = new Map(einheiten.map(e => [e.id, e.daten]))
-  const uebungen = z.einheit_uebung.filter(u => eMap.has(u.daten.einheit_id))
+  // Reihenfolge wie im Training: Beginn der Einheit, Übung, Satz (gelesen wird nach der letzten Änderung)
+  const nach = (...k) => (a, b) => { const x = k.map(f => f(a)), y = k.map(f => f(b)); for (let i = 0; i < k.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0 }
+  const beginn = (u) => eMap.get(u.daten.einheit_id).begonnen_am
+  const uebungen = z.einheit_uebung.filter(u => eMap.has(u.daten.einheit_id)).sort(nach(beginn, u => u.daten.einheit_id, u => u.daten.reihenfolge))
+  const platz = new Map(uebungen.map((u, i) => [u.id, i]))
   const uMap = new Map(uebungen.map(u => [u.id, u.daten]))
-  const rm = new Map(z.rueckmeldung.map(r => [r.id, r.daten.wert]))
+  const rm = new Map(z.rueckmeldung.map(r => [r.id, r.daten.wert])), saetzeJe = jeUebung(z.satz)
   if (bereiche.includes('profil')) {
     const p = z.profil[0]?.daten || {}
     f['profil.csv'] = csv(['geburtsjahr', 'groesse_cm', 'erfahrung', 'bouldern', 'einschraenkungen', 'beschwerden', 'auflagen', 'notiz', 'messwerte', 'hoehepunkte'],
@@ -152,12 +176,19 @@ export function csvDateien(z, { bereiche, von, bis, zone }) {
     f['einheiten.csv'] = csv(['einheit_id', 'begonnen_am', 'beendet_am', 'name', 'quelle', 'vorlage_version', 'ort', 'katalogstand', 'notiz'],
       einheiten.sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? -1 : 1)).map(({ id, daten: e }) =>
         [id, zeitText(e.begonnen_am, zone), zeitText(e.beendet_am, zone), e.name, t('export.quelle.' + e.quelle), e.vorlage_version ?? null, e.ort_id, e.katalogstand, e.notiz]))
-    f['uebungen.csv'] = csv(['uebung_eintrag_id', 'einheit_id', 'begonnen_am', 'reihenfolge', 'name', 'uebung_quelle', 'uebung_id', 'soll', 'rueckmeldung', 'ausgelassen', 'notiz'],
-      uebungen.map(({ id, daten: u }) => [id, u.einheit_id, zeitText(eMap.get(u.einheit_id).begonnen_am, zone), u.reihenfolge, u.name, t('export.uebung_quelle.' + u.uebung_quelle),
-        u.uebung_id, u.soll, rm.has(id) ? t('export.rm.' + rm.get(id)) : null, !!u.heute?.ausgelassen, u.notiz]))
+    // Geleisteter Umfang je Übung nach derselben Regel wie Verlauf und Kurven (gemeinsam/umfang.js)
+    f['uebungen.csv'] = csv(['uebung_eintrag_id', 'einheit_id', 'begonnen_am', 'reihenfolge', 'name', 'uebung_quelle', 'uebung_id', 'soll', 'rueckmeldung', 'ausgelassen', 'notiz', 'saetze', 'wiederholungen', 'dauer_s', 'last_kg', 'umfang'],
+      uebungen.map(({ id, daten: u }) => {
+        const m = umfang(u.soll, saetzeJe.get(id), rm.get(id))
+        return [id, u.einheit_id, zeitText(eMap.get(u.einheit_id).begonnen_am, zone), u.reihenfolge, u.name, t('export.uebung_quelle.' + u.uebung_quelle),
+          u.uebung_id, u.soll, rm.has(id) ? t('export.rm.' + rm.get(id)) : null, !!u.heute?.ausgelassen, u.notiz,
+          m?.saetze ?? null, m?.wdh ?? null, m?.dauer_s ?? null, m?.last ?? null, m ? t('export.umfang.' + m.quelle) : null]
+      }))
     f['saetze.csv'] = csv(['uebung_eintrag_id', 'uebung', 'nr', 'seite', 'wiederholungen', 'last_kg', 'dauer_s', 'strecke_m', 'erledigt_am'],
-      z.satz.filter(s => uMap.has(s.daten.einheit_uebung_id)).map(({ daten: s }) =>
+      z.satz.filter(s => uMap.has(s.daten.einheit_uebung_id)).sort(nach(s => platz.get(s.daten.einheit_uebung_id), s => s.daten.nr, s => s.daten.seite ?? '')).map(({ daten: s }) =>
         [s.einheit_uebung_id, uMap.get(s.einheit_uebung_id).name, s.nr, s.seite ? t('export.seite.' + s.seite) : null, s.wiederholungen, s.last_kg, s.dauer_s, s.strecke_m, zeitText(s.erledigt_am, zone)]))
+    const eigen = new Map(z.eigene_uebung.map(e => [e.id, e.daten.name]))
+    f['favoriten_notizen.csv'] = csv(['uebung_id', 'name', 'favorit', 'notiz'], [...vorlieben(z.coach_zustand)].sort().map(([id, v]) => [id, namen.get(id) ?? eigen.get(id) ?? null, !!v.favorit, v.notiz ?? null]))
     const zielName = new Map(z.ziel.map(({ id, daten: x }) => [id, x.text || t('export.zielart.' + x.art)]))
     f['vorlagen.csv'] = csv(['name', 'art', 'fassung', 'ziel', 'entwurf', 'uebungen', 'notiz'],
       z.vorlage.map(({ daten: v }) => [v.name, v.art, v.fassung ?? 1, v.ziel_id ? zielName.get(v.ziel_id) ?? null : null, v.entwurf, v.bloecke.filter(b => b.art === 'uebung').map(b => b.name), v.notiz]))
@@ -177,10 +208,10 @@ export function csvDateien(z, { bereiche, von, bis, zone }) {
           t('export.teststatus.' + x.status), x.bedingungen, x.notiz]))
   }
   if (bereiche.includes('ziele')) {
-    // Paket E1 (0012): Ausgangswert, Erfolge (Datum, Kriterium, Ausgangswert) und Beginn von „Andere Vorbereitung“
-    f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss', 'ausgangswert', 'erfolge', 'vorbereitung_ab'],
+    // Paket E1 (0012): Ausgangswert, Erfolge (Datum, Kriterium, Ausgangswert) und Beginn von „Andere Vorbereitung“; 0015: Zielübung
+    f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss', 'ausgangswert', 'erfolge', 'vorbereitung_ab', 'uebung_id', 'uebung'],
       z.ziel.map(({ daten: x }) => [t('export.zielart.' + x.art), x.text, x.beobachtung, x.fokus, x.rang, x.aktiv, zeitText(x.abschluss, zone), x.ausgangswert ?? null,
-        (x.erfolge || []).map(e => [zeitText(e.am, zone), e.kriterium, e.ausgangswert].filter(Boolean).join(' – ')).join(' | ') || null, zeitText(x.vorbereitung_ab ?? null, zone)]))
+        (x.erfolge || []).map(e => [zeitText(e.am, zone), e.kriterium, e.ausgangswert].filter(Boolean).join(' – ')).join(' | ') || null, zeitText(x.vorbereitung_ab ?? null, zone), x.uebung_id ?? null, x.uebung_id ? namen.get(x.uebung_id) ?? null : null]))
     f['sporttage.csv'] = csv(['datum', 'art', 'name', 'beginn', 'ende', 'status', 'intensitaet', 'notiz', 'bereiche'],
       z.sporttag.filter(s => imTag(s.daten.datum)).sort((a, b) => (a.daten.datum < b.daten.datum ? -1 : 1)).map(({ daten: s }) =>
         [tagText(s.datum), s.art, s.name, zeitText(s.beginn, zone), zeitText(s.ende, zone), s.status, s.intensitaet, s.notiz, s.bereiche || []]))
@@ -256,8 +287,11 @@ function kurve(doc, { x, y, b, h, titel, einheit, reihen, zone }) {
   }
 }
 
+/** Gibt den Event-Loop in langen Schleifen etwa alle 25 ms frei, damit andere Anfragen weiterlaufen. */
+const freigeben = () => { let seit = performance.now(); return async () => { if (performance.now() - seit > 25) { await new Promise(r => setImmediate(r)); seit = performance.now() } } }
 /** Einfache Tabelle mit Kopf, Seitenumbruch und wiederholtem Kopf. spalten: [[Kopf, Breite, rechts?]] */
-function tabelle(doc, spalten, zeilen) {
+async function tabelle(doc, spalten, zeilen) {
+  const luft = freigeben()
   const x0 = doc.page.margins.left
   const kopf = () => {
     let x = x0
@@ -272,6 +306,7 @@ function tabelle(doc, spalten, zeilen) {
   kopf()
   doc.font('normal').fontSize(8.5).fillColor(TEXT)
   for (const z of zeilen) {
+    await luft()
     const hoehe = Math.max(...z.map((v, i) => doc.heightOfString(String(v ?? ''), { width: spalten[i][1] - 4 })))
     if (doc.y + hoehe > doc.page.height - doc.page.margins.bottom - 10) { doc.addPage(); kopf(); doc.font('normal').fontSize(8.5).fillColor(TEXT) }
     const y = doc.y
@@ -301,6 +336,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   schriften(doc)
   const breite = doc.page.width - 100
   const heute = lokal(new Date().toISOString(), zone).datum
+  const luft = freigeben()
   // Kopf: Band in Indigo mit Lila-Akzent
   doc.rect(0, 0, doc.page.width, 92).fill(INDIGO)
   doc.rect(0, 92, doc.page.width, 4).fill(LILA)
@@ -333,7 +369,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
     const teile = [w && t('export.fortschritt.mit_werten', { text: t('export.fortschritt.' + w.schluessel, w.werte), a: zahlDe(f.erster.wert), am_a: tagText(f.erster.tag), b: zahlDe(f.letzter.wert), am_b: tagText(f.letzter.tag), einheit: einheitText(f) }),
       s && t('export.fortschritt.seit_start', { text: t('export.fortschritt.' + s.schluessel, s.werte), am: tagText(f.start.tag), a: zahlDe(f.start.wert), einheit: einheitText(f) })].filter(Boolean)
     return teile.length ? t('export.fortschritt.zeile', { name: f.name, text: teile.join('; '),
-      bedingung: f.last_kg !== null ? t('export.fortschritt.mit_last', { kg: zahlDe(f.last_kg), saetze: f.saetze }) : t('export.fortschritt.ohne_last', { saetze: f.saetze }) }) : null
+      bedingung: t('export.fortschritt.' + (f.last_kg !== null ? 'mit_last' : 'ohne_last') + (f.saetze === 1 ? '_eins' : ''), { kg: zahlDe(f.last_kg), saetze: f.saetze }) }) : null
   }
   // Höhepunkt: Text bei jeder Anzeige aus dem aktuellen Stand; ohne Bezug (korrigiert, gelöscht) entfällt er
   const hp = hoehepunktFuer(z, { von, bis, heute })
@@ -349,7 +385,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   if (hat('ziele')) {
     doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.gelungen'))
     doc.font('normal').fontSize(9.5).fillColor(TEXT)
-    if (r.erreichte_ziele.length) for (const g of r.erreichte_ziele) doc.text('• ' + t('export.pdf.ziel_erreicht', { ziel: g.text || t('export.zielart.' + g.art), am: tagText(lokal(g.am, zone).datum) }))
+    if (r.erreichte_ziele.length) for (const g of r.erreichte_ziele) { await luft(); doc.text('• ' + t('export.pdf.ziel_erreicht', { ziel: g.text || t('export.zielart.' + g.art), am: tagText(lokal(g.am, zone).datum) })) }
     else doc.fillColor(LEISE).text(t('export.pdf.kein_ziel'))
     doc.moveDown(0.5)
   }
@@ -363,7 +399,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   if (hat('tests')) doc.font('fett').fontSize(10).fillColor(TEXT).text(t('export.pdf.veraendert'))
   if (hat('tests') && r.tests.length) {
     doc.moveDown(0.2)
-    tabelle(doc, [[t('export.spalte.test'), 150], [t('export.pdf.erster'), 90, true], [t('export.pdf.letzter'), 90, true], [t('export.pdf.veraenderung'), 80, true], [t('export.pdf.seit_start'), 85, true]],
+    await tabelle(doc, [[t('export.spalte.test'), 150], [t('export.pdf.erster'), 90, true], [t('export.pdf.letzter'), 90, true], [t('export.pdf.veraenderung'), 80, true], [t('export.pdf.seit_start'), 85, true]],
       r.tests.map(x => {
         const e = testEinheit(x)
         const w = (p) => (p ? `${testWert(x, p.wert)} (${tagText(p.tag)})` : '–')
@@ -407,6 +443,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   if (!kurven.length && (hat('training') || hat('fortschritt') || hat('tests') || koerper)) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.keine_kurven'))
   const kb2 = (breite - 16) / 2, kh = 130
   for (let i = 0; i < kurven.length; i += 2) {
+    await luft()
     if (doc.y + kh > doc.page.height - 50) doc.addPage()
     const y = doc.y
     kurve(doc, { x: 50, y, b: kb2, h: kh, zone, ...kurven[i] })
@@ -420,10 +457,10 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   if (hat('training') && !einheiten.length) doc.font('normal').fontSize(9.5).fillColor(LEISE).text(t('export.pdf.kein_verlauf'))
   else if (hat('training')) {
     const uIds = new Map()
-    for (const u of z.einheit_uebung) uIds.set(u.daten.einheit_id, (uIds.get(u.daten.einheit_id) || []).concat(u.id))
-    const satzZahl = new Map()
-    for (const s of z.satz) satzZahl.set(s.daten.einheit_uebung_id, (satzZahl.get(s.daten.einheit_uebung_id) || 0) + 1)
-    tabelle(doc, [[t('export.spalte.begonnen_am'), 95], [t('export.spalte.name'), 200], [t('export.spalte.quelle'), 80], [t('export.pdf.uebungen'), 60, true], [t('export.pdf.saetze'), 60, true]],
+    for (const u of z.einheit_uebung) { const l = uIds.get(u.daten.einheit_id); if (l) l.push(u.id); else uIds.set(u.daten.einheit_id, [u.id]) }
+    const saetzeJe = jeUebung(z.satz), rm = new Map(z.rueckmeldung.map(r => [r.id, r.daten.wert]))
+    const satzZahl = new Map(z.einheit_uebung.map(u => [u.id, umfang(u.daten.soll, saetzeJe.get(u.id), rm.get(u.id))?.saetze || 0]))
+    await tabelle(doc, [[t('export.spalte.begonnen_am'), 95], [t('export.spalte.name'), 200], [t('export.spalte.quelle'), 80], [t('export.pdf.uebungen'), 60, true], [t('export.pdf.saetze'), 60, true]],
       einheiten.map(e => [zeitText(e.daten.begonnen_am, zone), e.daten.name || t('export.pdf.frei'), t('export.quelle.' + e.daten.quelle),
         (uIds.get(e.id) || []).length, (uIds.get(e.id) || []).reduce((a, id) => a + (satzZahl.get(id) || 0), 0)]))
   }
@@ -431,12 +468,12 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   if (reihen.length && hat('fortschritt')) {
     abschnitt(doc, t('export.pdf.fortschritt'))
     const menge = (p) => [p.wdh !== null ? zahlDe(p.wdh) + ' ' + t('export.pdf.wdh') : null, p.dauer_s !== null ? zahlDe(p.dauer_s) + ' s' : null, p.last_max !== null ? zahlDe(p.last_max) + ' kg' : null].filter(Boolean).join(' · ') || '–'
-    tabelle(doc, [[t('export.spalte.uebung'), 175], [t('export.spalte.termine'), 50, true], [t('export.pdf.erster'), 135], [t('export.pdf.letzter'), 135]],
+    await tabelle(doc, [[t('export.spalte.uebung'), 175], [t('export.spalte.termine'), 50, true], [t('export.pdf.erster'), 135], [t('export.pdf.letzter'), 135]],
       reihen.map(u => [u.name, u.punkte.length, tagText(u.punkte[0].tag) + ': ' + menge(u.punkte[0]), u.punkte.length > 1 ? tagText(u.punkte.at(-1).tag) + ': ' + menge(u.punkte.at(-1)) : '–']))
   }
   if (hat('eigene') && z.eigene_uebung.length) {
     abschnitt(doc, t('export.pdf.eigene'))
-    tabelle(doc, [[t('export.spalte.name'), 150], [t('export.spalte.status'), 70], [t('export.spalte.muskeln_primaer'), 115], [t('export.spalte.phasen'), 160]],
+    await tabelle(doc, [[t('export.spalte.name'), 150], [t('export.spalte.status'), 70], [t('export.spalte.muskeln_primaer'), 115], [t('export.spalte.phasen'), 160]],
       z.eigene_uebung.map(({ daten: e }) => [e.name, t('export.status.' + e.status), e.muskeln_primaer.join(', '),
         (e.daten.phasen || []).map(p => `${p.nr}. ${p.phase}${p.atmung ? ' (' + p.atmung + ')' : ''}`).join('\n') || '–']))
   }
@@ -444,14 +481,15 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
     const m = z.messwert.filter(x => { const d = lokal(x.daten.gemessen_am, zone).datum; return !x.daten.ausgeblendet && gruppen.includes(messGruppe(x.daten.art)) && (!von || d >= von) && (!bis || d <= bis) })
     if (m.length) {
       abschnitt(doc, t('export.pdf.messwerte'))
-      tabelle(doc, [[t('export.spalte.gemessen_am'), 95], [t('export.spalte.art'), 170], [t('export.spalte.wert'), 70, true], [t('export.spalte.bedingung'), 160]],
+      await tabelle(doc, [[t('export.spalte.gemessen_am'), 95], [t('export.spalte.art'), 170], [t('export.spalte.wert'), 70, true], [t('export.spalte.bedingung'), 160]],
         m.sort((a, b) => (a.daten.gemessen_am < b.daten.gemessen_am ? 1 : -1)).map(x => [zeitText(x.daten.gemessen_am, zone), messName(x.daten), zahlDe(x.daten.wert) + ' ' + x.daten.einheit, x.daten.bedingung || '–']))
       // Einzelmessung je Stelle: nur Ausgangswert (07_Entwicklung §4)
       // Einzelmessung je Stelle: Ausgangswert nur, wenn es überhaupt nur diese gibt (ganzer Verlauf gelesen); sonst Stand
       const einzeln = messReihen(z, { zone, von, bis, gruppen, vollstaendig: !von }).filter(x => x.punkte.length === 1)
       const ausgang = einzeln.filter(x => x.ausgangswert), stand = einzeln.filter(x => !x.ausgangswert)
-      if (ausgang.length) doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.ausgangswert', { liste: ausgang.map(messName).join(', ') }), 50)
-      if (stand.length) doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.stand_jahr', { liste: stand.map(messName).join(', ') }), 50)
+      const namen = async (schluessel, liste) => { for (let i = 0; i < liste.length; i += 200) { await luft(); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t(schluessel, { liste: liste.slice(i, i + 200).map(messName).join(', ') }), 50) } }
+      await namen('export.fortschritt.ausgangswert', ausgang)
+      await namen('export.fortschritt.stand_jahr', stand)
     } else if (!gruppen.length) { doc.moveDown(1); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.fortschritt.koerper_aus'), 50) }
   } else if (hat('profil')) { doc.moveDown(1); doc.font('normal').fontSize(8.5).fillColor(LEISE).text(t('export.pdf.ohne_koerperdaten'), 50) }
   // Fußzeile auf jeder Seite
@@ -467,7 +505,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
 const testName = (test) => t('export.test.' + test.replace(/^zusatz_.*/, 'zusatz'), { karte: test.slice(7) })
 /** Name einer Testreihe mit Seite und Variante; Einheit in Worten; A2 mit 0 kg heißt „ohne Zusatzscheiben“. */
 const MERK_AUSWAHL = ['zaehlweise', 'endregel']
-const merkWert = (k, v) => (typeof v === 'number' ? zahlDe(v) : MERK_AUSWAHL.includes(k) ? t('export.wert.' + k + '.' + v) : String(v))
+const merkWert = (k, v) => (typeof v === 'number' ? zahlDe(v) : k === 'aufbau' ? tagText(v) : MERK_AUSWAHL.includes(k) ? t('export.wert.' + k + '.' + v) : String(v))
 const merkText = (x) => (x.merkmale || []).filter(([k]) => k !== 'variante').map(([k, v]) => t('export.feld.' + k) + ' ' + merkWert(k, v)).join(', ')
 const testTitel = (x) => testName(x.test) + (x.seite ? ' ' + t('export.seite.' + x.seite) : '') + (x.variante ? ' · ' + t('export.var.' + x.variante) : '') + (merkText(x) ? ' · ' + merkText(x) : '')
 const testEinheit = (x) => (x.einheit ? ' ' + t('export.einheit.' + x.einheit) : '')
@@ -515,7 +553,7 @@ export default async function (app) {
   // Ein Export zur Zeit (Prüfbericht S3): Lesen, Bauen und Packen laufen nacheinander, damit nie mehrere große Exporte
   // zugleich im Speicher liegen; je Person gilt die Menge aus EXPORT_GRENZEN.
   app.get('/export/csv', { config: grenze, schema: { querystring: ABFRAGE } }, async (req, reply) => {
-    const o = optionen(req)
+    const o = { ...optionen(req), namen: new Map((await app.katalogBestand.liste()).map(u => [u.id, u.name])) }
     const personen = await zielBenutzer(app, req)
     const gepackt = await nacheinander('export', async () => {
       const dateien = {}

@@ -39,8 +39,8 @@ function griffLage(figur){
   })
 }
 
-export async function szene(id,figur){
-  const {glb}=await clip(id,figur,'L')
+export async function szene(id,figur,seiteFilm='L'){
+  const {glb}=await clip(id,figur,seiteFilm)
   const {scene,animations}=await new GLTFLoader().parseAsync(glb,'')
   const aus=new T.Scene()
   aus.name=scene.name
@@ -61,7 +61,7 @@ export async function szene(id,figur){
   const zeiten=animations[0].tracks.find(t=>t.name==='root.position').times
   const mixer=new T.AnimationMixer(aus)
   mixer.clipAction(animations[0]).play()
-  const lagen=griffLage(roh).map(({seite,lokal},i)=>{
+  const lagen=griffLage(roh).filter(({seite})=>!['kh_wade_knie','kh_konzentration','kh_presse_ein','kh_presse_halb','kh_wade_wand','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_strecken_ein'].includes(id)||seite===seiteFilm).map(({seite,lokal},i)=>{
     const kopie=vorlagen[i].clone(true)
     kopie.name='Kurzhantel_'+seite
     huelle.add(kopie)

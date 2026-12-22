@@ -3,7 +3,7 @@
   "typ": "Fiktive Prüffälle für das Fachkonzept, kein ausführbares Trainingsprogramm",
   "bezug": "08_Entscheidungsablauf.md",
   "belastung": "05_Belastungsregeln.json",
-  "regelversion": "1.7",
+  "regelversion": "1.8",
   "annahmen": [
     "Jeder Fall ist unabhängig. Nur die genannte Entscheidung prüfen. Sonstige Voraussetzungen sind in diesem Beispiel erfüllt.",
     "Zeit in ganzen Minuten, sofern nicht anders angegeben. Alle Daten beziehen sich auf das aktive Profil.",

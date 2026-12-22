@@ -22,5 +22,7 @@ declare module 'fastify' {
     recht?: 'oeffentlich' | 'angemeldet' | 'admin' | 'verbindung'
     trotzPasswortPflicht?: boolean
     trotzTotpPflicht?: boolean
+    /** Große Antwort packen; nie für Antworten mit Geheimnissen (server/packen.js) */
+    packen?: boolean
   }
 }

@@ -3,6 +3,8 @@ import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 
 const hier = fileURLToPath(new URL('.', import.meta.url))
 const dist = hier + 'dist/'
@@ -36,12 +38,24 @@ const css = (await readFile(hier + 'stil.css', 'utf8')).replace('./schrift/Manro
 const stilName = `stil.${kurz(css)}.css`
 await writeFile(dist + stilName, css)
 await copyFile(hier + 'icon.svg', dist + 'icon.svg')
+// PNG-Symbole der installierten App (werkzeuge/symbole.py): iOS nimmt kein SVG, Android braucht eines mit sicherer Zone
+await mkdir(dist + 'symbole', { recursive: true })
+for (const n of await readdir(hier + 'symbole')) if (n.endsWith('.png')) await copyFile(hier + 'symbole/' + n, dist + 'symbole/' + n)
 await copyFile(hier + 'schrift/Manrope-Lizenz.txt', dist + 'schrift/Manrope-Lizenz.txt')
 await copyFile(hier + 'app.webmanifest', dist + 'app.webmanifest')
 const html = (await readFile(hier + 'index.html', 'utf8')).replace('%APP%', appName).replace('%STIL%', stilName)
 await writeFile(dist + 'index.html', html)
-// Service Worker: legt die Seite und alle App-Dateien beim Einrichten ab; die Version ändert sich mit jeder App-Datei.
+// Service Worker: legt die Seite und alle App-Dateien beim Einrichten ab; die Version ändert sich mit jeder App-Datei und mit jeder
+// Fassung der App: Die App startet mit der abgelegten Seite samt deren Kopfzeilen (CSP), eine neue Fassung legt sie neu ab.
+const fassung = JSON.parse(await readFile(hier + '../package.json', 'utf8')).version
 const kern = ['/', '/' + appName, '/' + stilName, '/schrift/' + schriftName, '/icon.svg', '/app.webmanifest']
-const sw = (await readFile(hier + 'sw.js', 'utf8')).replace("'@KERN@'", JSON.stringify(kern)).replace('@VERSION@', kurz(Buffer.from(kern.join() + html)))
+const sw = (await readFile(hier + 'sw.js', 'utf8')).replace("'@KERN@'", JSON.stringify(kern)).replace('@VERSION@', kurz(Buffer.from(kern.join() + html + fassung)))
 await writeFile(dist + 'sw.js', sw)
+// Texte zusätzlich gepackt ablegen (.br, .gz); der Server gibt die passende Fassung aus (server/app.js, preCompressed). Gepackt wird
+// so nur einmal beim Bau, dafür mit der besten Stufe. Brotli bieten Browser nur über https an, gzip immer. Die Schrift ist schon gepackt.
+for (const name of (await readdir(dist, { recursive: true })).filter(n => /\.(js|css|html|svg|webmanifest|txt)$/.test(n))) {
+  const roh = await readFile(dist + name)
+  await writeFile(dist + name + '.br', await promisify(brotliCompress)(roh, { params: { [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT } }))
+  await writeFile(dist + name + '.gz', await promisify(gzip)(roh, { level: 9 }))
+}
 console.log(`web/dist: ${appName} (${(js.length / 1024).toFixed(1)} KB), ${stilName}, Sprachen: ${sprachen.map(n => n.slice(0, -5)).join(', ')}`)

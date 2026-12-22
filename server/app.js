@@ -8,8 +8,10 @@ import { randomBytes } from 'node:crypto'
 import { BlockList, isIPv6 } from 'node:net'
 import { adressSchluessel } from './anmeldeschutz.js'
 import { Fehler, cookieName, cookieOptionen, tokenHash } from './hilfen.js'
-import { existsSync, readFileSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { createGunzip } from 'node:zlib'
+import { antwortPacken } from './packen.js'
 import { spracheAus, t } from './sprache.js'
 import { totpPflicht } from './module/anmeldung.js'
 import { verschluesselung } from './totp.js'
@@ -60,7 +62,9 @@ export async function bauen(e, pool, { logger = true } = {}) {
     },
     trustProxy: e.proxy.length ? e.proxy : false,
     bodyLimit: 256 * 1024,
-    ajv: { customOptions: { removeAdditional: false, coerceTypes: false, allErrors: false } }
+    ajv: { customOptions: { removeAdditional: false, coerceTypes: false, allErrors: false },
+      // ajv-formats lässt auch „urn:uuid:…“ zu; PostgreSQL kennt das nicht (22P02, also 500 statt 400)
+      onCreate: (ajv) => { ajv.addFormat('uuid', /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i) } }
   })
   app.decorate('e', e)
   app.decorate('pool', pool)
@@ -119,8 +123,9 @@ export async function bauen(e, pool, { logger = true } = {}) {
     if (req.headers.origin !== e.url) throw new Fehler(403, 'fehler.herkunft')
   })
 
-  // Sitzung lesen.
+  // Sitzung lesen, nur für die API: App-Dateien und 3D-Ansicht sind öffentlich und kommen ohne die Datenbank aus.
   app.addHook('onRequest', async (req, reply) => {
+    if (!req.routeOptions.url?.startsWith('/api/')) return
     const token = req.cookies[cookieName(e)]
     if (!token || token.length > 100) return
     const hash = tokenHash(token)
@@ -165,9 +170,16 @@ export async function bauen(e, pool, { logger = true } = {}) {
     if (err instanceof Fehler && [401, 403, 429].includes(err.status)) req.log.warn({ sicherheit: err.schluessel, status: err.status, url: req.routeOptions.url }, 'Zugriff abgelehnt')
     else if (err.statusCode === 429) req.log.warn({ sicherheit: 'fehler.zu_viele', url: req.routeOptions.url }, 'Ratengrenze erreicht')
     if (err instanceof Fehler) return reply.code(err.status).send({ fehler: err.schluessel, meldung: t(err.schluessel, err.werte, s) })
-    if (err.validation) return reply.code(400).send({ fehler: 'fehler.eingabe', meldung: t('fehler.eingabe', {}, s) })
+    if (err.validation || ['22021', '22P05'].includes(err.code)) return reply.code(400).send({ fehler: 'fehler.eingabe', meldung: t('fehler.eingabe', {}, s) })
     if (err.statusCode === 429) return reply.code(429).send({ fehler: 'fehler.zu_viele', meldung: t('fehler.zu_viele', {}, s) })
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ fehler: 'fehler.anfrage', meldung: t('fehler.anfrage', {}, s) })
+    // Datenfehler der Datenbank (SQLSTATE-Klasse 22: NUL im Text, UUID als urn:uuid:…, Datum außerhalb) sind Fehler der Eingabe
+    if (/^22[0-9A-Z]{3}$/.test(String(err.code ?? ''))) {
+      req.log.warn({ sqlstate: err.code, url: req.routeOptions.url }, 'Eingabe von der Datenbank abgelehnt')
+      return reply.code(400).send({ fehler: 'fehler.eingabe', meldung: t('fehler.eingabe', {}, s) })
+    }
+    // Fehler der Datenbank ohne den Inhalt der Zeile (detail: „Failing row contains (…)“, mit Passwort-Hash oder Notizen)
+    for (const k of ['detail', 'where', 'internalQuery']) delete err[k]
     req.log.error(err)
     return reply.code(500).send({ fehler: 'fehler.intern', meldung: t('fehler.intern', {}, s) })
   })
@@ -178,6 +190,7 @@ export async function bauen(e, pool, { logger = true } = {}) {
     if (String(req.routeOptions.url || req.url).startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store')
     return nutzlast
   })
+  app.addHook('onSend', antwortPacken)
 
   // Routen für die Beschreibung der Schnittstelle (OpenAPI) sammeln; die Schemas sind dieselben, die die Eingaben prüfen.
   const routen = []
@@ -203,17 +216,24 @@ export async function bauen(e, pool, { logger = true } = {}) {
 
   app.setNotFoundHandler((req, reply) => {
     const unbekannt = { fehler: 'fehler.unbekannt', meldung: t('fehler.unbekannt', {}, spracheAus(req.headers['accept-language'])) }
-    if (req.url.startsWith('/api/') || req.method !== 'GET') return reply.code(404).send(unbekannt)
-    if (!reply.sendFile) return reply.code(404).send(unbekannt)
+    // Rückfall auf die Startseite nur für Seiten. Eine fehlende Datei (alter Name nach einem Update) ist ein Fehler: Die Service Worker und
+    // vorabLaden legten sonst die Startseite dauerhaft unter dem Namen der Datei ab.
+    const pfad = req.url.split('?')[0]
+    // 3D-Ansicht: 410 statt 404. Eine offen gebliebene App fragt nach einem neuen Modell-Paket nach alten Namen, und viele verschiedene
+    // 404 in wenigen Sekunden wertet eine vorgeschaltete WAF als Abtasten und sperrt das Gerät. no-store: 410 merkt sich Chromium sonst.
+    if (pfad.startsWith('/3d/') && req.method === 'GET') return reply.code(410).header('Cache-Control', 'no-store').send(unbekannt)
+    if (!reply.sendFile || pfad.startsWith('/api/') || /\.[a-z0-9]{1,12}$/i.test(pfad) || req.method !== 'GET') return reply.code(404).send(unbekannt)
     return reply.header('Cache-Control', 'no-cache').sendFile('index.html')
   })
 
   const web = fileURLToPath(new URL('../web/dist/', import.meta.url))
   if (existsSync(web)) {
     await app.register(statisch, {
-      root: web, index: 'index.html', wildcard: false,
+      // Texte liegen gepackt daneben (web/bau.mjs: .br, .gz); ausgeliefert wird die Fassung, die der Browser annimmt.
+      // index als Liste: Nur so findet das Modul die gepackte Startseite auch bei HEAD (Verfügbarkeitsprüfungen).
+      root: web, index: ['index.html'], wildcard: false, preCompressed: true, globIgnore: ['**/*.{br,gz}'],
       setHeaders(reply, pfad) {
-        if (/\.[0-9a-f]{12}\.[a-z0-9]+$/.test(pfad)) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
+        if (/\.[0-9a-f]{12}(\.[a-z0-9]+)+$/.test(pfad)) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
         else reply.header('Cache-Control', 'no-cache')
       }
     })
@@ -236,14 +256,24 @@ export async function bauen(e, pool, { logger = true } = {}) {
     // App zurück. Der Service Worker der 3D-Ansicht legt './' ab; ohne Netz zeigte der Rahmen dann die App (20.12.2026).
     const index3d = readFileSync(e.modelleOrdner + '/index.html')
     app.get('/3d/', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(index3d))
+    // Übungsdateien liegen im Modell-Paket nur gepackt (.gz, werkzeuge/modelle-paket.mjs). Jeder Browser nimmt gzip an; für einen Abruf
+    // ohne (etwa über einen Proxy, der Accept-Encoding entfernt) packt der Server sie aus.
+    app.addHook('onRequest', async (req, reply) => {
+      const datei = /^\/3d\/(Uebungen\/[a-z0-9_]{1,80}\.[0-9a-f]{12}(?:\.[a-z0-9]{1,8}){1,2})(?:\?|$)/.exec(req.url)?.[1]
+      if (!datei || (req.method !== 'GET' && req.method !== 'HEAD') || /gzip|\*/i.test(req.headers['accept-encoding'] || '')) return
+      const pfad = e.modelleOrdner + '/' + datei
+      if (existsSync(pfad) || !existsSync(pfad + '.gz')) return
+      reply.header('Cache-Control', 'public, max-age=31536000, immutable').header('Vary', 'accept-encoding').type('application/octet-stream')
+      return reply.send(req.method === 'HEAD' ? '' : createReadStream(pfad + '.gz').pipe(createGunzip()))
+    })
     // Ohne ETag und Last-Modified: Im Modell-Paket tragen alle Dateien dasselbe Datum (modelle-paket.mjs), der ETag entstünde nur aus
     // Datum und Größe. Eine neue index.html gleicher Größe galt so als unverändert (304), und Geräte zeigten nach einem Update
     // dauerhaft die alte Ansicht (22.12.2026). Dateien mit Prüfsumme im Namen hält der Browser über Cache-Control.
     await app.register(statisch, {
-      root: e.modelleOrdner, prefix: '/3d/', decorateReply: false, preCompressed: true, index: 'index.html', serveDotFiles: false,
+      root: e.modelleOrdner, prefix: '/3d/', decorateReply: false, preCompressed: true, index: ['index.html'], serveDotFiles: false,
       etag: false, lastModified: false,
       setHeaders(reply, pfad) {
-        if (/\.[0-9a-f]{12}\.[a-z0-9]+(\.gz)?$/.test(pfad)) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
+        if (/\.[0-9a-f]{12}(\.[a-z0-9]+)+$/.test(pfad)) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
         else reply.header('Cache-Control', 'no-cache')
       }
     })

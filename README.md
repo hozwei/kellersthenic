@@ -2,20 +2,38 @@
 
 **Offene Plattform für den Sport zuhause.** · [English version](README.en.md)
 
-Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause hast: im Keller, im Garten oder ganz ohne Gerät. Du installierst sie selbst mit einer Compose-Datei. Jede Installation hat ihre eigene Benutzerverwaltung, und alle Daten bleiben auf deinem Server.
+Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause hast: im Keller, im Garten oder ganz ohne Gerät. Du sagst, wie viel Zeit du hast. Der Coach stellt daraus eine Einheit zusammen, und die App führt dich Satz für Satz hindurch. Du installierst sie selbst mit einer Compose-Datei; alle Daten bleiben auf deinem Server.
 
-- **Übungskatalog mit über 1.200 Ausführungen**, gefiltert nach den Geräten, die du wählst. Jede Ausführung trägt eine fachliche Prüfung mit Belegen, Dosierung je Stufe und Sicherheitshinweise.
-- **3D-Ansicht** für ausgewählte Übungen mit zwei Figuren, Geräten im gleichen Maßstab und Hinweisen zum Ein- und Ausatmen in jeder Phase.
-- **Coach**, der aus deinen Zielen, Sporttagen (Voreinstellung: Bouldern), Geräten und deinem Verlauf die Einheit für heute vorschlägt. „Heute frei“, „Heute ist etwas anders“, Wunschtage, persönliche Erholungsabstände und freiwillige nächste Schritte gehören dazu.
-- **Eigene Einheiten** mit Vorschau (Geräte, Bereiche, Dauer), Fassungen und derselben Prüfung wie beim Vorschlag des Coachs; in der Einheit heute tauschen, auslassen oder ausblenden.
-- **Tests:** Grundtest, Zusatztests nach Zielen und Geräten, geführter Zugkrafttest und eine Auswertung über Termine.
-- **Training ohne Netz** am Handy: Einheit vorher laden, im Keller ohne Empfang erfassen, später abgleichen.
-- **Grifftraining mit Timer:** eigene Halte- und Intervallfolgen fürs Fingerboard, große Anzeige, unterscheidbare Signaltöne, hält bei Unterbrechungen sicher an; erst deine Rückmeldung schreibt in den Verlauf.
-- **Freiwilliges Profil** mit Messwerten (ab Werk verborgen), Verlaufskurven und Jahresrückblick.
-- **Eigene Übungen** anlegen und einem Admin zur Freigabe für alle schicken.
-- **Export** deiner Daten als CSV (öffnet direkt in Excel) und als PDF-Bericht.
-- **Anmeldung** mit lokalen Konten oder über Nextcloud bzw. jeden anderen OpenID-Connect-Anbieter. Es gibt kein Registrierungsformular; Konten legt der Admin an.
-- **Schnittstelle** für eine Verbindung mit anderen Apps, zum Beispiel einer Ernährungs- und Gesundheits-App (ab Werk aus).
+<p align="center">
+  <img src="docs/bilder/heute.png" width="24%" alt="Seite „Heute“: Wie viel Zeit hast du? Gewählt sind 30 Minuten im Keller, darunter die letzten 14 Tage.">
+  <img src="docs/bilder/vorschlag.png" width="24%" alt="Vorschlag des Coachs: 29 Minuten mit drei Übungen, bei einer ein freiwilliger nächster Schritt.">
+  <img src="docs/bilder/einheit.png" width="24%" alt="Laufende Einheit: Rumänisches Kreuzheben, Satz 2 von 3 mit 9 Wiederholungen und 16 kg.">
+  <img src="docs/bilder/uebung-3d.png" width="24%" alt="Übungsseite Latzug sitzend: 3D-Figur von schräg hinten an Griff und Bank, der Latissimus ist rot markiert.">
+</p>
+
+## Was die App kann
+
+- **Vorschlag für heute:** Der Coach richtet sich nach deinen Zielen, Geräten und Terminen und nach dem, was du zuletzt geschafft hast. Er begründet seine Wahl; mehr Gewicht oder Wiederholungen sind immer ein Angebot.
+- **Einheit Schritt für Schritt:** ein Satz nach dem anderen, Pause mit Uhr, Halteübungen mit Signal. Übungen lassen sich tauschen, auslassen und verschieben.
+- **Weg zur Zielübung:** Wähle zum Beispiel den Klimmzug, und der Coach übt die Vorstufen mit dir.
+- **Katalog mit über 1.200 Ausführungen,** gefiltert nach deinen Geräten. Jede hat eine Anleitung und eine fachliche Prüfung mit Belegen, Dosierung und Sicherheitshinweisen.
+- **3D-Ansicht** für 370 Übungen, mit den Geräten im gleichen Maßstab, Atemhinweisen und den beteiligten Muskeln.
+- **Bouldern und andere Aktivitäten:** Du trägst sie ein, der Coach hält davor und danach frei, was du brauchst.
+- **Eigene Einheiten, eigene Übungen** und **Grifftraining** mit Timer und Signaltönen.
+- **Fortschritt:** Körperbereiche, Entwicklung je Übung, Tests und Jahresrückblick; Export als CSV und PDF.
+- **Ohne Netz:** Vorschlag, Einheit und Katalog gehen auch im Keller ohne Empfang. Abgeglichen wird, sobald wieder Netz da ist.
+- **Mehrere Personen:** lokale Konten mit zweitem Faktor oder Anmeldung über Nextcloud und jeden anderen OpenID-Connect-Anbieter. Konten legt der Admin an.
+- **Schnittstelle** für andere Apps, zum Beispiel für Ernährung und Gesundheit (ab Werk aus).
+
+<p align="center">
+  <img src="docs/bilder/pause.png" width="24%" alt="Pause nach Satz 2: Die Uhr zeigt 1:22 von 2:00 Minuten, darunter die erledigten Sätze.">
+  <img src="docs/bilder/fortschritt.png" width="24%" alt="Seite „Fortschritt“: 87 Minuten in dieser Woche, trainierte Körperbereiche und Entwicklung je Übung.">
+  <img src="docs/bilder/zieluebung.png" width="24%" alt="Weg zum Klimmzug: Latzug geschafft, negativer Klimmzug jetzt dran, Klimmzug kommt später.">
+  <img src="docs/bilder/training.png" width="24%" alt="Seite „Training“: eine eigene Einheit und der Monat mit Trainings- und Bouldertagen.">
+</p>
+<p align="center">
+  <img src="docs/bilder/rechner.png" width="98%" alt="Dieselbe App am Rechner: links die Frage nach der Zeit, rechts die letzten 14 Tage und die letzten Einheiten.">
+</p>
 
 Die Oberfläche ist auf Deutsch. Weitere Sprachen lassen sich ohne Änderung am Code ergänzen ([Anleitung](docs/de/sprache.md)).
 
@@ -35,7 +53,7 @@ docker compose up -d
 docker compose logs kellersthenic | grep -i passwort   # einmaliges Passwort des ersten Admins
 ```
 
-Danach `https://sport.example.org` öffnen, mit dem Admin anmelden und ein eigenes Passwort festlegen. Alles Weitere steht in der [Installation](docs/de/installation.md).
+Danach `https://sport.example.org` öffnen, mit dem Admin anmelden, ein eigenes Passwort und den zweiten Faktor einrichten. Alles Weitere steht in der [Installation](docs/de/installation.md).
 
 ## Dokumentation
 

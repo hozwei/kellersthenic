@@ -1,4 +1,4 @@
-// Alle Prüffälle des Fachkonzepts 1.7 gegen gemeinsam/coach/ (ohne Datenbank). Die JSON-Dateien legt
+// Alle Prüffälle des Fachkonzepts gegen gemeinsam/coach/ (ohne Datenbank). Die JSON-Dateien legt
 // werkzeuge/arbeitskopie.sh nach fachkonzept/ (aus Trainingsalgorithmus/); ohne sie werden die Fälle übersprungen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -267,16 +267,16 @@ test('V05: nur das zweite Nebenziel hat eine geeignete Aufgabe', () => {
   assert.equal(w.art, 'VORSCHLAG'); assert.equal(w.einheit.uebungen[0].uebung_id, 'UEB-000020')
 })
 
-test('V06 und V24: Familien nach Rückblick und längster Nichtverwendung', () => {
+test('V06 und V24: Bewegungsmuster nach Rückblick und längster Nichtverwendung', () => {
   const a = uebung('UEB-000030', { grund_id: 'GRU-A', primaer: ['quadrizeps'] })
-  const b = uebung('UEB-000031', { grund_id: 'GRU-B', primaer: ['quadrizeps'] })
+  const b = uebung('UEB-000031', { grund_id: 'GRU-B', primaer: ['brust'] })
   // V06: gleich viele Tage im Rückblick (keine), A vor 10 Tagen, B vor 20 Tagen → B
   let r = plan([a, b], { minuten: 17, einheiten: [einheit('x1', '2026-11-26T18:00:00+01:00', [b]), einheit('x2', '2026-12-06T18:00:00+01:00', [a])] })
   assert.equal(r.einheit.uebungen[0].uebung_id, 'UEB-000031')
   // V24: A mit zwei bestätigten Tagen im Rückblick, B ohne Eintrag → B, auch wenn A länger zurückliegt
-  r = plan([a, b], { minuten: 17, einheiten: [einheit('y1', '2026-12-11T10:00:00+01:00', [a]), einheit('y2', '2026-12-12T10:00:00+01:00', [a])] })
-  assert.equal(r.einheit.uebungen[0].uebung_id, 'UEB-000031')
-  assert.deepEqual(C.familienOrdnen([{ id: 'X', nutzen: [2], tage: 2, zuletzt: 5 }, { id: 'Y', nutzen: [2], tage: 0, zuletzt: 9 }]).map(f => f.id), ['Y', 'X'])
+  r = plan([a, b], { minuten: 10, einheiten: [einheit('y1', '2026-12-11T10:00:00+01:00', [a]), einheit('y2', '2026-12-12T10:00:00+01:00', [a])] })
+  assert.deepEqual(ids(r), ['UEB-000031'])
+  assert.deepEqual(C.musterOrdnen([{ id: 'knie', rang: 0, tage7: 2, zuletzt: 5 }, { id: 'druck', rang: 0, tage7: 0, zuletzt: 9 }]).map(f => f.id), ['druck', 'knie'])
 })
 
 test('V07 und V08: Schritt nach zweimal „Zu einfach“ an getrennten Tagen, nicht nach zweimal Öffnen', () => {
@@ -390,18 +390,6 @@ test('V10: ein fehlender Eintrag einer Teillieferung löscht keinen Verlauf', ()
   assert.equal(plan([uebung('UEB-000100')], { einheiten: v }).art, 'VORSCHLAG')
 })
 
-test('Abnahme 08/7: Variantenfolge A B C D, dann B A D C; jede Variante zweimal nach acht', () => {
-  const v = ['A', 'B', 'C', 'D'].map(id => ({ id, aufwand: 0 }))
-  const starts = []
-  for (let i = 0; i < 8; i++) starts.push(C.naechsteVariante(v, starts).id)
-  assert.deepEqual(starts, ['A', 'B', 'C', 'D', 'B', 'A', 'D', 'C'])
-  // Position fünf: A als leichtere Fortsetzung, nicht unter den letzten beiden → A rückt vor
-  assert.equal(C.naechsteVariante(v, ['A', 'B', 'C', 'D'], new Map([['A', 1]])).id, 'A')
-  assert.equal(C.naechsteVariante(v, ['B', 'C', 'A', 'D'], new Map([['A', 1]])).id === 'A', false, 'A war gerade an dritter Stelle')
-  // Zwei Varianten: kein Tausch, keine direkte Wiederholung
-  assert.deepEqual([[], ['A'], ['A', 'B'], ['A', 'B', 'A']].map(s => C.naechsteVariante([{ id: 'A' }, { id: 'B' }], s).id), ['A', 'B', 'A', 'B'])
-})
-
 test('Abnahme 08/7: Zu schwer, leichtere Stufe, Angebotssperre und Zurückstellen', () => {
   const s6 = { saetze: 2, wiederholungen: 6 }, s76 = { saetze: 2, wiederholungen: 7, wdh_saetze: [7, 6] }
   const hoch = { von: [6, 6], zu: [7, 6], angenommen: true }
@@ -429,7 +417,7 @@ test('Abnahme B: 25 Minuten mit Latzug und Ergänzung, ohne Zeit nur ein Block, 
   const r = plan([latzug, knie], { minuten: 25, einheiten: einh })
   assert.equal(r.einheit.uebungen[0].uebung_id, 'UEB-000296', 'der letzte Latzug liegt am weitesten zurück')
   assert.ok(r.einheit.minuten <= 25)
-  const knapp = plan([latzug, knie], { minuten: r.einheit.minuten - 1, einheiten: einh })
+  const knapp = plan([latzug, knie], { minuten: 12, einheiten: einh })
   assert.equal(knapp.einheit.uebungen.length, 1)
   const morgen = plan([latzug, knie], { minuten: 25, einheiten: einh, sporttage: [{ id: 's', art: 'bouldern', datum: '2026-12-17', status: 'geplant' }] })
   assert.deepEqual(morgen.einheit.uebungen.map(u => u.uebung_id), ['UEB-000110'])
@@ -441,7 +429,7 @@ test('Entscheidung nennt Regelversion, Katalogstand und Grund; gleiche Eingaben,
   const kat = [uebung('UEB-000120'), uebung('UEB-000121')]
   const a = plan(kat), b = plan(kat)
   assert.deepEqual(a, b)
-  assert.equal(a.regelversion, '1.7'); assert.equal(a.katalogstand, '1.30'); assert.ok(a.grund.schluessel.startsWith('coach.grund.'))
+  assert.equal(a.regelversion, C.REGELVERSION); assert.equal(a.katalogstand, '1.30'); assert.ok(a.grund.schluessel.startsWith('coach.grund.'))
   assert.ok(!a.hinweise.some(h => /geprueft/.test(h.schluessel)), 'kein Prüfhinweis im Vorschlag')
   assert.equal(plan(kat, { ziele: [] }).art, 'ZIEL_ERFRAGEN')
   assert.equal(plan(kat, { minuten: null }).art, 'ZEIT_ERFRAGEN')
@@ -506,14 +494,14 @@ test('entscheide: nicht beendete Einheit ohne Satzzeit zählt bis zum Folgetag, 
   assert.equal(plan([zug], { einheiten: offen, jetzt: '2026-12-17T00:00:00+01:00' }).art, 'VORSCHLAG')
 })
 
-test('entscheide: Heute gebouldert gestern zählt ab der Meldung, ohne Intensität 72 h', () => {
+test('entscheide: Heute gebouldert gestern zählt ab der Meldung, ohne Intensität 72 h (mit 4 h Spielraum für die Uhrzeit)', () => {
   const zug = zugU(), bein = beinU()
   const s = [{ id: 's', art: 'bouldern', datum: '2026-12-14', status: 'stattgefunden', gemeldet_am: '2026-12-14T20:00:00+01:00' }]
-  assert.deepEqual(ids(plan([zug, bein], { sporttage: s, jetzt: '2026-12-17T19:59:00+01:00' })), ['UEB-000201'])
-  assert.ok(ids(plan([zug, bein], { sporttage: s, jetzt: '2026-12-17T20:00:00+01:00' })).includes('UEB-000200'))
+  assert.deepEqual(ids(plan([zug, bein], { sporttage: s, jetzt: '2026-12-17T15:59:00+01:00' })), ['UEB-000201'])
+  assert.ok(ids(plan([zug, bein], { sporttage: s, jetzt: '2026-12-17T16:00:00+01:00' })).includes('UEB-000200'))
   // Vor dem geplanten Beginn gemeldet: der Beginn ist die Grenze
   const vorher = [{ id: 's', art: 'bouldern', datum: '2026-12-14', beginn: '2026-12-14T19:00:00+01:00', status: 'stattgefunden', gemeldet_am: '2026-12-14T10:00:00+01:00' }]
-  assert.deepEqual(ids(plan([zug, bein], { sporttage: vorher, jetzt: '2026-12-17T18:30:00+01:00' })), ['UEB-000201'])
+  assert.deepEqual(ids(plan([zug, bein], { sporttage: vorher, jetzt: '2026-12-17T14:30:00+01:00' })), ['UEB-000201'])
 })
 
 test('entscheide: angenommener persönlicher Abstand gilt nur für die benannte Variante', () => {
@@ -542,19 +530,20 @@ test('entscheide: Test überspringt keine Schutzregel; Ort und Prüfung vor dem 
   assert.deepEqual(p.pruefung, { 'UEB-000200': false, 'UEB-000201': true })
 })
 
-test('entscheide: Halteaufgaben werden vertraut, bekommen aber keinen automatischen Schritt; erledigte Ziele zählen nicht', () => {
+test('entscheide: Halteaufgaben bekommen nach zweimal „Zu einfach“ ein paar Sekunden mehr als freiwilligen Schritt; erledigte Ziele zählen nicht', () => {
   const h = uebung('UEB-000220', { art: 'Haltekraft', belastungsart: 'Haltearbeit mit kontrolliertem Ein- und Ausstieg', primaer: ['bauch'] })
   const s = { saetze: 2, dauer_s: 20, pause_s: 120 }
   const e = [einheit('h1', '2026-12-08T18:00:00+01:00', [{ ...h, soll: s, antwort: 'zu_einfach' }]), einheit('h2', '2026-12-11T18:00:00+01:00', [{ ...h, soll: s, antwort: 'zu_einfach' }])]
   const r = plan([h], { einheiten: e })
-  assert.equal(r.einheit.uebungen[0].art, 'vertraut'); assert.ok(!r.einheit.uebungen[0].angebot); assert.equal(r.einheit.uebungen[0].soll.dauer_s, 20)
+  assert.equal(r.einheit.uebungen[0].art, 'vertraut'); assert.equal(r.einheit.uebungen[0].soll.dauer_s, 20, 'die bisherige Vorgabe bleibt')
+  assert.equal(r.einheit.uebungen[0].angebot_art, 'schritt'); assert.equal(r.einheit.uebungen[0].angebot_soll.dauer_s, 22); assert.ok(!r.einheit.uebungen[0].angebot_vorgewaehlt)
   assert.equal(plan([h], { ziele: [{ ...ziel('kraft'), abschluss: '2026-12-01T00:00:00Z' }] }).art, 'ZIEL_ERFRAGEN')
   assert.deepEqual(C.verlaufAusZeilen({ entscheidung: [{ id: 'd', daten: { einheit_id: 'e', daten: { angebote: 1 } } }, { id: 'd2', daten: { einheit_id: 'e', daten: { angebote: [null, 3] } } }] }), [], 'kaputte Angebote stürzen nicht ab')
 })
 
 // ---------- Schritt 3e: geprüfte Katalogfelder (Katalog 1.33, „geprüft, mit Belegen“) ----------
 const KATALOG_DATEI = new URL('../katalog/Katalog.json', import.meta.url)
-test('Katalog 1.33: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen für alle Ausführungen der Auswahl', { skip: !existsSync(KATALOG_DATEI) && 'katalog/ fehlt' }, () => {
+test('Katalog: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen für alle Ausführungen der Auswahl', { skip: !existsSync(KATALOG_DATEI) && 'katalog/ fehlt' }, () => {
   const k = JSON.parse(readFileSync(KATALOG_DATEI, 'utf8')).filter(d => d.ordnung?.liste === 'Auswahl')
   const m = k.map(d => [d, C.coachMerkmale(d)])
   const zahl = (f) => m.filter(([, c]) => f(c)).length
@@ -569,8 +558,15 @@ test('Katalog 1.33: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgr
   assert.equal(zahl(c => c.bereiche.includes('finger_griff') || c.last.finger_griff), m.filter(([d]) => d.belastung.some(b => b.bereich === 'finger_griff')).length)
   assert.equal(zahl(c => c.gruppe), 761, 'Vergleichsgruppen')
   assert.equal(zahl(c => c.dosierung?.intervall), 1)
-  // je Seite und Messgröße wie im Katalog
-  for (const [d, c] of m) if (c.dosierung) { assert.equal(c.seitenweise, !!d.dosierung.je_seite, d.id); assert.equal(c.dosierung.messgroesse, d.dosierung.messgroesse) }
+  // je Seite und Messgröße wie im Katalog; „Wechselseitig“ auf Zeit läuft in einem Durchgang und zählt einmal, außer bei einseitiger Last (Koffermarsch) und einzeln gelöstem Bein
+  assert.ok(m.every(([d, c]) => !c.dosierung || c.seitenweise === !!d.dosierung.je_seite))
+  const aufZeit = m.filter(([d]) => d.seite === 'Wechselseitig' && ['haltezeit_s', 'dauer_min'].includes(d.dosierung?.messgroesse))
+  assert.equal(aufZeit.length, 8)
+  assert.deepEqual(aufZeit.filter(([d]) => d.dosierung.je_seite).map(([d]) => d.id), ['UEB-000552', 'UEB-001280'])
+  // Kreuzheben, Schulterheben und aufrechtes Rudern: Auch an Führung, Kabel und Band hängt die Last in den Händen, der Griff arbeitet mit
+  const inDenHaenden = m.filter(([d, c]) => ['GRU-005', 'GRU-031', 'GRU-032'].includes(d.ordnung.grund_id) && c.geprueft && c.geraet !== 'none')
+  assert.ok(inDenHaenden.length > 20 && inDenHaenden.every(([, c]) => c.last.finger_griff?.regulaer === 'regulaer'))
+  for (const [d, c] of m) if (c.dosierung) { assert.equal(c.dosierung.messgroesse, d.dosierung.messgroesse) }
   // Belastungsklasse je Stufe wie im Katalog (höchste je Bereich)
   const d = k.find(x => x.id === 'UEB-001060'), c = C.coachMerkmale(d)
   assert.deepEqual(c.last.finger_griff, { leicht: 'regulaer', regulaer: 'regulaer' }, 'Finger am Board: schon leicht regulär')
@@ -713,18 +709,23 @@ test('3e nach der Prüfung: Stufenangebot nur mit Abstand zum Termin, nicht nach
   const u = s3({ id: 'UEB-000371' })
   const leicht = { stufe: 'leicht', saetze: 1, wiederholungen: 5 }
   const vertraut = [ein('a', '2026-12-13T18:00:00+01:00', u, leicht)]
-  // Bouldern übermorgen 18 Uhr, jetzt 20 Uhr: 46 h. Leicht passt (0 h), die Stufe regulär (48 h) wird nicht angeboten.
+  // Bouldern übermorgen 18 Uhr, jetzt 23 Uhr: 43 h. Leicht passt (0 h), die Stufe regulär (48 h, 4 h Spielraum) wird nicht angeboten.
   const termin = [{ id: 's', art: 'bouldern', datum: '2026-12-18', beginn: '2026-12-18T18:00:00+01:00', status: 'geplant' }]
-  const b = blockVon(plan([u], { einheiten: vertraut, sporttage: termin, jetzt: '2026-12-16T20:00:00+01:00' }), 'UEB-000371')
+  const b = blockVon(plan([u], { einheiten: vertraut, sporttage: termin, jetzt: '2026-12-16T23:00:00+01:00' }), 'UEB-000371')
   assert.equal(b.art, 'vertraut'); assert.equal(b.angebot, undefined)
   assert.equal(blockVon(plan([u], { einheiten: vertraut, jetzt: '2026-12-16T20:00:00+01:00' }), 'UEB-000371').angebot_art, 'stufe', 'ohne Termin angeboten')
   // Abgelehnt: bis zum nächsten Termin nicht erneut
   const abgelehnt = [ein('a', '2026-12-13T18:00:00+01:00', u, leicht)]
   abgelehnt[0].uebungen[0].angebot = { von: [5], zu: [8, 8], angenommen: false }
   assert.equal(blockVon(plan([u], { einheiten: abgelehnt }), 'UEB-000371').angebot, undefined)
-  // Begonnen ohne Rückmeldung in Stufe regulär (nie bestätigt): wieder leicht
+  // Begonnen und nach einem von zwei Sätzen ohne Rückmeldung abgebrochen, Stufe regulär nie bestätigt: wieder leicht
   const ab = [ein('a', '2026-12-13T18:00:00+01:00', u, { stufe: 'regulaer', saetze: 2, wiederholungen: 8, pause_s: 120 }, null)]
+  ab[0].uebungen[0].saetze = 1
   assert.equal(blockVon(plan([u], { einheiten: ab }), 'UEB-000371').art, 'rueckkehr')
+  // Alle geplanten Sätze eingetragen, nur die Antwort fehlt: dieselbe Vorgabe, kein Schritt
+  ab[0].uebungen[0].saetze = 2
+  const ganz = blockVon(plan([u], { einheiten: ab }), 'UEB-000371')
+  assert.equal(ganz.art, 'wieder'); assert.equal(ganz.soll.wiederholungen, 8); assert.equal(ganz.angebot, undefined)
   // „Zu schwer“ in regulär trotz bestätigter leichterer regulärer Vorgabe: Stufe leicht (dosierung.rueckkehr)
   const r = (w) => ({ stufe: 'regulaer', saetze: 2, wiederholungen: w, pause_s: 120 })
   const schwer = [ein('a', '2026-12-10T18:00:00+01:00', u, r(10)), ein('b', '2026-12-13T18:00:00+01:00', u, r(11), 'zu_schwer')]

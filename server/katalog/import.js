@@ -2,6 +2,7 @@
 // Neue und geänderte Ausführungen nach Prüfsumme; Anpassungen des Admins bleiben getrennt. Hat sich eine angepasste
 // Ausführung im Image geändert, entsteht ein Konflikt zur Wahl. Ausblendungen bleiben immer. Gelöscht wird nichts.
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { transaktion } from '../db.js'
@@ -11,9 +12,21 @@ export class KatalogFehler extends Error {}
 /** pg_advisory_xact_lock: nie zwei Importe gleichzeitig; Anpassungen nehmen sie geteilt (nicht während eines Imports). */
 export const SPERRE = 4711002
 
+const NAMEN = ['Katalog.json', 'Grunduebungen.json', 'Begriffe.json']
+const fehlt = (ordner, name, e) => new KatalogFehler(`Katalog: ${name} fehlt in ${ordner} (${e.code})`)
+
+/** Prüfsumme über die drei Dateien, stückweise gelesen (46 MB liegen so nie im Speicher). */
+async function dateiSumme(ordner) {
+  const h = createHash('sha256')
+  for (const n of NAMEN) {
+    try { for await (const teil of createReadStream(join(ordner, n), { highWaterMark: 1 << 20 })) h.update(teil) } catch (e) { throw fehlt(ordner, n, e) }
+  }
+  return h.digest('hex')
+}
+
 async function lesen(ordner, name) {
   let roh
-  try { roh = await readFile(join(ordner, name)) } catch (e) { throw new KatalogFehler(`Katalog: ${name} fehlt in ${ordner} (${e.code})`) }
+  try { roh = await readFile(join(ordner, name)) } catch (e) { throw fehlt(ordner, name, e) }
   try { return { roh, json: JSON.parse(roh.toString('utf8')) } } catch { throw new KatalogFehler(`Katalog: ${name} ist kein gültiges JSON`) }
 }
 
@@ -37,7 +50,13 @@ function pruefen(katalog, grund, begriffe) {
  * @returns {Promise<{version: string, unveraendert: boolean, neu: number, geaendert: number, entfallen: number, konflikte: number}>}
  */
 export async function importieren(pool, ordner, log = () => {}) {
-  const [k, g, b] = await Promise.all(['Katalog.json', 'Grunduebungen.json', 'Begriffe.json'].map(n => lesen(ordner, n)))
+  // Der Regelfall beim Start: Die Dateien sind schon übernommen. Dann genügt die Prüfsumme; einlesen und prüfen (0,2 s, 180 MB
+  // Speicher, den Node nicht zurückgibt) nur bei einer anderen Fassung. Was hier übernommen ist, wurde damals geprüft.
+  const { rows: [da] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
+  if (da?.wert?.dateien && da.wert.dateien === await dateiSumme(ordner)) {
+    return { version: da.wert.version, unveraendert: true, neu: 0, geaendert: 0, entfallen: 0, konflikte: 0 }
+  }
+  const [k, g, b] = await Promise.all(NAMEN.map(n => lesen(ordner, n)))
   pruefen(k.json, g.json, b.json)
   const version = g.json.version
   const dateien = createHash('sha256').update(k.roh).update(g.roh).update(b.roh).digest('hex')

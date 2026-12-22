@@ -1,3 +1,4 @@
+import {blickspuren} from './blicksignal.mjs'
 // Freie Haltung als eigenständige glTF-Animation. Die Datei enthält
 // Skelett, äußere Figur und Korrekturformen, keine farbigen Innenlagen.
 // Im Bauordner mit npm run clip -- kniebeuge weiblich L aufrufen.
@@ -62,7 +63,7 @@ function formnetz(mesh){
 // Abschnitten. Das Maximum der Punktabweichung in der Mitte eines
 // Intervalls entscheidet, wo ein weiterer Formschlüssel den meisten
 // Unterschied macht. Gelenke und Kontur werden getrennt abgetastet.
-function formenfolge(aufnehmen){
+function formenfolge(aufnehmen,fehlergrenze=.00022){
   const abschnitte=20
   const proben=Array.from({length:abschnitte+1},(_,i)=>aufnehmen(i/abschnitte))
   const offen=[]
@@ -76,7 +77,7 @@ function formenfolge(aufnehmen){
         max=Math.max(max,dx*dx+dy*dy+dz*dz)
       }
     }
-    if(max>.00022**2)offen.push({a,b,c,max})
+    if(max>fehlergrenze**2)offen.push({a,b,c,max})
   }
   for(let i=0;i<abschnitte;i++)vergleichen(proben[i],proben[i+1])
   while(offen.length&&proben.length<64){
@@ -149,7 +150,9 @@ export async function clip(pose,figur,seite){
     const lage=form.stellen(pose,u,s)
     assert(lage.fehler<.0005,'Ziel außerhalb der Reichweite bei '+u)
     return {u,formen:netze.map(o=>o.probe())}
-  })
+  // Bei gleichzeitiger Knie- und Wandauflage muss die interpolierte
+  // Haut zwischen den Schlüsseln innerhalb der Bodenauflage bleiben.
+  },['knie_wand','kh_crunch_brust'].includes(pose)?.000033:undefined)
   const ort=[],gewichte=[],zeiten=zeitfolge(proben,umlauf)
   form.stellen(pose,0,s)
   // Diese Attributwerte gelten für eine einzelne Stellung. Eine
@@ -175,6 +178,7 @@ export async function clip(pose,figur,seite){
   const tracks=[new VectorKeyframeTrack('root.position',zeiten,ort),
     ...kanaele.map(c=>c.spur(zeiten)).filter(Boolean)]
   for(const {mesh} of aktiv)tracks.push(new NumberKeyframeTrack(mesh.name+'.morphTargetInfluences',zeiten,gewichte))
+  if(pose==='einbein_ruhe')tracks.push(...blickspuren(szene.getObjectByName('Blicksignal'),zeiten,t=>verlauf(t,umlauf)))
   const animation=new AnimationClip(id,dauer,tracks)
   szene.updateMatrixWorld(true)
   const glb=await new GLTFExporter().parseAsync(szene,{binary:true,trs:true,onlyVisible:false,animations:[animation]})

@@ -45,7 +45,7 @@ Diese Pakete laufen im Image (aus `package-lock.json`, ohne Entwicklungswerkzeug
 | [@fastify/helmet](https://www.npmjs.com/package/@fastify/helmet) | 13.2.1 | MIT |
 | [@fastify/merge-json-schemas](https://www.npmjs.com/package/@fastify/merge-json-schemas) | 0.2.2 | MIT |
 | [@fastify/proxy-addr](https://www.npmjs.com/package/@fastify/proxy-addr) | 5.1.3 | MIT |
-| [@fastify/rate-limit](https://www.npmjs.com/package/@fastify/rate-limit) | 11.3.0 | MIT |
+| [@fastify/rate-limit](https://www.npmjs.com/package/@fastify/rate-limit) | 11.3.1 | MIT |
 | [@fastify/send](https://www.npmjs.com/package/@fastify/send) | 4.2.1 | MIT |
 | [@fastify/static](https://www.npmjs.com/package/@fastify/static) | 11.0.0 | MIT |
 | [@isaacs/nonrecursive-glob-match](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match) | 1.1.9 | BlueOak-1.0.0 |
@@ -115,7 +115,9 @@ Diese Pakete laufen im Image (aus `package-lock.json`, ohne Entwicklungswerkzeug
 | [postgres-bytea](https://www.npmjs.com/package/postgres-bytea) | 1.0.1 | MIT |
 | [postgres-date](https://www.npmjs.com/package/postgres-date) | 1.0.7 | MIT |
 | [postgres-interval](https://www.npmjs.com/package/postgres-interval) | 1.2.0 | MIT |
+| [preact](https://www.npmjs.com/package/preact) | 11.3.0 | MIT |
 | [process-warning](https://www.npmjs.com/package/process-warning) | 5.1.1 | MIT |
+| [qrcode-generator](https://www.npmjs.com/package/qrcode-generator) | 2.0.4 | MIT |
 | [quick-format-unescaped](https://www.npmjs.com/package/quick-format-unescaped) | 4.0.4 | MIT |
 | [real-require](https://www.npmjs.com/package/real-require) | 1.0.0 | MIT |
 | [require-from-string](https://www.npmjs.com/package/require-from-string) | 2.0.2 | MIT |

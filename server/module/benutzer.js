@@ -2,6 +2,7 @@
 import { transaktion } from '../db.js'
 import { Fehler } from '../hilfen.js'
 import { hashen, regelVerletzt, zufallsPasswort } from '../passwort.js'
+import { alleBenutzerSperren } from './abgleich.js'
 import { alleBeenden, protokoll } from './sitzung.js'
 
 const BENUTZER = {
@@ -17,7 +18,7 @@ const AUSWAHL = `SELECT b.id, b.name, b.anzeigename, b.email, b.rolle, b.erster_
   EXISTS (SELECT 1 FROM oidc_identitaet o WHERE o.benutzer_id = b.id) AS oidc, b.passwort_aendern, (b.totp_seit IS NOT NULL) AS totp, b.erstellt_am, b.letzte_anmeldung FROM benutzer b`
 const ID = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } }
 const NAME = { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{1,39}$' }
-const ANZEIGE = { type: 'string', minLength: 1, maxLength: 80 }
+const ANZEIGE = { type: 'string', minLength: 1, maxLength: 80, pattern: '\\S' }
 const EMAIL = { type: ['string', 'null'], maxLength: 254, pattern: '^$|^[^\\s@]+@[^\\s@]+$' }
 
 async function laden(db, id) {
@@ -146,8 +147,12 @@ export default async function (app) {
     if (b.erster_admin) throw new Fehler(409, 'benutzer.erster_admin')
     if (id === req.benutzer.id) throw new Fehler(409, 'benutzer.selbst')
     await transaktion(pool, async (c) => {
+      // Freigegebene Übungen nutzen auch andere (Vorlagen, Coach): Sie gehen an den löschenden Admin, alles andere wird gelöscht.
+      // Unter der Sperre aller Personen, weil auch Zeilen anderer neue Änderungsnummern bekommen (geprueft_von).
+      await alleBenutzerSperren(c)
+      const { rowCount: uebungen } = await c.query(`UPDATE eigene_uebung SET benutzer_id = $2, herkunft = 'admin' WHERE benutzer_id = $1 AND status = 'freigegeben' AND geloescht_am IS NULL`, [id, req.benutzer.id])
       await c.query('DELETE FROM benutzer WHERE id = $1', [id])
-      await protokoll(c, req.benutzer.id, 'benutzer.geloescht', null, { name: b.name })
+      await protokoll(c, req.benutzer.id, 'benutzer.geloescht', id, uebungen ? { uebungen_uebertragen: uebungen } : undefined)
     })
     reply.code(204)
   })

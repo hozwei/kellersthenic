@@ -1,5 +1,9 @@
+import {lineKontakt} from './linekontakt.mjs'
+import {wandprobe} from './wandtest.mjs'
+import {sprungplan,sprunglage,sprungfolge} from './lastwechsel.mjs'
+import {lastart,erfassen,pruefeLage,pruefeFolge} from './lastwechsel.mjs'
 import assert from 'node:assert/strict'
-import {MathUtils,Quaternion,Vector3} from 'three'
+import {MathUtils,Quaternion,Triangle,Vector3} from 'three'
 import {bewegungsapparat} from './achsen.mjs'
 import {armumfang,gliedmassen} from './querschnitt.mjs'
 import {volumenprobe} from './volumentest.mjs'
@@ -47,8 +51,9 @@ export function konturprobe(haut,id,bericht={}){
     bericht.volumenMaxProzent=volumen(wo)
     for(const teil of d.seiten){
       const {arm,s,seite}=teil
-      const stuetz=pose==='vierfuss'||pose==='schere'&&s===richtung
-      const {unterarm,handwurzel,kontakt}=messung[seite](arm,k,stuetz)
+      const stuetz=['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||liegeAuflage.includes(pose)||pose==='liegestuetz'||pose==='vierfuss'||pose==='schere'&&s===richtung
+      const handauflage=stuetz||pose==='gang_baer'&&!baerschritt(t,s===richtung,true)||pose==='planke_diagonal'&&(s===-richtung||t===0)||pose==='stuetz_wippe'||['kobra_haende'].includes(pose)||(['sitz_fersen_weit','sitz_fersen_eng'].includes(pose)||['tisch_hub','rueck_lang'].includes(pose))||pose==='sitz_bizeps'||['bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)||(['plank_zug','brust_aufdrehen'].includes(pose)&&s===-richtung)
+      const {unterarm,handwurzel,kontakt}=messung[seite](arm,k,handauflage)
       const schluessel=pose+'/'+richtung+'/'+seite
       const wo=id+' · '+schluessel+' · '+t
       const z=abschnitte[seite](teil)
@@ -70,7 +75,7 @@ export function konturprobe(haut,id,bericht={}){
         const sprung=z.flaeche/unterarm[i-1].flaeche
         assert(sprung>.73&&sprung<(stuetz?1.25:1.13),ort+' · Flächensprung '+sprung)
       }
-      if(!stuetz)continue
+      if(!handauflage)continue
       // Glatter, hinreichend gefüllter Handrücken auch im Knick.
       // Die Ferse des Handballens hat Raum zum Abrollen.
       for(const [i,z] of handwurzel.entries()){
@@ -85,7 +90,8 @@ export function konturprobe(haut,id,bericht={}){
           ort+' · Knick')
       }
       for(const [teil,flaeche] of Object.entries(kontakt)){
-        assert(flaeche>.00042*k*k,wo+' · Handauflage '+teil+' zu klein')
+        if(lastart(pose,t)==='flug')assert.equal(flaeche,0,wo+' · Restauflage '+teil)
+        else assert(flaeche>.00042*k*k,wo+' · Handauflage '+teil+' zu klein')
       }
     }
     return d
@@ -138,12 +144,12 @@ function gelenke(d,ruhe,wo,vorher,latzug){
 
 // Näherung anhand der Segmentmassen von de Leva (1996). Der Ansatz
 // dient der Plausibilitätskontrolle bei langsamem, freiem Stand.
-export function schwerpunkt(d){
+export function schwerpunkt(d,moment){
   const {klein:k,ort}=d
   const anteil=(a,b,t)=>a.clone().lerp(b,t)
   const mitte=n=>anteil(ort(n+'_L'),ort(n+'_R'),.5)
   const summe=new Vector3()
-  const add=(p,w)=>summe.addScaledVector(p,w)
+  const add=(p,w)=>{if(moment)moment(p,w);summe.addScaledVector(p,w)}
   add(ort('head').clone().add(new Vector3(0,.044,.016).applyQuaternion(d.dreh('head'))),k?.0668:.0694)
   add(anteil(mitte('upperleg01'),mitte('upperarm01'),k?.532:.568),k?.4257:.4346)
   for(const {seite,arm:{S,E,W},bein:{H,K,F,fussVorn}} of d.seiten){
@@ -160,7 +166,7 @@ export function schwerpunkt(d){
 // In der Bodenebene ist die konvexe Hülle der Kontaktstellen das
 // Stützpolygon. Die Reserve ist der kleinste Abstand zur Kante,
 // außerhalb mit negativem Vorzeichen. Hand und Knie zählen im Stütz mit.
-export function standreserve(haut,d,boden=true,sohlen=null){
+export function standreserve(haut,d,boden=true,sohlen=null,wand=null,auftritt=null){
   const punkte=[],p=new Vector3()
   function aufsammeln(m,auftritt){
     for(let i=0;i<m.geometry.attributes.position.count;i++){
@@ -178,6 +184,10 @@ export function standreserve(haut,d,boden=true,sohlen=null){
   }
   if(boden)aufsammeln(haut)
   const mitte=schwerpunkt(d).applyMatrix4(haut.matrixWorld)
+  if(auftritt)auftritt.push(...punkte)
+  return stuetzabstand(punkte,mitte,wand)
+}
+export function stuetzabstand(punkte,mitte,wand=null){
   const kreuz=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
   function kette(liste){
     const teil=[]
@@ -191,23 +201,172 @@ export function standreserve(haut,d,boden=true,sohlen=null){
   punkte.sort((a,b)=>a.x-b.x||a.z-b.z)
   const rand=[...kette(punkte),...kette(punkte.reverse())]
   if(rand.length<3)return -Infinity
+  if(wand){
+    // Horizontales Kräftepaar Boden / Wand. Die senkrechte Bodenreaktion
+    // läuft um Höhe × Normalkraft/Gewicht vom Schwerpunkt weg von der Wand.
+    // Auch nach dieser Verschiebung muss sie im unveränderten Polygon liegen.
+    // Haftreibwert 0,5 als Annahme. Kein vertikaler Halt an der Wand.
+    const {achse,richtung,hoehe}=wand
+    const korrigiert=mitte.clone()
+    function abstand(kraft){
+      korrigiert[achse]=mitte[achse]-richtung*hoehe*kraft
+      let min=Infinity
+      for(let i=0;i<rand.length;i++){
+        const a=rand[i],b=rand[(i+1)%rand.length]
+        min=Math.min(min,kreuz(a,b,korrigiert)/Math.hypot(b.x-a.x,b.z-a.z))
+      }
+      return min
+    }
+    wand.frei=abstand(0)
+    // Minimum affiner Abstände ist konkav. Kleinstmögliche Reaktion
+    // mit mindestens 6 mm Reserve anstreben, Pflichtgrenze bleibt 4 mm.
+    let lo=0,hi=hoehe>0?.5:0
+    for(let i=0;i<36;i++){
+      const a=(2*lo+hi)/3,b=(lo+2*hi)/3
+      if(abstand(a)<abstand(b))lo=a
+      else hi=b
+    }
+    hi=(hi+lo)/2;lo=0
+    if(abstand(hi)>.006)for(let i=0;i<30;i++){
+      const m=(lo+hi)/2
+      if(abstand(m)>.006)hi=m
+      else lo=m
+    }
+    wand.kraft=hi
+    return abstand(hi)
+  }
   return Math.min(...rand.map((a,i)=>{
     const b=rand[(i+1)%rand.length]
     return kreuz(a,b,mitte)/Math.hypot(b.x-a.x,b.z-a.z)
   }))
 }
 
-export function bodenprobe(haut,id){
+export function bodenprobe(haut,id,protokoll=null){
+  const handstand=new Map()
+  const pruefeWand=wandprobe(haut)
+  const folgen=new Map()
   const vorher=new Map()
   return (pose,t,d,s=1,meldung=null)=>{
     const wo=id+' · '+pose+' '+s+' · '+t
     const lage=['vierfuss','schere','graetsche'].includes(pose)
     const sohlen=new Map()
-    const reserve=standreserve(haut,d,lage,sohlen)
-    const schritt=pose==='ausfall'&&t>.20&&t<.50
+    // Beim Liegestütz gehören die Handflächen zum Stützpolygon.
+    // Den Sohlenweg wie im Stand weiterhin gegen Rutschen prüfen.
+    const koerper=vierAuflage.includes(pose)||halbknie.includes(pose)||pose==='kh_knie_auf'
+    const plan=sprungplan.get(pose),flaeche=plan?[]:null
+    const wand=pruefeWand(pose,t,s,d,wo)
+    let reserve=standreserve(haut,d,wand?.grund||lage||['sitz_bizeps','handkreise','liegestuetz','hueftbruecke','crunch','crunch_fersen'].includes(pose)||koerper||lageAuflage.includes(pose)||liegeAuflage.includes(pose)||['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose),sohlen,wand,flaeche)
+    if(pose==='handstand_zehe'||pose==='handstand_ferse'){
+      assert(wand,wo+' · Wand fehlt')
+      const l=wand.abstand.SchuhL,r=wand.abstand.SchuhR
+      assert(Number.isFinite(l+r),wo+' · fehlende Schuhmessung')
+      if(t===0)assert(l<.001&&r<.001,wo+' · kein Ausgangskontakt')
+      if(pose==='handstand_ferse')assert((s===1?r:l)<.001,wo+' · Ferse verliert die Wand')
+      if(t===1)assert((pose==='handstand_zehe'?Math.min(l,r):s===1?l:r)>.04,wo+' · Ablösung fehlt')
+    }
+    if(['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)){
+      assert.equal(sohlen.size,0,wo+' · Fuß berührt den Boden')
+      for(const {seite,arm:{W,S},bein:{F,H}} of d.seiten){
+        const id=s+'/'+seite
+        const punkt=W.clone().applyMatrix4(haut.matrixWorld)
+        if(t===0)handstand.set(id,punkt)
+        assert(handstand.has(id)&&handstand.get(id).distanceTo(punkt)<.001,wo+' · Hand gewandert '+seite)
+        assert(F.y>H.y&&H.y>S.y&&S.y>W.y,wo+' · Stützlinie '+seite)
+      }
+    }
+    if(pose==='kh_bruecke_ein'){
+      assert.equal(sohlen.size,1,wo+' · genau ein Fuß muss aufliegen')
+      assert(sohlen.has('foot_'+(s>0?'L':'R')),wo+' · Fuß der Hantelseite fehlt')
+    }
+    if(pose==='kh_balance_boden')assert.equal(sohlen.size,2,wo+' · beide Schuhe müssen aufliegen')
+    if(pose==='kh_presse_sitz'||pose==='kh_presse_knie')assert.equal(sohlen.size,2,wo+' · beide Schuhe müssen aufliegen')
+    if(pose==='handkreise')pruefeBodensitz(haut,d,sohlen,wo)
+    if(pose==='sitz_bizeps')pruefeSitzstuetz(haut,d,sohlen,wo,t,s)
+    if(koerper)pruefeStuetzorte(haut,d,pose,s,t,sohlen,wo)
+    if(["g3p1_406", "g3p1_407", "g3p1_412", "g3p1_423", "g3p1_425", "g3p1_426", "g3p1_408", "g3p1_422", "g3p1_424"].includes(pose)){
+      const quer=pose==='g3p1_406',m=lineKontakt(haut,d,sohlen,pose==='g3p1_407',quer)
+      assert(m.tief>=-.0001&&m.boden>=-.0001,wo+' · Durchtritt Line oder Boden '+m.tief+'/'+m.boden)
+      if(pose==='g3p1_422'){
+        assert(sohlen.has('foot_'+(s>0?'R':'L')),wo+' · Bodenfuß beim Aufstieg fehlt')
+        if(t===0)assert(sohlen.has('foot_'+(s>0?'L':'R')),wo+' · Ausgangsstand fehlt')
+      }
+      if(pose==='g3p1_408'&&t>=.54)assert(sohlen.has('foot_'+(s>0?'R':'L')),wo+' · Hinterer Ballen ohne Boden')
+      if(pose==='g3p1_424')assert(sohlen.size===1,wo+' · Spielbein nicht frei')
+      if(pose!=='g3p1_422'||t>=.683)assert(sohlen.has('foot_'+((quer?-s:s)>0?'L':'R')+'_Line'),wo+' · Standsohle fehlt auf der Line')
+      if(quer)assert(sohlen.has('foot_'+(s>0?'L':'R')),wo+' · Vorderer Bodenfuß fehlt')
+      if(pose==='g3p1_412')assert(sohlen.has('foot_'+(s>0?'R':'L')),wo+' · Fuß neben der Line fehlt')
+      if(pose==='g3p1_407')assert(sohlen.has('foot_'+(s>0?'R':'L')+'_Deck'),wo+' · Vorfuß fehlt auf dem Holz')
+      reserve=m.rand
+    }
+    const seitlich=pose==='ausfall'||pose==='kh_ausfall_seit'
+    const vor=pose==='ausfall_vor'||pose==='kh_ausfall_vor'||pose==='ausfall_gegenhand'
+    const zurueck=pose==='ausfall_rueck'||pose==='kh_ausfall_rueck'
+    // Nur der Standfuß trägt während des Schritts. Ab der Landung gilt
+    // wieder die statische Reserve, auch bei vorzeitigem Bodenkontakt.
+    const standbein='foot_'+((zurueck?s:-s)===1?'L':'R')
+    const schritt=seitlich&&t>.20&&t<.50||
+      (vor||zurueck)&&t>.05&&t<.70&&sohlen.size===1&&sohlen.has(standbein)
     // Beim Ausfallschritt kommt das zweite Bein in Schwung. In dieser
     // Phase ist die rein statische Projektion kein Gleichgewichtstest.
-    assert(reserve>(schritt?-.24:.004),wo+' · Abstand zum Stützrand '+reserve)
+    const art=lastart(pose,t)
+    if(plan){
+      const key=pose+'/'+s
+      if(t===0)folgen.set(key,new Map())
+      const reihe=folgen.get(key)
+      assert(reihe&&!reihe.has(t),wo+' · Sprungfolge')
+      const q=sprunglage(haut,d,schwerpunkt,sohlen,flaeche,reserve)
+      reihe.set(t,q)
+      const ergebnis=t===1?sprungfolge(plan,reihe,s,stuetzabstand,wo):null
+      if(protokoll)protokoll(pose,t,s,q,ergebnis)
+    }else if(art){
+      const key=pose+'/'+s
+      if(t===0)folgen.set(key,new Map())
+      const reihe=folgen.get(key)
+      assert(reihe&&!reihe.has(t),wo+' · Phasenfolge')
+      const q=erfassen(haut,d,sohlen,schwerpunkt)
+      pruefeLage(pose,t,q,wo)
+      reihe.set(t,q)
+      const ergebnis=t===1?pruefeFolge(pose,reihe,wo):null
+      if(protokoll)protokoll(pose,t,s,q,ergebnis)
+    }
+    if(art!=='flug'&&!(plan&&t>plan.ab&&t<plan.an))assert(reserve>(schritt?-.24:.004),wo+' · Abstand zum Stützrand '+reserve)
+    if(['sturz_presse', 'sturz_halb','sturz_lang','sturz_raute'].includes(pose)){
+      assert.equal(sohlen.size,2,wo+' · Vorfußkontakt fehlt')
+      langsitzpunkte(haut,d,0,sohlen,wo)
+    }
+    if(pose==='knie_druck'){
+      langsitzpunkte(haut,d,0,sohlen,wo)
+      assert.equal(sohlen.size,2,wo+' · Fußrücken fehlt')
+      const {skinIndex,position}=haut.geometry.attributes,p=new Vector3()
+      for(const {seite,bein:{K,H}} of d.seiten){
+        const knie=K.clone().applyMatrix4(haut.matrixWorld)
+        const huefte=H.clone().applyMatrix4(haut.matrixWorld)
+        assert(Math.abs(knie.z-huefte.z)<.01,wo+' · Hüfte wandert '+seite)
+        let gestuetzt=false
+        for(let j=0;j<position.count;j++){
+          const n=haut.skeleton.bones[skinIndex.getX(j)].name
+          if(!n.startsWith('lowerleg')||!n.endsWith('_'+seite))continue
+          haut.getVertexPosition(j,p).applyMatrix4(haut.matrixWorld)
+          if(p.y<=.001&&p.distanceTo(knie)<.115){gestuetzt=true;break}
+        }
+        assert(gestuetzt,wo+' · Knie frei '+seite)
+      }
+    }
+    if((['sitz_fersen_weit','sitz_fersen_eng'].includes(pose)||['tisch_hub','rueck_lang'].includes(pose)))langsitzpunkte(haut,d,0,sohlen,wo)
+    if(['tisch_hub','rueck_lang'].includes(pose))assert.equal(sohlen.size,2,wo+' · Fersen verlieren Halt')
+    if(pose==='rueck_ell')assert.equal(sohlen.size,2,wo+' · Füße verlieren Halt')
+    if(pose==='langsitz_l')langsitzpunkte(haut,d,t,sohlen,wo)
+    if(pose==='langsitz_v'){
+      if(t===0)assert.equal(sohlen.size,2,wo+' · Fersen am Anfang')
+      langsitzpunkte(haut,d,t>=.35?1:0,sohlen,wo)
+    }
+    if(['flug_halb','flug_ganz','planche_tief'].includes(pose)){
+      const beide=pose==='flug_halb'
+      const abheben=pose==='flug_ganz'
+      const frei=!beide&&(!abheben||t===1||pose==='flug_ganz'&&t>=.05)
+      if(beide||abheben&&t===0)assert.equal(sohlen.size,2,wo+' · Zehenkontakt fehlt')
+      langsitzpunkte(haut,d,frei?1:0,sohlen,wo)
+    }
     if(lage)return
     if(pose==='seitheben'&&t>=.30){
       assert.equal(sohlen.size,1,wo+' · Einbeinstand')
@@ -226,5 +385,212 @@ export function bodenprobe(haut,id){
       else assert(weg<.003,wo+' · rutschende Sohle '+name+' · '+weg)
     }
     vorher.set(key,sohlen)
+    if(pose==='gang_baer'){
+      const ort=new Vector3()
+      for(const teil of d.seiten){
+        const knie=teil.bein.K.clone().applyMatrix4(haut.matrixWorld)
+        for(let j=0;j<haut.geometry.attributes.position.count;j++){
+          haut.getVertexPosition(j,ort).applyMatrix4(haut.matrixWorld)
+          if(ort.distanceToSquared(knie)<.119**2)assert(ort.y>.001,wo+' · Knie nicht frei '+teil.seite)
+        }
+      }
+      return new Set(sohlen.keys())
+    }
+    if(pose==='planke_diagonal'||pose==='planke_wechsel')return new Set(sohlen.keys())
+    if(wand)return {...wand,reserve}
   }
+}
+
+// Zusätzliche Ortsprüfung auf maximal 1 mm Abstand zum Boden.
+// Die von standreserve ermittelten Sohlenkontakte müssen zugleich vorliegen.
+// Handauflage im Liegestütz. Bei Lastwechseln gilt der jeweilige Phasentest.
+// Bei den Bodenübungen trägt der Körper zusätzlich zu den Füßen.
+export const liegeAuflage=['liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck']
+export const lageAuflage=['bauch_schaukel','bauch_waage','superman_hub','schwimmen','kh_kaefer','bein_twist','hohl_schaukeln','kaefer_halb','hohl_halten','kobra_haende','rueck_ell','tisch_hub','rueck_lang','sitz_fersen_eng','klappe_seit','klappe_knie','klappe_lang','sitz_fersen_weit','crunch_querbein','aufsetzen_frei','crunch_handdruck','bein_doppelt','crunch_beinwechsel','crunch_graetsche','becken_lift_l','becken_roll','kh_strecken_boden','kh_strecken_ein','kh_crunch_brust','kh_frontal_boden','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_presse_sitz','kh_presse_knie','fahrrad_ruecken','handkreise','daumen_hoch','bruecke_standbein','kh_boden_presse','kh_bruecke_presse','kh_boden_fliegend','strandschere','tischlage']
+export const vierAuflage=['gang_baer','planke_wechsel','planke_beinhub','planke_diagonal','planke_anheben','stuetz_wippe','plank_zug','bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','diagonale_kontakt','hund_hoch','brust_aufdrehen']
+const halbknie=['kh_windknie','kh_presse_halb','kniestand_vor','kniestand_federn','wade_knie','kh_wade_knie']
+const knieseite=(pose,s)=>(pose==='kh_windknie'||pose==='wade_knie'||pose==='kh_wade_knie')?-s:s
+// Drei Auflagen im Halbkniestand. Die Schuhe werden separat in
+// pruefeStuetzorte geprüft. Am hinteren Knie kommt Gewebedruck hinzu.
+export function pruefeKniedruck(pose,s,stellung,ort,t){
+  if(pose==='kh_knie_auf'){
+    assert(t>=0&&t<=1,ort+' · Prüfzeit fehlt')
+    const druck=stellung.boden.filter(d=>d.beruehrt)
+    for(const seite of [s,-s]){
+      const vorn=seite===s
+      const knie=druck.find(d=>d.id==='bein'+seite)
+      if(t<=(vorn?.05:.50))assert(knie&&knie.tiefe>0,ort+' · Kniedruck fehlt '+seite)
+      if(t>=(vorn?.10:.55))assert(!knie,ort+' · Knie nicht abgehoben '+seite)
+    }
+    for(const d of druck){
+      assert(d.id==='bein1'||d.id==='bein-1',ort+' · unerwartete Auflage '+d.id)
+      assert(d.tiefe>0&&d.tiefe<.03,ort+' · Kontakt '+d.id)
+      for(const schicht of [d.muskel,d.gesamt])
+        assert(Math.abs(schicht.rest)<.0000002,ort+' · verschobenes Volumen '+d.id)
+    }
+    return
+  }
+  if(!halbknie.includes(pose))return
+  const druck=stellung.boden.filter(d=>d.beruehrt)
+  assert(druck.some(d=>d.id==='bein'+knieseite(pose,s)&&d.tiefe>0),ort+' · Kniedruck fehlt')
+  for(const d of druck){
+    assert(d.tiefe<.03,ort+' · Kontakt '+d.id)
+    for(const ebene of [d.muskel,d.gesamt])
+      assert(Math.abs(ebene.rest)<.0000002,ort+' · verschobenes Volumen '+d.id)
+  }
+}
+function pruefeStuetzorte(haut,d,pose,s,t,sohlen,wo){
+  const zwei=['bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)
+  const knie=['knoechel_stuetz','fussruecken_schub','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','brust_aufdrehen'].includes(pose)
+  const werte=[]
+  for(const teil of d.seiten){
+    const akt=teil.s===s
+    const punkt=(name,p,abstand,re)=>werte.push({name:name+' '+teil.seite,p:p.clone().applyMatrix4(haut.matrixWorld),abstand,re,ok:false})
+    if(pose==='kh_knie_auf'){
+      // Erst setzt das vordere Bein auf, dann löst sich das hintere Knie.
+      if(t<=(akt?.05:.50))punkt('Knie',teil.bein.K,.119,/^(lowerleg|upperleg)/)
+      const kontakt=sohlen.has('foot_'+teil.seite)
+      if(akt?t<=.05||t>=.50:t<=.65||t>=.95)assert(kontakt,wo+' · Schuhkontakt fehlt '+teil.seite)
+      if(akt?t>=.10&&t<=.45:t>=.70&&t<=.90)assert(!kontakt,wo+' · Schritt nicht frei '+teil.seite)
+      if(akt&&t>=.50)assert(teil.bein.fuss.angleTo(new Quaternion())<.001,wo+' · vordere Sohle nicht waagerecht')
+    }
+    if(halbknie.includes(pose)){
+      const hinten=teil.s===knieseite(pose,s)
+      if(hinten)punkt('Knie',teil.bein.K,.119,/^(lowerleg|upperleg)/)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Schuhkontakt fehlt '+teil.seite)
+      if(!hinten)assert(teil.bein.fuss.angleTo(new Quaternion())<.001,wo+' · vordere Sohle nicht waagerecht')
+    }
+    if(pose==='gang_baer'&&!baerschritt(t,akt,true)||zwei||['plank_zug','brust_aufdrehen'].includes(pose)&&!akt){
+      punkt('Hand',teil.arm.W,.190,pose==='knoechel_stuetz'?/^finger/:/^(wrist|finger)/)
+    }
+    if(pose==='stuetz_wippe'){
+      punkt('Hand',teil.arm.W,.190,/^(wrist|finger)/)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_anheben'){
+      punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
+      if(t===0)punkt('Knie',teil.bein.K,.119,/^(lowerleg|upperleg)/)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_diagonal'){
+      if(!akt||t===0)punkt('Hand',teil.arm.W,.190,/^(wrist|finger)/)
+      if(akt||t===0)assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_beinhub'){
+      punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
+      if(!akt||t===0)assert(sohlen.has('foot_'+teil.seite),wo+' · tragender Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_wechsel'){
+      if(t===0||!akt&&t<=.4)punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
+      if(t===1||akt&&t>=.4)punkt('Hand',teil.arm.W,.190,/^(wrist|finger)/)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='diagonale_kontakt'&&!akt)punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
+    if(knie||['maultierschub','knie_seithoch'].includes(pose)&&(!akt||t===0)||
+       pose==='diagonale_kontakt'&&akt||pose==='hund_hoch'&&t===0)punkt('Knie',teil.bein.K,.119,/^(lowerleg|upperleg)/)
+    if(pose==='gang_baer'&&!baerschritt(t,akt,false)||knie||['plank_zug','blatt_liegestuetz','hund_hoch'].includes(pose)||
+       ['maultierschub','knie_seithoch','bergwechsel','handstand_v'].includes(pose)&&!akt||pose==='diagonale_kontakt'&&akt)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Schuhkontakt fehlt '+teil.seite)
+  }
+  const p=new Vector3()
+  const {skinIndex,position}=haut.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+    if(p.y>.001)continue
+    const n=haut.skeleton.bones[skinIndex.getX(i)].name
+    for(const f of werte)if(!f.ok&&f.re.test(n)&&p.distanceTo(f.p)<=f.abstand)f.ok=true
+  }
+  const fehlt=werte.filter(f=>!f.ok).map(f=>f.name)
+  assert(!fehlt.length,wo+' · Hautkontakt fehlt '+fehlt.join(', '))
+}
+
+// Im Bodensitz tragen beide Gesäßhälften und die Schuhe. Die Arme
+// sollen die Oberschenkel berühren, die Hände bleiben vor den Knien frei.
+function pruefeBodensitz(haut,d,sohlen,wo){
+  assert(sohlen.size===2,wo+' · Beide Füße müssen den Boden berühren')
+  const {position,skinIndex}=haut.geometry.attributes
+  const p=new Vector3(),ix=haut.geometry.index
+  const bein=new Array(position.count)
+  const seiten=d.seiten.map(({s,seite,bein:{H,K},arm:{W}})=>{
+    assert(W.z>K.z,wo+' · Hand nicht vor dem Knie '+seite)
+    return {s,seite,h:H.clone().applyMatrix4(haut.matrixWorld),sitz:false,nah:[],abstand:Infinity}
+  })
+  for(let i=0;i<position.count;i++){
+    const name=haut.skeleton.bones[skinIndex.getX(i)].name
+    if(!/^(root|upperleg|lowerarm)/.test(name))continue
+    haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+    for(const f of seiten){
+      if(p.y<=.001&&p.x*f.s>.01&&p.distanceTo(f.h)<.185&&/^(root|upperleg)/.test(name))f.sitz=true
+      if(!name.endsWith('_'+f.seite))continue
+      if(name.startsWith('upperleg'))bein[i]=p.clone()
+      if(name.startsWith('lowerarm'))f.nah.push(p.clone())
+    }
+  }
+  const dreieck=new Triangle(),ziel=new Vector3()
+  for(const f of seiten){
+    assert(f.sitz,wo+' · Sitzkontakt fehlt '+f.seite)
+    for(let i=0;i<ix.count&&f.abstand>=.001;i+=3){
+      const a=bein[ix.getX(i)],b=bein[ix.getX(i+1)],c=bein[ix.getX(i+2)]
+      if(!a||!b||!c||a.x*f.s<0)continue
+      const rand=Math.max(a.distanceTo(b),a.distanceTo(c))+.001
+      for(const q of f.nah){
+        if(q.distanceToSquared(a)>rand*rand)continue
+        dreieck.set(a,b,c).closestPointToPoint(q,ziel)
+        f.abstand=Math.min(f.abstand,ziel.distanceTo(q))
+      }
+    }
+    assert(f.abstand<.001,wo+' · Unterarmauflage fehlt '+f.seite)
+  }
+}
+
+// Beim Rückstütz im Sitz tragen beide Sitzhälften, beide Schuhe und
+// beide Handflächen. Die Handgelenke bleiben an derselben Stelle.
+const sitzpunkte=new WeakMap()
+function pruefeSitzstuetz(haut,d,sohlen,wo,t,s){
+  assert(sohlen.size===2,wo+' · Beide Füße müssen den Boden berühren')
+  const {position,skinIndex}=haut.geometry.attributes
+  const p=new Vector3()
+  if(!sitzpunkte.has(haut))sitzpunkte.set(haut,new Map())
+  const start=sitzpunkte.get(haut)
+  for(const f of d.seiten){
+    const W=f.arm.W.clone().applyMatrix4(haut.matrixWorld)
+    const H=f.bein.H.clone().applyMatrix4(haut.matrixWorld)
+    const key=s+'/'+f.seite
+    if(t===0)start.set(key,W.clone())
+    assert(start.get(key).distanceTo(W)<.0001,wo+' · Hand wandert '+f.seite)
+    assert(W.z<H.z&&f.arm.handY.z<-.5,wo+' · Hand zeigt nicht hinter den Körper '+f.seite)
+    let sitzt=false
+    for(let i=0;i<position.count&&!sitzt;i++){
+      const name=haut.skeleton.bones[skinIndex.getX(i)].name
+      if(!/^(root|upperleg)/.test(name))continue
+      haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+      if(p.y<=.001&&p.x*f.s>.01&&p.distanceTo(H)<.185)sitzt=true
+    }
+    assert(sitzt,wo+' · Sitzkontakt fehlt '+f.seite)
+  }
+}
+
+function langsitzpunkte(haut,d,t,sohlen,wo){
+  const p=new Vector3()
+  const {skinIndex,position}=haut.geometry.attributes
+  const punkte=d.seiten.map(o=>({name:o.seite,W:o.arm.W.clone().applyMatrix4(haut.matrixWorld),ok:false}))
+  const frei=t===1
+  for(let i=0;i<position.count;i++){
+    const n=haut.skeleton.bones[skinIndex.getX(i)].name
+    if(frei&&/^(root|upperleg|lowerleg)/.test(n)){
+      haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+      assert(p.y>.001,wo+' · zusätzliche Bodenlage '+n)
+    }
+    if(!/^(wrist|finger)/.test(n))continue
+    haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+    if(p.y>.001)continue
+    for(const hand of punkte)if(n.endsWith('_'+hand.name)&&p.distanceTo(hand.W)<.19)hand.ok=true
+  }
+  for(const h of punkte)assert(h.ok,wo+' · Handkontakt fehlt '+h.name)
+  if(frei)assert.equal(sohlen.size,0,wo+' · Füße nicht frei')
+}
+
+function baerschritt(t,aktiv,hand){
+  const [a,b]=hand?(aktiv?[.05,.245]:[.51,.705]):(aktiv?[.73,.94]:[.27,.475])
+  return t>a&&t<b
 }

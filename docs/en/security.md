@@ -29,8 +29,8 @@ Every account that signs in with name and password needs a second factor: a code
 ## Protection against guessing and malicious lockout
 
 - **Lockout per name:** after 5, 10 and 15 failed attempts within one hour the name is locked for 1, 5 and 15 minutes. Failed attempts are wrong passwords, wrong second-factor codes and a wrong password when changing the password or the second factor.
-- **Device cookie:** after a successful sign-in the browser receives a random cookie (`__Host-ksg`, 365 days, stored only as SHA-256). If a sign-in carries a valid cookie of the same account, only the failures of that cookie count. Whoever tries to lock a name from outside only locks browsers without the cookie; known devices keep signing in (OWASP "device cookies").
-- **One check per name at a time:** concurrent attempts for the same name wait for each other; more than 10 waiting are rejected. At most two password checks run at the same time (each needs 128 MiB).
+- **Device cookie:** after a successful sign-in the browser receives a random cookie (`__Host-ksg`, 365 days, stored only as SHA-256). If a sign-in carries a valid cookie of the same account, only the failures of that cookie count. Whoever tries to lock a name from outside only locks browsers without the cookie; known devices keep signing in (OWASP "device cookies"). A browser remembers the cookie of up to five accounts, so on a shared device nobody pushes out the others.
+- **One check per name at a time:** concurrent attempts for the same name wait for each other; more than 10 waiting are rejected. At most two password checks run at the same time (each needs 128 MiB). When several are waiting, known devices and password changes go first.
 - **Rate limit per address:** 20 sign-ins, 20 second-factor codes and 10 password changes per minute; IPv6 counts per /64. Behind a reverse proxy the address from `X-Forwarded-For` is used only with `KS_PROXY`.
 - **Same response and timing** for unknown names and wrong passwords.
 
@@ -46,7 +46,7 @@ Every account that signs in with name and password needs a second factor: a code
 - Session cookie `__Host-ks` (`HttpOnly`, `Secure`, `SameSite=Lax`), 256 random bits, stored only as SHA-256.
 - **Lifetime:** 30 days from last use, at most 90 days (OIDC: at most `KS_OIDC_SITZUNG_TAGE`). This is longer than NIST SP 800-63B foresees for AAL2 (24 hours) and matches AAL1 (30 days). Reason: training on the phone, often in a basement without signal; a session that expires in the middle of the week would leave data on the device. Compensation: everyone sees all their sessions under **Mehr → Konto → Angemeldete Geräte** ("More → Account → Signed-in devices") and can sign out single ones or all others; admins sign a person out with **Überall abmelden** ("Sign out everywhere").
 - **Several sessions** (phone, computer) are allowed. All others end on a password change, when the second factor is set up, on a role change, deactivation and a reset of the password or the second factor; a new sign-in in the same browser ends the old session.
-- **OIDC:** after sign-in a session no longer depends on the provider. Whoever is blocked at the provider or leaves the group cannot get in once `KS_OIDC_SITZUNG_TAGE` has passed; **Überall abmelden** or **Deaktivieren** ("Deactivate") in Kellersthenic take effect immediately.
+- **OIDC:** after sign-in a session no longer depends on the provider. Whoever is blocked at the provider or leaves the group cannot get in once `KS_OIDC_SITZUNG_TAGE` has passed; **Überall abmelden** or **Deaktivieren** ("Deactivate") in Kellersthenic take effect immediately. After signing out, the next sign-in in this browser asks the provider for fresh authentication (`prompt=login`); whether it is honoured is up to the provider. On a shared device therefore also sign out at the provider.
 - **CSRF:** every write request must carry the app's origin (`Origin`).
 
 ## Data and protection levels
@@ -55,10 +55,10 @@ Every account that signs in with name and password needs a second factor: a code
 |---|---|---|
 | high (health) | profile (height, year of birth, complaints, restrictions), measurements (weight, circumferences, resting pulse …) | only the person and admins; every admin view of someone else's data and every export of someone else's data is logged; connections only receive height and year of birth from the profile |
 | medium | training data (sessions, sets, goals, sport days, coach), own exercises, account (name, display name, email) | only the person and admins; others see own exercises only after an admin has approved them |
-| public | exercise catalog, equipment, 3D view, API description | without sign-in only the API description; everything else after sign-in |
+| public | exercise catalog, equipment, 3D view, API description | without sign-in the app files, the 3D view and the API description (they contain no personal data); catalog and equipment only after sign-in |
 
 - **On the server:** in PostgreSQL, in an internal Docker network without a route to the outside. Backups are not encrypted; if you store them off-site, encrypt them (e.g. with `age` or an encrypted disk).
-- **On the device:** for training without network the person's data is kept in IndexedDB, name, display name and role in `localStorage`. Signing out deletes everything; if the session ends on the server (expired, signed out, deactivated), the app deletes the data the next time it opens, provided no changes are still waiting to be sent. Sign out on shared devices after training.
+- **On the device:** for training without network the person's data is kept in IndexedDB, name, display name and role in `localStorage`. Signing out deletes all of it, including filters, unfinished input and running timers, and does the same in other open windows; only the choice of light or dark is kept. If the session ends on the server (expired, signed out, deactivated), the app deletes the data the next time it opens, provided no changes are still waiting to be sent. Sign out on shared devices after training.
 - **Browser cache:** API responses carry `Cache-Control: no-store`.
 
 ## Retention
@@ -80,10 +80,11 @@ Every account that signs in with name and password needs a second factor: a code
 |---|---|
 | Request size | 256 KB; sync 4 MB with at most 300 changes; connections 1 MB |
 | Entries per person | per area a number of entries and an amount of text (counted in bytes, deleted entries count too): sets, feedback and exercises of sessions 100,000 each (exercises of sessions 16 MB), sessions 20,000 (4 MB), measurements and sport days 20,000 each (2 MB), test results 10,000, coach decisions 20,000 (32 MB), own exercises and templates 500 each (4 MB), goals 500 (2 MB). Once a limit is reached, the sync accepts nothing new there and does not let entries grow further; changing, shortening and deleting still work. Deleted own exercises are kept (they appear in other people's history) and keep counting |
-| Responses | at most 1,000 rows and 4 MB of content per sync request, continue with `stand` |
+| Responses | at most 1,000 rows and 4 MB of content per sync request, continue with `stand`; superseded versions 1 MB per request |
+| At the same time per person | sync, coach suggestion, equipment selection and connections run one after another for a person; if 10 requests are already waiting, the answer is 429 |
 | Export | at most 50,000 rows and 24 MB per export (all people together), otherwise choose a shorter period; one export at a time |
 | Coach suggestion on the server | at most 20,000 exercises and 80,000 sets in the last 400 days |
-| Rate limits per address and minute | sign-in 20, second-factor code 20, password change 10, sync 120, export 10, connections 120, OIDC 30 |
+| Rate limits per address and minute | sign-in 20, second-factor code 20, password change 10, sync 120, export 10, connections 120, equipment selection 60, superseded versions 120, OIDC 30 |
 
 Resource-intensive are the password check (scrypt, 128 MiB), the PDF export and the ZIP export for all people, the backup and loading the catalog at start-up. The compose file limits the container to 1 GB of memory and 256 processes.
 
@@ -112,12 +113,12 @@ In operation Kellersthenic only connects to the OIDC provider (discovery, token,
 
 ## Logging
 
-- **Container log** (`docker compose logs kellersthenic`): JSON lines with method, path, status, duration, address and user ID per request. Security events carry the field `sicherheit` (e.g. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); rejected access is logged as a warning. Never logged: passwords, cookies, tokens, request bodies, and the query of the OIDC callback (`code`, `state`). The only exception is the first admin's one-time password if none was given (valid for 72 hours). Only those who can run Docker read the log. The Compose file limits it to 5 files of 10 MB per service (`logging`); when they are full, the oldest entries drop out, in time also the one-time password.
-- **Table `protokoll`:** sign-ins, sign-outs, administration (users, roles, passwords, connections), access to and exports of other people's data, with time, actor and target, for sign-ins with address; 365 days. It lives in the same database as the data; to keep it separately, forward the container log to a system of your own.
+- **Container log** (`docker compose logs kellersthenic`): JSON lines with method, path, status, duration, address and user ID per request. Security events carry the field `sicherheit` (e.g. `anmeldung.erfolg`, `anmeldung.fehlschlag`, `anmeldung.gesperrt`, `fehler.herkunft`, `nicht_vom_proxy`, `verbindung.token`); rejected access is logged as a warning. Never logged: passwords, typed names without an account, cookies, tokens, request bodies, data rows from database errors, and the query of the OIDC callback (`code`, `state`). The only exception is the first admin's one-time password if none was given (valid for 72 hours). Only those who can run Docker read the log. The Compose file limits it to 5 files of 10 MB per service (`logging`); when they are full, the oldest entries drop out, in time also the one-time password.
+- **Table `protokoll`:** sign-ins, sign-outs, administration (users, roles, passwords, connections), access to and exports of other people's data, with time, actor and target, for sign-ins with address; 365 days. After a person is deleted, their entries remain without a name until they expire. The table lives in the same database as the data; to keep it separately, forward the container log to a system of your own.
 
 ## Updates and vulnerabilities
 
-- Every build checks the dependencies (`npm audit`), the code (CodeQL) and the image (Trivy; high and critical vulnerabilities with an available fix fail the build). The published image is checked again every night.
+- Every build checks the dependencies including those built into the app (`npm audit`), the code (CodeQL) and the image (Trivy; high and critical vulnerabilities with an available fix fail the build). The published image is checked again every night.
 - **Time frames:** critical vulnerabilities within 7 days, high within 14 days, all others with the next version. Vulnerabilities without a fix from the vendor (`ignore-unfixed`) are watched and taken over with the fix.
 - Base images are pinned by digest and refreshed before every version, as are the images of the build tools (BuildKit, the SBOM generator; `werkzeuge/basis-digests.mjs` refreshes Dockerfile and workflows); dependencies have fixed versions (`package-lock.json` with checksums), GitHub Actions fixed commits.
 - **How a version is released:** the CI first stores the image only under its digest, without a tag. amd64 and arm64 are built natively on runners of their own (no emulator) and merged into one index. Only when the scan of both platforms and a test start with `compose.yaml` (start, backup, restore) on both platforms have passed does it sign the index and every platform image and then set the tags on exactly this digest. Scan and test start run in jobs of their own that may only read the image; only the last step may sign and tag. A tag `v1.4.2` has to match the version in `package.json`.

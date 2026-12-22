@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, mkdir, utimes } from 'node:fs/promises'
+import { mkdtemp, writeFile, mkdir, rm, utimes } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { umgebung, anfrage, anmelden, adminCookie } from './hilfe.js'
 import { importieren } from '../server/katalog/import.js'
 import { anforderungen, bewerten } from '../server/katalog/regeln.js'
@@ -261,6 +262,17 @@ test('Katalog, Geräte, Auswahl, Anpassungen und Konflikte', async (t) => {
     assert.equal(nachher.body, '<!doctype html><title>3E</title>')
     assert.equal(nachher.headers.etag ?? nachher.headers['last-modified'], undefined)
   }
+  // Dateien mit Prüfsumme im Namen ändern sich nie, auch mit mehrteiliger Endung (…form.bin); alles andere fragt jedes Mal nach
+  for (const [name, fest] of [['a.0123456789ab.js', true], ['a.0123456789ab.form.bin', true], ['a.0123456789ab.bew.bin', true], ['a.form.bin', false], ['a.0123456789a.bin', false]]) {
+    await writeFile(join(modelle, name), 'x'.repeat(200))
+    await writeFile(join(modelle, name + '.gz'), gzipSync('x'.repeat(200)))
+    for (const annehmen of ['gzip, deflate, br', 'identity']) {
+      const r = await anfrage(app, 'GET', '/3d/' + name, { kopf: { 'accept-encoding': annehmen } })
+      assert.equal(r.status, 200)
+      assert.equal(r.headers['content-encoding'], annehmen === 'identity' ? undefined : 'gzip', name)
+      assert.equal(r.headers['cache-control'], fest ? 'public, max-age=31536000, immutable' : 'no-cache', name + ' ' + annehmen)
+    }
+  }
   const reise = await anfrage(app, 'GET', '/3d/..%2f..%2f..%2fetc%2fpasswd')
   assert.ok(!/root:/.test(reise.body), 'kein Pfad aus der Anfrage')
   const api = await anfrage(app, 'GET', '/api/v1/gesundheit')
@@ -292,7 +304,12 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   assert.equal(auswahl.filter(x => x.coach.pruefung === 'NICHT_FREIGEGEBEN').length, 60)
   const { rows: [voll] } = await u.pool.query(`SELECT daten FROM katalog_uebung WHERE id = 'UEB-001060'`)
   assert.deepEqual(zeilen.find(x => x.id === 'UEB-001060').coach, { ...coachMerkmale(voll.daten), leichter: zeilen.find(x => x.id === 'UEB-001060').coach.leichter })
-  assert.equal(Object.keys(u.app.katalogBestand.auflagen).length, 7, 'Texte aller sieben Auflagen')
+  assert.equal(Object.keys(u.app.katalogBestand.auflagen).length, 8, 'Texte der sieben Auflagen aus dem Katalog und der Fixpunkt')
+  // Jede Ausführung trägt auf dem Server dieselben Merkmale wie aus der ganzen Datei (auch, was an der Kraftstation hängt).
+  const { rows: alle } = await u.pool.query('SELECT id, daten FROM katalog_uebung')
+  const coachVon = new Map(zeilen.map(x => [x.id, x.coach]))
+  assert.deepEqual(alle.filter(x => { try { assert.deepEqual(coachVon.get(x.id), { ...coachMerkmale(x.daten), leichter: coachVon.get(x.id).leichter }) } catch { return true } return false }).map(x => x.id), [])
+  assert.equal(auswahl.filter(x => x.coach.auflagen.includes('A-FIXPUNKT')).length, 17, 'geführte Stange als Fixpunkt')
   const admin = await adminCookie(u.app)
   const b = (await anfrage(u.app, 'GET', '/api/v1/katalog/begriffe', { cookie: admin })).json
   assert.equal(Object.keys(b.beschwerden).length, 11); assert.equal(b.beschwerden['B-A'].region.length > 0, true)
@@ -301,4 +318,19 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   assert.equal(d.uebung.sicherheit.einsatz.ergebnis, 'GEPRUEFT_MIT_AUFLAGE')
   assert.deepEqual(Object.keys(einsatzFuerApp(voll.daten.sicherheit.einsatz)).length, 14)
   t.diagnostic(`Katalog ${r.version}: ${r.neu} Ausführungen (${z.auswahl} in der Auswahl) in ${dauer} ms importiert`)
+})
+
+test('Start mit schon übernommenem Katalog: Die Prüfsumme genügt; andere, kaputte und fehlende Dateien fallen weiter auf', async (t) => {
+  const ordner = await mkdtemp(join(tmpdir(), 'ks-katalog-'))
+  await schreiben(ordner, testkatalog())
+  const u = await umgebung({}, { katalog: ordner })
+  t.after(() => u.ende())
+  assert.deepEqual(await importieren(u.pool, ordner), { version: '1.0', unveraendert: true, neu: 0, geaendert: 0, entfallen: 0, konflikte: 0 })
+  await schreiben(ordner, testkatalog(), '1.1')
+  assert.deepEqual(await importieren(u.pool, ordner), { version: '1.1', unveraendert: false, neu: 0, geaendert: 0, entfallen: 0, konflikte: 0 })
+  assert.equal((await importieren(u.pool, ordner)).version, '1.1')
+  await writeFile(join(ordner, 'Katalog.json'), '[{')
+  await assert.rejects(importieren(u.pool, ordner), /Katalog\.json ist kein gültiges JSON/)
+  await rm(join(ordner, 'Begriffe.json'))
+  await assert.rejects(importieren(u.pool, ordner), /Begriffe\.json fehlt/)
 })

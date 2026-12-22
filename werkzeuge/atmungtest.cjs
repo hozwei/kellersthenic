@@ -1,242 +1,186 @@
-// Browserprüfung Atmung in der 3D-Ansicht (Steuerung Nr. 3c, 20.12.2026): Der Hinweis „Einatmen/Ausatmen“ wechselt zur
-// richtigen Zeit (Regler und laufende Wiedergabe), bei beiden Figuren und allen Griffen, eingebettet mit dem Text der
-// Installation (#uebung=…&katalog=…, postMessage), beim Beispiel einer Grundübung mit den Phasen der gezeigten Ausführung,
-// abschaltbar und ohne Netz aus dem Block auf dem Gerät. Prüft CSP-Verstöße und Fehler der Seite.
-// Aufruf (Playwright aus einem vorhandenen node_modules, z. B. auf einem Rechner mit Grafikkarte):
-//   GPU=1 node atmungtest.cjs http://127.0.0.1:18080 <ergebnis.json>
-// Der Server muss frisch sein (erster Admin chef / Start-Passwort-1) und den echten Katalog samt Modell-Paket haben.
-const { chromium } = require('playwright')
+// Browserprüfung der Atmung in der 3D-Ansicht: Der Hinweis „Einatmen/Ausatmen“ wechselt zur richtigen Zeit (Regler und laufende
+// Wiedergabe), bei beiden Figuren und allen Griffen, eingebettet mit dem Text der Installation (#uebung=…&katalog=…, postMessage), beim
+// Beispiel einer Grundübung mit den Phasen der gezeigten Ausführung, abschaltbar und ohne Netz aus dem Block auf dem Gerät (den holt die
+// laufende Einheit von selbst). CSP-Verstöße und Fehler der Seite.
+// Aufruf: ENGINE=webkit node atmungtest.cjs http://127.0.0.1:18080 <ordner oder ergebnis.json>   (frischer Server mit echtem Katalog,
+// Modell-Paket und dem ersten Admin chef / Start-Passwort-1; ohne ENGINE Chromium, GPU=1 mit Grafikkarte)
+const pw = require(process.env.KS_PLAYWRIGHT || 'playwright')
+const engine = process.env.ENGINE || 'chromium'
 const { huelle } = require('./zweiter-faktor.cjs')
-const fs = require('fs')
-const [basis, ausgabe = 'atmungtest.json'] = process.argv.slice(2)
-const erg = { gpu: !!process.env.GPU, schritte: [], pruefungen: 0, abweichungen: [], csp: [], fehler: [], konsole: [] }
-const bild = (n) => ausgabe.replace(/\.json$/, '-' + n + '.png')
-const schritt = (s, t0, extra = {}) => { erg.schritte.push({ schritt: s, s: +((Date.now() - t0) / 1e3).toFixed(1), ...extra }); console.log(s, ((Date.now() - t0) / 1e3).toFixed(1) + ' s', JSON.stringify(extra)) }
+const fs = require('fs'), path = require('path')
+const [basis, ziel = 'atmungtest-erg'] = process.argv.slice(2)
+const aus = ziel.endsWith('.json') ? path.dirname(ziel) : ziel; fs.mkdirSync(aus, { recursive: true })
+const erg = { proben: 0, pruefungen: [], fehler: [] }
+const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok: !!ok, wert }); console.log(ok ? 'ok' : 'ABWEICHUNG', name, ok ? '' : JSON.stringify(wert)) }
+const LATZUG = 'UEB-000296', BEISPIEL = 'UEB-000429', QUELLE = 'UEB-000428' // Frontheben im Sitz zeigt die Animation von Frontheben im Stand
 const TITEL = { ein: 'Einatmen', aus: 'Ausatmen', neutral: 'Atmen' }
 
-// Erwartete Phase unabhängig von ansicht.js: Abschnitte [von, bis), der letzte schließt bis ein; die Ausgangsstellung
-// (von = bis = 0) nur angehalten bei 0.
+/** Art der Atmung aus dem Katalogtext: gleiche Regel wie Modellbau/atmung.mjs (atemArt), hier als Gegenprobe nachgeschrieben. */
+function artVon(text) {
+  const t = String(text || '').toLowerCase(), ein = s => /einatm|\bein\b/.test(s), ab = s => /ausatm|\baus\b/.test(s)
+  if (ein(t) && ab(t) && !/\bdann\b/.test(t)) return 'neutral'
+  const erst = t.split(/,|\bdann\b/)[0]
+  return ein(erst) && !ab(erst) ? 'ein' : ab(erst) && !ein(erst) ? 'aus' : 'neutral'
+}
+/** Erwartete Phase unabhängig von ansicht.js: Abschnitte [von, bis), der letzte schließt bis ein; die Ausgangsstellung (von = bis = 0) nur angehalten bei 0. */
 function erwartet(a, t, angehalten) {
-  const ende = Math.max(...a.phasen.map(p => p.bis))
-  const start = a.phasen.find(p => p.abschnitt === 'start')
+  const ende = Math.max(...a.phasen.map(p => p.bis)), start = a.phasen.find(p => p.abschnitt === 'start')
   if (angehalten && t < 5e-4 && start) return start
   return a.phasen.find(p => p.bis > p.von && t >= p.von && (t < p.bis || (p.bis === ende && t <= ende + 1e-6))) || null
 }
-function zeiten(a) {
-  const z = new Set([0])
-  for (const p of a.phasen) if (p.bis > p.von) for (const t of [p.von + 0.01, (p.von + p.bis) / 2, p.bis - 0.01]) z.add(+t.toFixed(3))
-  return [...z].sort((x, y) => x - y)
-}
-async function apiRoh(ctx, methode, pfad, daten) {
-  const r = await ctx.request.fetch(basis + '/api/v1' + pfad, { method: methode, headers: { origin: basis, 'content-type': 'application/json' }, data: daten })
-  if (!r.ok()) throw Error(`${methode} ${pfad}: ${r.status()} ${await r.text()}`)
-  return r.status() === 204 ? null : r.json()
-}
-const api = huelle(apiRoh)
-async function bereit(frame, modell) {
-  // modell mit „_“ am Ende: Figur egal (die Ansicht behält die zuletzt gewählte Figur)
-  await frame.waitForFunction((m) => { const c = document.querySelector('canvas'), z = document.querySelector('#zeit'); return c && (m.endsWith('_') ? c.dataset.modell?.startsWith(m) : c.dataset.modell === m) && z && !z.disabled }, modell, { timeout: 180000, polling: 200 })
-  return frame.evaluate(() => document.querySelector('canvas').dataset.modell)
-}
-const anzeige = (frame) => frame.evaluate(() => {
-  const el = document.querySelector('#atem')
-  // Neues UI (Nr. 3c2): Phase mit Nummer in .atemphase, Katalogtext in data-atmung (sichtbar in .atemtext, außer er wiederholt
-  // nur die Überschrift); verglichen wird weiter „Phase · Atmung“.
-  const phase = el.querySelector('.atemphase').textContent.replace(/^\d+ · /, '')
-  return { sichtbar: !el.hidden, art: el.querySelector('.atemart').textContent, text: phase + ' · ' + (el.dataset.atmung || ''), sichtbarText: el.querySelector('.atemtext').textContent, quelle: el.querySelector('.atemquelle').textContent,
-    zeit: zeit, spielt: spielt, uebung: uebung.id, atmung: uebung.atmung, vorgabe: window.ATEM_VORGABE || null }
-})
-// Text einer Phase, wie die Ansicht ihn zeigen muss (Vorgabe der App vor dem mitgelieferten Text).
+/** Text einer Phase, wie die Ansicht ihn zeigen muss: die Vorgabe der App vor dem mitgelieferten Text, wenn Kennung und Phasen passen. */
 function soll(p, a, vorgabe) {
-  const passt = vorgabe && vorgabe.katalog === a.katalog && vorgabe.phasen.length === a.phasen.length &&
-    a.phasen.every((q, i) => vorgabe.phasen[i].nr === q.nr && vorgabe.phasen[i].phase.trim() === q.phase)
-  const v = passt ? vorgabe.phasen.find(x => x.nr === p.nr) : null
-  const atmung = (v?.atmung || p.atmung).trim(), phase = (v?.phase || p.phase).trim()
-  return { text: phase + ' · ' + atmung, atmung }
+  const passt = vorgabe && vorgabe.katalog === a.katalog && a.phasen.every(q => vorgabe.phasen.some(x => x.nr === q.nr && x.phase.trim() === q.phase))
+  const v = passt ? vorgabe.phasen.find(x => x.nr === p.nr) : null, atmung = (v?.atmung || p.atmung).trim()
+  return { text: (v?.phase || p.phase).trim() + ' · ' + atmung, atmung }
 }
+const zeiten = (a) => [...new Set([0, ...a.phasen.filter(p => p.bis > p.von).flatMap(p => [p.von + 0.01, (p.von + p.bis) / 2, p.bis - 0.01])].map(t => +t.toFixed(3)))].sort((x, y) => x - y)
 const wortgleich = (x, y) => x.toLocaleLowerCase('de').replace(/[^a-zäöüß]/g, '') === y.toLocaleLowerCase('de').replace(/[^a-zäöüß]/g, '')
-// Figur und Atemschalter liegen im Menü „⋯“ (Nr. 3c2): öffnen, wählen, schließen.
-async function menue(frame, sel) {
-  await frame.click('#mehr')
-  await frame.click('#mehrDialog ' + sel)
-  await frame.evaluate(() => document.querySelector('#mehrDialog').close())
+
+// ---- Die Ansicht im Rahmen ----
+/** Wartet auf das Modell; endet der Name mit „_“, gilt jede Figur (die Ansicht behält die zuletzt gewählte). Ergebnis: Name mit Figur. */
+async function bereit(f, modell) {
+  await f.waitForFunction(m => { const c = document.querySelector('canvas')?.dataset.modell, z = document.querySelector('#zeit'); return c && (m.endsWith('_') ? c.startsWith(m) : c === m) && z && !z.disabled }, modell, { timeout: 180000 })
+  return f.evaluate(() => document.querySelector('canvas').dataset.modell)
 }
-async function zeitreihe(frame, name, artVon) {
-  const a = (await anzeige(frame)).atmung
-  if (!a) { erg.abweichungen.push(name + ': keine Atmung in den Daten'); return }
-  for (const t of zeiten(a)) {
-    await frame.evaluate((ms) => { const z = document.querySelector('#zeit'); z.value = String(ms); z.dispatchEvent(new Event('input', { bubbles: true })) }, Math.round(t * 1000))
-    const s = await anzeige(frame)
+const stelle = (f, ms) => f.evaluate(x => { const z = document.querySelector('#zeit'); z.value = String(x); z.dispatchEvent(new Event('input', { bubbles: true })) }, ms)
+/** Zeit und Hinweis im selben Bild. text: „Phase · Atmung“; sichtbarText ist leer, wenn er nur die Überschrift wiederholt. */
+const anzeige = (f) => f.evaluate(() => {
+  const el = document.querySelector('#atem'), text = (k) => el.querySelector(k).textContent
+  return { sichtbar: !el.hidden, art: text('.atemart'), text: text('.atemphase').replace(/^\d+ · /, '') + ' · ' + (el.dataset.atmung || ''), sichtbarText: text('.atemtext'), quelle: text('.atemquelle'), zeit, spielt, atmung: uebung.atmung, vorgabe: window.ATEM_VORGABE || null }
+})
+/** Figur und Atemschalter liegen im Menü „⋯“: öffnen, wählen, schließen. */
+async function menue(f, sel) { await f.click('#mehr'); await f.click('#mehrDialog ' + sel); await f.evaluate(() => document.querySelector('#mehrDialog').close()) }
+/** Hinweis an jeder Phasengrenze (Regler) und in der laufenden Wiedergabe. */
+async function zeitreihe(f, name) {
+  const a = (await anzeige(f)).atmung, falsch = []
+  const vergleiche = (s, wo) => {
     const p = erwartet(a, s.zeit, !s.spielt)
-    erg.pruefungen++
-    if (!p) { if (s.sichtbar) erg.abweichungen.push(`${name} t=${t}: Hinweis sichtbar ohne Phase`); continue }
-    const w = soll(p, a, s.vorgabe)
-    if (!s.sichtbar || s.text !== w.text || s.art !== TITEL[artVon(w.atmung)]) erg.abweichungen.push(`${name} t=${t}: „${s.art} · ${s.text}“ statt „${TITEL[artVon(w.atmung)]} · ${w.text}“`)
-    // Sichtbarer Katalogtext: leer nur, wenn er die Überschrift wörtlich wiederholt (ansicht.js, wortgleich)
-    const sichtbarSoll = wortgleich(w.atmung, s.art) ? '' : w.atmung
-    if (s.sichtbar && s.sichtbarText !== sichtbarSoll) erg.abweichungen.push(`${name} t=${t}: sichtbarer Text „${s.sichtbarText}“ statt „${sichtbarSoll}“`)
+    erg.proben++
+    if (!p) { if (s.sichtbar) falsch.push(`${wo}: Hinweis ohne Phase`); return }
+    const w = soll(p, a, s.vorgabe), art = TITEL[artVon(w.atmung)], sichtbar = wortgleich(w.atmung, art) ? '' : w.atmung
+    if (!s.sichtbar || s.text !== w.text || s.art !== art || s.sichtbarText !== sichtbar) falsch.push(`${wo}: „${s.art} · ${s.text}“ (${s.sichtbarText}) statt „${art} · ${w.text}“ (${sichtbar})`)
   }
-  // laufende Wiedergabe: Zeit und Hinweis im selben Bild lesen
-  await frame.click('#start')
-  for (let i = 0; i < 25; i++) {
-    await frame.waitForTimeout(173)
-    const s = await anzeige(frame)
-    const p = erwartet(a, s.zeit, !s.spielt)
-    erg.pruefungen++
-    if (!p) { if (s.sichtbar) erg.abweichungen.push(`${name} läuft t=${s.zeit.toFixed(3)}: Hinweis ohne Phase`); continue }
-    const w = soll(p, a, s.vorgabe)
-    if (!s.sichtbar || s.text !== w.text) erg.abweichungen.push(`${name} läuft t=${s.zeit.toFixed(3)}: „${s.text}“ statt „${w.text}“`)
-  }
-  await frame.click('#start')
+  for (const t of a ? zeiten(a) : []) { await stelle(f, Math.round(t * 1000)); vergleiche(await anzeige(f), 't=' + t) }
+  await f.click('#start')
+  for (let i = 0; a && i < 25; i++) { await f.waitForTimeout(173); const s = await anzeige(f); vergleiche(s, 'läuft, t=' + s.zeit.toFixed(3)) }
+  await f.click('#start')
+  pruefe(name + ': Hinweis wechselt zur richtigen Zeit', a && !falsch.length, a ? falsch.slice(0, 5) : 'keine Atmung in den Daten')
 }
 
 ;(async () => {
-  const browser = await chromium.launch(process.env.GPU ? { args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'de-DE' })
-  const page = await ctx.newPage()
-  page.on('console', m => {
-    const t = m.text()
-    if (/Content.Security.Policy|Refused to/i.test(t)) erg.csp.push(t.slice(0, 300))
-    else if (m.type() === 'error' || m.type() === 'warning') erg.konsole.push(m.type() + ': ' + t.slice(0, 200))
+  const browser = await pw[engine].launch(engine === 'chromium' && process.env.GPU ? { args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'de-DE' })
+  const page = await ctx.newPage(); page.setDefaultTimeout(20000)
+  let bildLaeuft = false, ohneNetz = false // Für ein Bild setzt Playwright kurz ein eigenes Stilelement ein, das WebKit als Verstoß meldet
+  page.on('pageerror', e => erg.fehler.push(e.message))
+  // „Context is stopped“: So meldet WebKit eine Ablage auf dem Gerät, die beim Verlassen der Seite noch lief; die App holt sie später nach.
+  page.on('console', m => { const t = m.text(); if (/Content.Security.Policy|Refused to/i.test(t) ? !bildLaeuft : m.type() === 'error' && !/Failed to load resource|Context is stopped/.test(t) && !(ohneNetz && /respondWith|Fetch API cannot load/.test(t))) erg.fehler.push('Konsole: ' + t.slice(0, 300)) })
+  const bild = async (n) => { bildLaeuft = true; await page.screenshot({ path: `${aus}/atmung-${n}.png` }); bildLaeuft = false }
+  const api = huelle(async (methode, pfad, daten) => {
+    const r = await ctx.request.fetch(basis + '/api/v1' + pfad, { method: methode, headers: { origin: basis, 'content-type': 'application/json' }, data: daten })
+    if (!r.ok()) throw Error(`${methode} ${pfad}: ${r.status()} ${await r.text()}`)
+    return r.status() === 204 ? null : r.json()
   })
-  page.on('pageerror', e => erg.fehler.push(String(e).slice(0, 300)))
+  /** Seite einer Übung öffnen; Ergebnis: Rahmen mit geladenem Modell und dem Text der App zu dieser Ausführung. */
+  const ansicht = async (id, modell, quelle = id) => {
+    await page.goto(basis + '/#uebung/' + id); await page.waitForSelector(`[data-uebung-seite="${id}"]`)
+    const f = await (await page.waitForSelector('iframe', { timeout: 60000 })).contentFrame(), m = await bereit(f, modell)
+    await f.waitForFunction(k => window.ATEM_VORGABE?.katalog === k, quelle, { timeout: 20000 })
+    return [f, m]
+  }
   try {
-    await api(ctx, 'POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
-    await api(ctx, 'POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'Atmung-Test-Passwort-9' })
-    const keller = (await api(ctx, 'POST', '/orte', { name: 'Keller', katalog_ort: 'keller' })).id
-    await api(ctx, 'POST', '/geraete', { ort_id: keller, typ: 'kurzhanteln', name: 'Kurzhanteln' })
-    await api(ctx, 'POST', '/geraete', { ort_id: keller, typ: 'maxxus_81', name: 'Kraftstation', hersteller: 'MAXXUS', modell: '8.1' })
-    const artVon = (text) => {
-      // gleiche Regel wie Modellbau/atmung.mjs (atemArt), hier als Gegenprobe nachgeschrieben
-      const t = String(text || '').toLowerCase(), ein = s => /einatm|\bein\b/.test(s), aus = s => /ausatm|\baus\b/.test(s)
-      if (ein(t) && aus(t) && !/\bdann\b/.test(t)) return 'neutral'
-      const erst = t.split(/,|\bdann\b/)[0]
-      return ein(erst) && !aus(erst) ? 'ein' : aus(erst) && !ein(erst) ? 'aus' : 'neutral'
-    }
+    await api('POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
+    await api('POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'Atmung-Test-Passwort-9' })
+    const geraete = (await api('GET', '/geraete')).orte.flatMap(o => o.geraete.flatMap(g => g.funktionen))
+    await api('PUT', '/ich/geraeteauswahl', { auswahl: geraete.map(x => ({ ausfuehrung_id: x.id, gewaehlt: true, geaendert_geraet: new Date().toISOString() })) })
+    await page.goto(basis + '/#uebungen'); await page.waitForFunction(() => !!navigator.serviceWorker.controller)
 
-    let t0 = Date.now()
-    await page.goto(basis + '/#geraete')
-    await page.getByRole('button', { name: 'Alle hier wählen' }).first().click()
-    await page.waitForFunction(() => document.querySelectorAll('input[type=checkbox]:checked').length >= 9)
-    await page.goto(basis + '/#training')
-    await page.evaluate(() => navigator.serviceWorker.ready)
-    await page.reload()
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
-    schritt('Geräte gewählt, Service Worker aktiv', t0)
-
-    // 1. Latzug eingebettet: alle Griffe, beide Figuren, Text der Installation
-    t0 = Date.now()
-    const installation = (await api(ctx, 'GET', '/katalog/uebungen/UEB-000296')).uebung.phasen
-    await page.goto(basis + '/#uebung/UEB-000296')
-    let frame = await (await page.waitForSelector('iframe')).contentFrame()
-    await bereit(frame, 'latzug_maennlich')
-    await frame.waitForFunction(() => window.ATEM_VORGABE?.katalog === 'UEB-000296', null, { timeout: 20000 })
-    const v = (await anzeige(frame)).vorgabe
-    erg.vorgabeLatzug = JSON.stringify(v.phasen.map(p => [p.nr, p.atmung])) === JSON.stringify(installation.map(p => [p.nr, p.atmung]))
-    erg.anker = await frame.evaluate(() => location.hash)
+    // 1. Latzug: alle Griffe, beide Figuren, Text der Installation
+    let [f] = await ansicht(LATZUG, 'latzug_maennlich')
+    const kurz = (l) => JSON.stringify(l.map(p => [p.nr, p.atmung])), installation = (await api('GET', '/katalog/uebungen/' + LATZUG)).uebung.phasen, vorgabe = (await anzeige(f)).vorgabe.phasen
+    pruefe('Die App gibt der Ansicht den Text der Installation mit', kurz(vorgabe) === kurz(installation), [vorgabe, installation])
     for (const figur of ['maennlich', 'weiblich']) {
-      if (figur === 'weiblich') await menue(frame, '[data-figur=weiblich]')
+      if (figur === 'weiblich') await menue(f, '[data-figur=weiblich]')
       for (const [griff, szene] of [['mittel', 'latzug'], ['eng', 'latzug_eng'], ['neutral', 'latzug_neutral']]) {
-        await frame.click(`[data-griff=${griff}]`)
-        await bereit(frame, szene + '_' + figur)
-        await zeitreihe(frame, `${szene}_${figur}`, artVon)
+        await f.click(`[data-griff=${griff}]`)
+        await zeitreihe(f, await bereit(f, szene + '_' + figur))
       }
     }
-    await frame.evaluate((ms) => { const z = document.querySelector('#zeit'); z.value = String(ms); z.dispatchEvent(new Event('input', { bubbles: true })) }, 1000)
-    await page.screenshot({ path: bild('latzug') })
-    schritt('Latzug eingebettet, 3 Griffe × 2 Figuren', t0, { vorgabe: erg.vorgabeLatzug, anker: erg.anker, pruefungen: erg.pruefungen, abweichungen: erg.abweichungen.length })
+    await stelle(f, 1000); await bild('latzug')
 
-    // 2. Griffwechsel mitten in der Phase: Zeit bleibt, Hinweis bleibt richtig
-    t0 = Date.now()
-    await frame.evaluate((ms) => { const z = document.querySelector('#zeit'); z.value = String(ms); z.dispatchEvent(new Event('input', { bubbles: true })) }, 3300)
-    await frame.click('[data-griff=eng]')
-    await bereit(frame, 'latzug_eng_weiblich')
-    const g = await anzeige(frame)
-    erg.griffwechsel = { zeit: g.zeit, text: g.text }
-    if (Math.abs(g.zeit - 3.3) > 0.01 || !/Rückführung/.test(g.text)) erg.abweichungen.push('Griffwechsel: ' + JSON.stringify(erg.griffwechsel))
-    schritt('Griffwechsel in der Rückführung', t0, erg.griffwechsel)
+    // 2. Griffwechsel mitten in der Rückführung: Die Zeit bleibt, der Hinweis bleibt richtig
+    await stelle(f, 3300); await f.click('[data-griff=eng]'); await bereit(f, 'latzug_eng_weiblich')
+    const g = await anzeige(f)
+    pruefe('Griffwechsel in der Rückführung: Zeit und Hinweis bleiben', Math.abs(g.zeit - 3.3) < 0.01 && /Rückführung/.test(g.text), [g.zeit, g.text])
 
     // 3. Abschaltbar
-    await menue(frame, '#atemschalter')
-    erg.aus = !(await anzeige(frame)).sichtbar
-    await menue(frame, '#atemschalter')
-    erg.wiederAn = (await anzeige(frame)).sichtbar
-    if (!erg.aus || !erg.wiederAn) erg.abweichungen.push('Schalter: aus ' + erg.aus + ', wieder an ' + erg.wiederAn)
+    await menue(f, '#atemschalter'); const weg = !(await anzeige(f)).sichtbar
+    await menue(f, '#atemschalter')
+    pruefe('Atemhinweis lässt sich ausschalten und wieder zeigen', weg && (await anzeige(f)).sichtbar, weg)
 
-    // 4. Beispiel einer Grundübung: Frontheben im Sitz (UEB-000429) zeigt kh_frontheben mit den Phasen von UEB-000428
-    t0 = Date.now()
-    await page.goto(basis + '/#uebung/UEB-000429')
-    frame = await (await page.waitForSelector('iframe')).contentFrame()
-    const erst = await bereit(frame, 'kh_frontheben_')
-    await frame.waitForFunction(() => window.ATEM_VORGABE?.katalog === 'UEB-000428', null, { timeout: 20000 })
-    erg.beispielQuelle = (await anzeige(frame)).quelle
-    await zeitreihe(frame, erst + ' (Beispiel)', artVon)
+    // 4. Beispiel einer Grundübung: Frontheben im Sitz zeigt die Animation von Frontheben im Stand mit deren Phasen
+    let erst
+    ;[f, erst] = await ansicht(BEISPIEL, 'kh_frontheben_', QUELLE)
+    pruefe('Beispiel nennt, woher die Atmung stammt', /Frontheben im Stand mit zwei Kurzhanteln/.test((await anzeige(f)).quelle), (await anzeige(f)).quelle)
+    await zeitreihe(f, erst + ' als Beispiel')
     const andere = erst.endsWith('_weiblich') ? 'maennlich' : 'weiblich'
-    await menue(frame, `[data-figur=${andere}]`)
-    await bereit(frame, 'kh_frontheben_' + andere)
-    await zeitreihe(frame, 'kh_frontheben_' + andere + ' (Beispiel)', artVon)
-    // Vorgabe der Seite wirkt nur für dieselbe Katalog-ID und dieselben Phasen (Nummern und Namen)
-    const mitText = async (phasen, katalog = 'UEB-000428') => {
+    await menue(f, `[data-figur=${andere}]`); await zeitreihe(f, await bereit(f, 'kh_frontheben_' + andere) + ' als Beispiel')
+    /** Text der Seite an die Ansicht geben und die Anzeige bei 1 s lesen, sobald die Nachricht verarbeitet ist. */
+    const mitText = async (phasen, katalog = QUELLE) => {
       await page.evaluate(([k, p]) => document.querySelector('iframe').contentWindow.postMessage({ art: 'ks-atmung', katalog: k, phasen: p }, location.origin), [katalog, phasen])
-      await frame.waitForTimeout(300)
-      await frame.evaluate(() => { const z = document.querySelector('#zeit'); z.value = '1000'; z.dispatchEvent(new Event('input', { bubbles: true })) })
-      const an = await anzeige(frame)
-      return an.art + ' · ' + an.text
+      await f.evaluate(() => new Promise(r => { const h = (e) => { if (e.data === 'durch') { removeEventListener('message', h); r() } }; addEventListener('message', h); postMessage('durch', location.origin) }))
+      await stelle(f, 1000)
+      const s = await anzeige(f)
+      return s.art + ' · ' + s.text
     }
-    const echt = (await anzeige(frame)).atmung.phasen.map(p => ({ nr: p.nr, phase: p.phase, atmung: p.atmung }))
-    const angepasst = echt.map(p => p.nr === 2 ? { ...p, atmung: 'Atme hier angepasst aus' } : p)
-    erg.angepasst = await mitText(angepasst)
-    if (erg.angepasst !== 'Ausatmen · Anheben · Atme hier angepasst aus') erg.abweichungen.push('Vorgabe der Installation: ' + erg.angepasst)
-    erg.fremdeId = await mitText([{ nr: 2, phase: 'Anheben', atmung: 'Falscher Text' }], 'UEB-000999')
-    if (/Falscher/.test(erg.fremdeId)) erg.abweichungen.push('Vorgabe einer fremden ID angenommen')
-    erg.anderePhasen = await mitText([{ nr: 1, phase: 'Neu eingefügt', atmung: 'Atme aus' }, ...angepasst.map(p => ({ ...p, nr: p.nr + 1 }))])
-    if (erg.anderePhasen !== 'Ausatmen · Anheben · Ausatmen, ohne zu pressen') erg.abweichungen.push('Vorgabe mit anderer Phasenfolge: ' + erg.anderePhasen)
-    await page.screenshot({ path: bild('beispiel') })
-    schritt('Beispiel Frontheben (GRU-021) mit Phasen von UEB-000428', t0, { quelle: erg.beispielQuelle, angepasst: erg.angepasst, anderePhasen: erg.anderePhasen })
+    const angepasst = (await anzeige(f)).atmung.phasen.map(p => ({ nr: p.nr, phase: p.phase, atmung: p.nr === 2 ? 'Atme hier angepasst aus' : p.atmung }))
+    const mit = await mitText(angepasst); await bild('beispiel')
+    pruefe('Angepasster Text der Installation gilt', mit === 'Ausatmen · Anheben · Atme hier angepasst aus', mit)
+    const fremd = await mitText([{ nr: 2, phase: 'Anheben', atmung: 'Falscher Text' }], 'UEB-000999')
+    pruefe('Text zu einer anderen Kennung gilt nicht', fremd === mit, fremd)
+    const verschoben = await mitText([{ nr: 1, phase: 'Neu eingefügt', atmung: 'Atme aus' }, ...angepasst.map(p => ({ ...p, nr: p.nr + 1 }))])
+    pruefe('Text mit anderen Phasen gilt nicht, es bleibt der mitgelieferte', verschoben === 'Ausatmen · Anheben · Ausatmen, ohne zu pressen', verschoben)
 
-    // 5. Ohne Netz: Einheit mit Latzug und dem Beispiel, offline laden, ohne Netz öffnen
-    t0 = Date.now()
-    await page.goto(basis + '/#training')
-    await page.click('text=Neue eigene Einheit')
-    await page.fill('label:has-text("Name") input', 'Atemrunde')
-    for (const suche of ['UEB-000296', 'UEB-000429']) {
-      await page.click('text=Übung hinzufügen')
-      await page.fill('.waehlen input[type=search]', suche)
-      await page.locator('.waehlen .zeile-knopf').first().click()
+    // 4b. Übungen mit eigener Animation: vier Phasen mit eigenen Zeiten am Gerät, und eine, die nur einen Teil des Ablaufs zeigt
+    for (const [id, modell, name] of [['UEB-000790', 'p2_schiene_744_', 'Geführtes Kreuzheben mit fast gestreckten Beinen'], ['UEB-001202-A02', 'sw_955_', 'Hüftkreisen im Stand mit Sprossengriff']]) {
+      ;[f] = await ansicht(id, modell); await zeitreihe(f, name)
     }
-    await page.click('button:has-text("Speichern")')
-    await page.waitForSelector('text=Gespeichert.')
-    await page.click('text=← Training')
-    await page.click('li.karte:has-text("Atemrunde") a:has-text("Heute verwenden")')
-    await page.waitForSelector('.vorlage-start [data-pruefung]:not([data-pruefung="laeuft"])')
-    await page.click('.vorlage-start button.los:has-text("Starten")')
-    await page.waitForSelector('.einheit-uebung')
-    await page.click('text=Für Training ohne Netz laden')
-    await page.waitForSelector('text=Übungen und Animationen liegen auf dem Gerät.', { timeout: 300000 })
-    await ctx.setOffline(true)
-    await page.reload()
-    await page.waitForSelector('text=Ohne Verbindung gestartet')
-    for (const [nr, modell, katalog] of [[0, 'latzug_', 'UEB-000296'], [1, 'kh_frontheben_', 'UEB-000428']]) {
-      await page.locator('.einheit-uebung').nth(nr).locator('h3 a').click()
-      await page.waitForSelector('text=Ohne Netz geladen')
-      frame = await (await page.waitForSelector('iframe')).contentFrame()
-      const m = await bereit(frame, modell)
-      await frame.waitForFunction((k) => window.ATEM_VORGABE?.katalog === k, katalog, { timeout: 20000 })
-      await zeitreihe(frame, m + ' offline', artVon)
-      await page.screenshot({ path: bild('offline-' + nr) })
-      await page.goBack()
-      await page.waitForSelector('.einheit-uebung')
+
+    // 5. Ohne Netz: Beide Übungen in einer Einheit; Anleitungen und Animationen kommen dabei von selbst aufs Gerät
+    for (const id of [LATZUG, BEISPIEL]) {
+      await page.goto(basis + '/#uebung/' + id); await page.waitForSelector(`[data-uebung-seite="${id}"]`); await page.click('[data-trainieren]')
+      await page.waitForFunction(() => document.querySelector('dialog[open] [data-ja]') || location.hash.startsWith('#einheit/'))
+      if (await page.locator('dialog[open] [data-ja]').count()) await page.click('dialog[open] [data-ja]')
+      await page.waitForFunction(() => location.hash.startsWith('#einheit/'))
+    }
+    /** Was fehlt noch: Textblöcke (auch der Ausführung, deren Atmung gezeigt wird) und Dateien der Ansicht. */
+    const fehlt = () => page.evaluate(async ids => {
+      const ix = await (await fetch('/api/v1/offline')).json(), u = await (await fetch(ix.katalog.uebersicht)).json(), je = new Map(u.uebungen.map(x => [x.id, x])), l = ids.map(id => je.get(id))
+      const urls = [...new Set([...[...l, ...l.map(x => je.get(x.animation.atmung))].map(x => '/api/v1/offline/katalog/' + u.bloecke[x.block]), ...ix.dreid.kern, ...l.flatMap(x => ix.dreid.animationen[x.animation.id])])]
+      const da = await Promise.all(urls.map(x => caches.match(x)))
+      return urls.filter((_, i) => !da[i])
+    }, [LATZUG, BEISPIEL])
+    const bis = Date.now() + 300000; let rest
+    while ((rest = await fehlt()).length && Date.now() < bis) await page.waitForTimeout(500)
+    pruefe('Die laufende Einheit holt Anleitungen und Animationen von selbst', !rest.length, rest.slice(0, 5))
+    await ctx.setOffline(true); ohneNetz = true
+    await page.reload(); await page.waitForSelector('header .stand')
+    for (const [id, modell, quelle] of [[LATZUG, 'latzug_', LATZUG], [BEISPIEL, 'kh_frontheben_', QUELLE]]) {
+      let m
+      ;[f, m] = await ansicht(id, modell, quelle)
+      await zeitreihe(f, m + ' ohne Netz')
+      await bild('ohne-netz-' + id)
     }
     await ctx.setOffline(false)
-    schritt('Ohne Netz: Vorgabe aus dem Block, Wechsel zur richtigen Zeit', t0)
+    pruefe('Genug Zeitpunkte verglichen', erg.proben > 300, erg.proben)
   } catch (e) {
-    erg.fehler.push('Abbruch: ' + String(e.stack || e).slice(0, 600))
-    await page.screenshot({ path: bild('abbruch') }).catch(() => {})
+    erg.fehler.push('Abbruch: ' + (e.stack || String(e)).slice(0, 900)); bildLaeuft = true
+    await page.screenshot({ path: `${aus}/abbruch.png`, timeout: 10000 }).catch(() => {})
   }
-  erg.bestanden = !erg.fehler.length && !erg.csp.length && !erg.abweichungen.length && erg.pruefungen > 300 &&
-    erg.vorgabeLatzug && /Frontheben im Stand mit zwei Kurzhanteln/.test(erg.beispielQuelle || '') && erg.aus && erg.wiederAn
-  fs.writeFileSync(ausgabe, JSON.stringify(erg, null, 1))
-  console.log(erg.bestanden ? 'BESTANDEN' : 'NICHT BESTANDEN', erg.pruefungen, 'Prüfungen', erg.abweichungen.slice(0, 10), erg.csp.slice(0, 3), erg.fehler)
   await browser.close()
-  process.exit(erg.bestanden ? 0 : 1)
+  fs.writeFileSync(path.join(aus, 'atmungtest.json'), JSON.stringify(erg, null, 1))
+  const ab = erg.pruefungen.filter(p => !p.ok).length
+  console.log('Prüfungen', erg.pruefungen.length, 'Zeitpunkte', erg.proben, 'Abweichungen', ab, 'Fehler', erg.fehler.length, erg.fehler.join('\n'))
+  process.exit(ab || erg.fehler.length ? 1 : 0)
 })()

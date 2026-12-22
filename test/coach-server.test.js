@@ -47,7 +47,7 @@ test('Coach im Server', async (t) => {
     const r = await vorschlag(anna, { minuten: 20 })
     assert.equal(r.status, 200)
     assert.equal(r.json.entscheidung.daten.art, 'ZIEL_ERFRAGEN')
-    assert.equal(r.json.entscheidung.daten.regelversion, '1.7')
+    assert.equal(r.json.entscheidung.daten.regelversion, '1.8')
   })
 
   const ziel = uuid()
@@ -115,6 +115,12 @@ test('Coach im Server', async (t) => {
       { tabelle: 'entscheidung', id: uuid(), daten: { zeit: new Date().toISOString(), art: 'VORSCHLAG', regelversion: '1.7', katalogstand: null, grund: 'coach.grund.test', daten: { tief }, einheit_id: null, zurueckgezogen_am: null } }])
     assert.deepEqual(r.json.ergebnisse.map(e => e.fehler), ['abgleich.schema', 'abgleich.schema'])
     assert.equal((await vorschlag(anna, { minuten: 25 })).status, 200, 'der Coach bleibt benutzbar')
+  })
+
+  await t.test('„Andere Einheit“: Kennungen mit Zusatz (UEB-000985-A01) nimmt der Server wie die ohne, anderes nicht', async () => {
+    const r = await vorschlag(anna, { minuten: 25, andere: ['UEB-000001', 'UEB-000985-A01'] })
+    assert.equal(r.status, 200, r.body); assert.deepEqual(r.json.entscheidung.daten.daten.anfrage.andere, ['UEB-000001', 'UEB-000985-A01'])
+    for (const x of ['UEB-1', 'UEB-000985-B01', uuid()]) assert.equal((await vorschlag(anna, { minuten: 25, andere: [x] })).status, 400, x)
   })
 
   await t.test('fremde Daten: Bert sieht und ändert Annas Entscheidung nicht', async () => {

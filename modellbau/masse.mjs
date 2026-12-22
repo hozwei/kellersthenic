@@ -156,6 +156,7 @@ export function beinvolumen(flaechen,h,k,skala){
     // Knochendruck zurückgeschoben werden. Die lokale Nachgiebigkeit
     // gilt auch für die Volumenableitung in vorbereiten().
     for(const {p} of punkte)if(p.rollschutz)p.n.multiplyScalar(1-.94*p.rollschutz)
+    for(const {p} of punkte)if(p.faltendruck)p.n.multiplyScalar(1-p.faltendruck)
     for(const teil of teile)teil.vorbereiten()
     for(let j=0;j<6;j++){
       let fehler=0

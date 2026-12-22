@@ -98,10 +98,16 @@ function schreiben({geometry},liste,flaechen,delta,n){
 // Abstützen darf die lineare Knochenmischung den Handrücken nicht
 // in den Radius drücken. Um das Gelenkzentrum rotieren und die
 // Polster über den Endgliedern mit ihren Ansatzpunkten mitnehmen.
-function handwurzel(liste,profil,mat,k,nr,huelle=false){
+function handwurzel(liste,profil,mat,k,nr,huelle=false,wechsel=false){
   for(const s of [-1,1]){
     const {arm,ursprung,punkt,name}=profil[s].seite
-    const streckung=weich(arm.handY.angleTo(arm.ua),.41,1.14)
+    // Die Stützfläche bleibt auch bei fast waagerechtem Unterarm
+    // belastet. Die Finger zeigen dann nahezu in Unterarmrichtung.
+    // Beim Umsetzen bleibt der Handrücken gewölbt, bis die
+    // offene Hand sich aufrichtet. Der Druck folgt separat der Bodenebene.
+    // Beim freien Vorstrecken bleibt die Kontur der aktiv gestreckten Hand erhalten.
+    const boden=(wechsel==='reich'?1:wechsel?1-weich(arm.W.y/k,.078,.115):1-weich(arm.W.y/k,.03,.046))*weich(-arm.handZ.y,.89,.98)
+    const streckung=Math.max(boden,weich(arm.handY.angleTo(arm.ua),.41,1.14))
     if(!streckung)continue
     const W=ursprung('wrist')
     const achse=W.clone().sub(ursprung('lowerarm01')).normalize()
@@ -117,7 +123,10 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false){
     const halb=arm.handY.angleTo(arm.ua)*.5
     const cs=Math.cos(halb),sn=Math.sin(halb),tg=sn/cs
     const laenge=arm.W.distanceTo(arm.E)/k
-    const stuetz=weich(halb,.319,.566)*weich(arm.handZ.dot(arm.ua),.53,.91)
+    // Bei flacher Stützhand bleibt das Polster auch erhalten, wenn der
+    // Unterarm zum Körper kippt. Die Hülle schon ab rund 52° voll tragen,
+    // solange die Handfläche weiter in Richtung Unterarmachse zeigt.
+    const stuetz=Math.max(boden,weich(halb,.319,.45)*weich(arm.handZ.dot(arm.ua),.50,.70))
     const offen=weich(dreh('finger1-1').angleTo(hand),.175,.628)
     const a=punkt('finger1-2'),b=punkt('finger1-3')
     const daumen=b.clone().sub(a).normalize(),u=v(),d=v(),rot=q()
@@ -151,7 +160,11 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false){
           const palm=weich(t,-.018,.046)
           const volar=dicke+.0005+.006*palm
           const unten=a<volar*sn?-Math.sqrt(volar**2-t*t):a*tg-volar/cs
-          const oben=(dicke-.0012*palm)/cs+Math.hypot(t,.010)*tg
+          // Sehnenbett zwischen distalem Radius und Mittelhandbasis.
+          // Beim gestreckten Handgelenk fehlt der natürliche Bogen im
+          // Schnitt. Die Wölbung in Richtung Handrücken auslaufen lassen.
+          const sehne=boden*(1-weich(halb,.13,.61))*((wechsel?.0048:.0080)+.001*palm)
+          const oben=(dicke-.0012*palm)/cs+Math.hypot(t,.010)*tg+sehne
           const mitte=(oben+unten)*.5
           const querachse=breite+.0145*palm
           const hachse=(oben-unten)*.5
@@ -162,6 +175,17 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false){
           const diff=(1/Math.max(.23,rho)-1)*f*rand*k
           p.ort.addScaledVector(innen,diff*hoehe).addScaledVector(quer,diff*r)
         }
+      }
+      // Bei abgelegter Hand und fast waagerechtem Unterarm reicht die
+      // Haut über das distale Ende der Speiche bis zum Daumenballen.
+      if(huelle&&boden&&halb<.36&&(p.region==='wrist'||p.region==='lowerarm')){
+        d.subVectors(p.ort,arm.W).divideScalar(k)
+        const laengs=d.dot(arm.ua),quer=d.dot(arm.radial)
+        const tiefe=d.dot(arm.handZ)
+        const ort=weich(quer,.008,.019)*(1-weich(Math.abs(laengs+.004),.010,.032))
+        const frei=1-weich(Math.abs(tiefe),.009,.022)
+        const flach=1-weich(halb,.18,.36)
+        p.ort.addScaledVector(arm.radial,.00225*k*boden*flach*frei*ort)
       }
       if(huelle&&stuetz&&(p.region==='wrist'||p.region==='finger')){
         // Längsgewölbe zwischen den Ballen frei lassen. Der
@@ -188,7 +212,7 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false){
 // Für jeden Auflagebereich wird das verdrängte Volumen separat
 // verschoben. Der Normalweg endet auf der Bodenebene, die Verschiebung
 // der seitlichen Flanken liegt in deren Tangentialebene.
-function boden(liste,flaechen,k){
+function boden(liste,flaechen,k,ruecken,mitte,quer,oben=null,becken=null){
   const felder=new Map(),ergebnis=[]
   // Die Ausweichrichtung folgt dem zusammenhängenden Polster.
   // Einzelne Normalen an den feinen Kanten zwischen den Fingern
@@ -225,6 +249,30 @@ function boden(liste,flaechen,k){
       const weg=gleiten(rand-y,hand?.0011:.003)
       const normal=p.n.clone().lerp(p.glatt,weich(f,0,.33))
       const flanke=v(normal.x,0,normal.z).multiplyScalar(1-.65*f)
+      // In Rückenlage teilen sich Schultergürtel und Hals dieselbe
+      // Unterlage. An den schmalen Shirtkanten wechseln die lokalen
+      // Normalen rasch. Das Polster entlang der gemeinsamen Querachse
+      // verbreitern, damit die Naht zusammenhängend ausweicht.
+      if(bereich==='rumpf'&&ruecken){
+        const x=quer.dot(p.ort)-quer.dot(mitte)
+        // Der herangeführte Arm begrenzt das freie Ausweichen im Bereich der Achsel.
+        const frei=1-weich(Math.abs(x)/k,.11,.166)
+        flanke.lerp(quer.clone().multiplyScalar(frei*x/(.13*k)),ruecken)
+      }
+      // Beim Aufrollen ändern sich Brustkorb und Becken unabhängig.
+      // Das hintere Polster weicht quer zu den Hüftköpfen aus.
+      if(bereich==='rumpf'&&becken?.lage){
+        const h=(p.bind.y-becken.bind.y)/k
+        const hinten=(becken.bind.z-p.bind.z)/k
+        const last=becken.lage*weich(h,-.19,-.103)*(1-weich(h,.102,.196))*weich(hinten,.002,.048)
+        if(last){
+          const x=(becken.quer.dot(p.ort)-becken.quer.dot(becken.mitte))/k
+          flanke.lerp(becken.quer.clone().multiplyScalar(x/.15),last)
+        }
+      }
+      // In einer Ecke geht die Ausweichbewegung bei gleichzeitiger
+      // Auflage stetig in die gemeinsame Tangente beider Ebenen über.
+      if(oben)flanke.addScaledVector(oben,-flanke.dot(oben)*(1-weich(oben.dot(p.ort),.001*k,.036*k)))
       const frei=weich(y,-.002*k,.38*r)*(1-weich(y,.43*r,r))
       const breit=flanke.clone().multiplyScalar(frei)
       const seitlich=flanke.multiplyScalar(frei*(1-weich(y,.31*r,.87*r)))
@@ -237,6 +285,31 @@ function boden(liste,flaechen,k){
   }
   return ergebnis
 }
+// Die flach belastete Hand verschiebt das Gewebe am Unterarm ein
+// kurzes Stück in Richtung Ellbogen. Entlang der Achse wird es vor
+// der Handwurzel gestaucht und am Übergang zur Hand wieder gestreckt.
+// Die radiale Änderung gleicht die Längsänderung über die Fläche aus.
+function handdruck(liste,profil,k){
+  const d=v()
+  for(const s of [-1,1]){
+    const {W,ua,handY,handZ}=profil[s].seite.arm
+    const druck=(1-weich(W.y/k,.03,.046))*weich(-handZ.y,.89,.98)
+    const spannung=druck*weich(handY.angleTo(ua),1.08,1.39)
+    if(!spannung)continue
+    for(const p of liste){
+      if(p.s!==s||!(p.region==='lowerarm'||p.region==='wrist'))continue
+      d.subVectors(p.ort,W)
+      const l=d.dot(ua),x=(l/k+.014)/.010
+      if(Math.abs(x)>4)continue
+      d.addScaledVector(ua,-l)
+      const last=spannung*weich(p.ort.y/k,.005,.022)*(1-weich(d.length()/k,.040,.066))
+      const weg=-.00188*last*Math.exp(-.5*x*x)
+      const radial=1/Math.sqrt(1-weg*x/.010)-1
+      p.ort.addScaledVector(ua,weg*k).addScaledVector(d,radial)
+    }
+  }
+}
+
 export function auflage(haut,klein){
   const {liste,flaechen}=material(haut)
   schichten(haut).binden(liste)
@@ -258,17 +331,42 @@ export function auflage(haut,klein){
       },p=>weich(Math.abs(p.clone().sub(w).dot(richtung)/k),.022,.052))
     })
   }
-  function druecken(delta,n,mat,profil){
+  function druecken(delta,n,mat,profil,verschieben=false,wand=null,beckenauflage=false,wechsel=false){
     einlesen(liste,delta,mat)
-    handwurzel(liste,profil,mat,k,id=>nr[id])
+    handwurzel(liste,profil,mat,k,id=>nr[id],false,wechsel)
     handband??=entspannen(profil)
     for(const [i,s] of [1,-1].entries()){
       const {arm}=profil[s].seite
       handband[i](.75*weich(arm.handY.angleTo(arm.ua),.41,1.14))
     }
-    handwurzel(liste,profil,mat,k,id=>nr[id],true)
+    handwurzel(liste,profil,mat,k,id=>nr[id],true,wechsel)
+    if(verschieben)handdruck(liste,profil,k)
     normalen(liste,flaechen)
-    const kontakt=boden(liste,flaechen,k)
+    const ruecken=weich(mat[nr.spine01].elements[9],.65,.92)
+    const links=profil[1].seite.arm.S,rechts=profil[-1].seite.arm.S
+    const quer=links.clone().sub(rechts).setY(0).normalize()
+    const L=profil[1].seite,R=profil[-1].seite
+    const becken=beckenauflage?{mitte:L.bein.H.clone().lerp(R.bein.H,.5),
+      quer:L.bein.H.clone().sub(R.bein.H).setY(0).normalize(),
+      bind:L.ursprung('upperleg01'),lage:weich(mat[nr.root].elements[9],.41,.84)}:null
+    const kontakt=boden(liste,flaechen,k,ruecken,links.clone().lerp(rechts,.5),quer,null,becken)
+    if(wand?.polster){
+      // Dasselbe Materialgesetz wie bei der Bodenauflage, im lokalen
+      // Wandkoordinatensystem. Schwerpunkt und Knochen bleiben unverändert.
+      const {achse,richtung,ort}=wand
+      const normal=v()
+      normal[achse]=-richtung
+      const drehen=q().setFromUnitVectors(normal,v(0,1,0)),zurueck=drehen.clone().invert()
+      const ursprung=v()
+      ursprung[achse]=ort
+      const achseQuer=links.clone().sub(rechts).applyQuaternion(drehen).setY(0).normalize()
+      const mitte=links.clone().lerp(rechts,.5).sub(ursprung).applyQuaternion(drehen)
+      for(const p of liste)p.ort.sub(ursprung).applyQuaternion(drehen)
+      normalen(liste,flaechen)
+      kontakt.wand=boden(liste,flaechen,k,Math.max(0,richtung*mat[nr.spine01].elements[10]*-1)*(achse==='z'?1:0),mitte,achseQuer,v(0,1,0).applyQuaternion(drehen))
+      for(const p of liste)p.ort.applyQuaternion(zurueck).add(ursprung)
+      normalen(liste,flaechen)
+    }
     kontakt.kopf=kopf.druecken(liste,flaechen)
     schreiben(haut,liste,flaechen,delta,n)
     return kontakt

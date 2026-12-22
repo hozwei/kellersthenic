@@ -27,7 +27,7 @@ A connection is meant for another app that syncs data with Kellersthenic, e.g. a
 
 Always only for the people the admin has assigned to the connection, and only while their account is active. A connection never sees other profile information (complaints, conditions, notes), training details (exercises, sets, session notes), custom exercises and accounts. Every access that returns or writes data, and every query of the assigned people, is in the log (without contents), and the person concerned sees in their profile which connections sync their data.
 
-**Limits:** 120 requests per minute and address; at most 300 changes and 1 MB per request; at most 1000 rows per response.
+**Limits:** 120 requests per minute and address; at most 300 changes and 1 MB per request; at most 1000 rows per response. Requests for the same person run one after another; if 10 are already waiting, you get 429.
 
 ### Flow
 
@@ -44,7 +44,7 @@ Always only for the people the admin has assigned to the connection, and only wh
      "lesen": ["profil", "messwert", "sporttag", "einheit"], "schreiben": ["messwert", "sporttag"] }
    ```
 
-2. **Reading with change numbers:** Every row carries an `aenderung_nr` that grows with every change (a timestamp would be unreliable because clocks differ). Ask with the number you saw last, remember `stand` from the response and, when `mehr: true`, keep asking right away.
+2. **Reading with change numbers:** Every row carries an `aenderung_nr` that grows with every change (a timestamp would be unreliable because clocks differ). Ask with the number you saw last, remember `stand` from the response and, when `mehr: true`, keep asking right away. If `voll: true` comes back, your state is no longer sufficient (the database was restored, or deletions were removed after 30 days): then read everything again from `seit=0`, send the value `bereinigt` from that response along, and drop whatever no longer appears.
 
    ```sh
    curl -s "https://sport.example.org/api/v1/verbindung/benutzer/$PERSON/aenderungen?seit=0" -H "Authorization: Bearer $TOKEN"
@@ -79,7 +79,7 @@ Always only for the people the admin has assigned to the connection, and only wh
              "gemeldet_am": "2026-12-19T17:05:00Z", "notiz": null } } ] }'
    ```
 
-   The response has one result per entry in the same order (`ok`, `konflikt` or `abgelehnt` with `fehler`, e.g. `abgleich.schema`) and the row as it now stands on the server. For a concurrent change, `gewinner` says which version applies (`geraet` = the one you sent, `server` = the stored one). With `seit`, all changes since that number follow, as when reading.
+   The response has one result per entry in the same order (`ok`, `konflikt` or `abgelehnt` with `fehler`, e.g. `abgleich.schema`) and the row as it now stands on the server (direction `schreiben`: without `daten`, only id, version and times). For a concurrent change, `gewinner` says which version applies (`geraet` = the one you sent, `server` = the stored one). With `seit`, all changes since that number follow, as when reading.
 
 **Rules when writing:**
 

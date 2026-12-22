@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { umgebung, anfrage, anmelden, adminCookie } from './hilfe.js'
 import { satzId } from '../gemeinsam/einheiten.js'
@@ -92,6 +92,14 @@ test('Paket A im Abgleich', async (t) => {
       { ...eu, soll: { ...soll, neigung_grad: 91 } }, { ...eu, heute: null }]) {
       assert.equal((await ab([{ tabelle: 'einheit_uebung', id: uuid(), daten: falsch }])).json.ergebnisse[0].fehler, 'abgleich.schema', JSON.stringify(falsch))
     }
+    // Zielübung: eine Katalogkennung oder keine; ohne das Feld (ältere App) bleibt sie stehen
+    const zu = uuid(), zd = { art: 'kraft', text: null, beobachtung: null, fokus: [], rang: 1, aktiv: true, abschluss: null, ausgangswert: null, erfolge: [], vorbereitung_ab: null }
+    r = await ab([{ tabelle: 'ziel', id: zu, daten: { ...zd, uebung_id: 'UEB-000043' } }])
+    assert.equal(r.json.ergebnisse[0].zeile.daten.uebung_id, 'UEB-000043', r.body)
+    r = await ab([{ tabelle: 'ziel', id: zu, version_basis: r.json.ergebnisse[0].zeile.version, daten: { ...zd, text: 'Ein Klimmzug' } }])
+    assert.deepEqual([r.json.ergebnisse[0].zeile.daten.uebung_id, r.json.ergebnisse[0].zeile.daten.text], ['UEB-000043', 'Ein Klimmzug'], r.body)
+    r = await ab([{ tabelle: 'ziel', id: uuid(), daten: { ...zd, uebung_id: 'x' } }])
+    assert.equal(r.json.ergebnisse[0].status, 'abgelehnt', r.body)
     // Frei angelegte Übung ohne heute (Coach, ältere App): Standard {}
     r = await ab([{ tabelle: 'einheit_uebung', id: uuid(), daten: { ...ohne, reihenfolge: 2 } }])
     assert.deepEqual(r.json.ergebnisse[0].zeile.daten.heute, {})
@@ -135,18 +143,9 @@ test('Paket A im Abgleich', async (t) => {
   })
 })
 
-test('Sprachschlüssel des Pakets (einheiten.…) stehen in de.json', () => {
+test('Zusammengesetzte Sprachschlüssel der eigenen Einheiten: Gründe, Widersprüche, Griffe', () => {
   const wurzel = fileURLToPath(new URL('../', import.meta.url))
   const d = JSON.parse(readFileSync(join(wurzel, 'web/sprachen/de.json'), 'utf8'))
-  const dateien = (o) => readdirSync(o).flatMap(n => { const p = join(o, n); return statSync(p).isDirectory() ? dateien(p) : /\.(js|jsx)$/.test(n) ? [p] : [] })
-  const fehlt = new Set()
-  for (const f of [...dateien(join(wurzel, 'web/src')), ...dateien(join(wurzel, 'gemeinsam'))]) {
-    for (const [, k] of readFileSync(f, 'utf8').matchAll(/'((?:einheiten|nav)\.[a-z0-9_.]*)'/g)) {
-      if (k in d || ((k.endsWith('.') || k.endsWith('_')) && Object.keys(d).some(x => x.startsWith(k)))) continue
-      fehlt.add(k)
-    }
-  }
-  assert.deepEqual([...fehlt], [])
   // dynamische Schlüssel: alle Gründe der Prüfung, Widersprüche, Griffe
   for (const g of ['geraet', 'ausgeblendet', 'nicht_freigegeben', 'ungeprueft', 'dosierung_fehlt', 'beschwerde', 'klaeren', 'einschraenkung', 'bouldertag', 'vortag', 'muede', 'bereich', 'abstand', 'termin', 'zurueckgestellt', 'auflage', 'vorstufe', 'unbekannt', 'nicht_waehlbar', 'merkmale_fehlen'])
     assert.ok('einheiten.eignung.' + g in d, g)

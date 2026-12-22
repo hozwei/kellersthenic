@@ -13,7 +13,9 @@ Der Container sichert die Datenbank selbst mit `pg_dump` (Format „custom“) i
 | `hand-…` | „Jetzt sichern“ in der App (Admins) oder `kellersthenic sichern` | 3 |
 | `vor-wiederherstellen-…` | vor jedem Zurückspielen (jetziger Stand) | 3 |
 
-Die Arten verdrängen sich nicht gegenseitig: Viele Handsicherungen löschen keine nächtliche. Der Name einer Sicherung `vor-update-…` nennt die Nummer der letzten Datenbankanpassung vor dem Update und die des Ziels (`vor-update-0009-0011-…`). Bricht eine Anpassung mittendrin ab, startet Docker den Container immer wieder; diese Neustarts schreiben keine neue `vor-update`-Sicherung, die vom ersten Versuch bleibt der Rückweg. Admins sehen alle Sicherungen in der App unter **Sicherungen** und laden sie dort herunter (jeder Download steht im Protokoll).
+War der Rechner zur geplanten Zeit aus, holt der Container die nächtliche Sicherung nach dem Start nach. Scheitert eine, versucht er es jede Stunde wieder.
+
+Die Arten verdrängen sich nicht gegenseitig: Viele Handsicherungen löschen keine nächtliche. Der Name einer Sicherung `vor-update-…` nennt die Nummer der letzten Datenbankanpassung vor dem Update und die des Ziels (`vor-update-0009-0011-…`). Bricht eine Anpassung mittendrin ab, startet Docker den Container immer wieder; diese Neustarts schreiben keine neue `vor-update`-Sicherung, die vom ersten Versuch bleibt der Rückweg. Admins sehen alle Sicherungen in der App unter **Mehr → Sicherungen** und laden sie dort herunter (jeder Download steht im Protokoll).
 
 **Sicherung außer Haus:** Das Volume liegt auf demselben Rechner wie die Datenbank. Kopiere es regelmäßig an einen zweiten Ort, zum Beispiel mit der Sicherung deines NAS, mit `restic` oder `rsync`. Ohne Kopie schützt die Sicherung vor Fehlbedienung und missglückten Updates, nicht vor dem Ausfall des Rechners.
 
@@ -51,6 +53,8 @@ Eine Sicherung ersetzt den ganzen Inhalt der Datenbank durch ihren Stand. Alles,
 
    Stammt die Sicherung von einer älteren Version, passt der Start die Datenbank wieder an.
 
+**Danach melden sich alle neu an.** Passwörter, zweite Faktoren, Wiederherstellungscodes und die Tokens der Verbindungen haben den Stand der Sicherung. Handys und Rechner laden beim nächsten Abgleich alles neu; was dort noch auf die Übertragung wartet, kommt danach dazu.
+
 **Eine heruntergeladene Sicherung einspielen** (z. B. auf einem neuen Rechner): Die Datei in das Volume `sicherung` kopieren, dann wie oben mit ihrem Namen. Beispiel:
 
 ```sh
@@ -73,7 +77,16 @@ docker compose cp sicherung-….dump kellersthenic:/sicherung/   # Dienst muss d
 
 Was ein Update mit dem Katalog macht: Neue und geänderte Übungen kommen dazu. Übungen, die ein Admin ausgeblendet oder angepasst hat, behalten seine Änderungen. Hat sich eine angepasste Übung im Update ebenfalls geändert, zeigt die App dem Admin beide Fassungen zur Wahl ([Administration](administration.md#katalog)). Eigene Übungen fasst ein Update nie an.
 
-Die Datenbank (`postgres:18-alpine`) aktualisiert sich mit `docker compose pull` innerhalb der Hauptversion 18. Einen Wechsel der Hauptversion (z. B. auf 19) nennt das Projekt in den Release-Hinweisen samt Anleitung; die Compose-Datei bleibt bis dahin bei 18.
+Die Datenbank (`postgres:18-alpine`) aktualisiert sich mit `docker compose pull` innerhalb der Hauptversion 18. Einen Wechsel der Hauptversion (z. B. auf 19) nennt das Projekt in den Release-Hinweisen samt Anleitung; die Compose-Datei bleibt bis dahin bei 18. Die Linie 18 bekommt bis November 2030 Fehler- und Sicherheitsbehebungen.
+
+**Compose-Datei nachziehen:** Neue Installationen starten die Datenbank mit `command: ["postgres", "-c", "log_error_verbosity=terse"]` (Dienst `db`). Damit stehen bei Fehlern keine Datenzeilen im Log der Datenbank. In einer älteren Compose-Datei die Zeile von Hand ergänzen und `docker compose up -d` ausführen.
+
+## Firewall vor der App (WAF, CrowdSec)
+
+Steht vor der App eine Web Application Firewall oder ein Dienst wie CrowdSec, kann er zwei harmlose Dinge für einen Angriff halten:
+
+- **Ein Eintrag bleibt liegen:** Enthält zum Beispiel eine Notiz eine ungewöhnliche Zeichenfolge, weist eine Regel die Übertragung ab (`403` oder `400`). Verloren geht nichts: Die App findet den einen Eintrag heraus, behält ihn auf dem Gerät, gleicht alles andere ab und zeigt ihn unter **Mehr → Abgleich** als „Bleibt vorerst auf diesem Gerät“. Sie versucht es wieder, wenn der Text geändert ist oder nach einem Tag. Kommt das öfter vor, trag für `POST /api/v1/abgleich` eine Ausnahme von der auslösenden Regel ein; der Server prüft jede Angabe selbst nach einem festen Schema.
+- **Viele kleine Dateien auf einmal:** Die erste 3D-Ansicht holt in wenigen Sekunden rund 35 Dateien unter `/3d/`, und beim ersten Start lädt die App im Hintergrund alle Anleitungen in knapp 30 Blöcken unter `/api/v1/offline/`. Eine Regel gegen Abrufserien (Scanner, Crawler) kann die Adresse deshalb sperren. Nimm diese beiden Pfade davon aus oder setz die Grenze höher; unter `/3d/` liegen nur Dateien der 3D-Ansicht, keine persönlichen Daten.
 
 ## Befehle im Container
 
@@ -92,4 +105,4 @@ Aufruf: `docker compose exec kellersthenic kellersthenic <befehl>` bei laufendem
 
 - `GET /api/v1/gesundheit` antwortet mit `200` und `{"ok":true}`, wenn Server und Datenbank laufen, sonst mit `503`. Docker nutzt das als Healthcheck.
 - Das Log (`docker compose logs kellersthenic`) enthält Start, Anpassungen der Datenbank, Sicherungen und Fehler; Cookies und Tokens werden darin geschwärzt. Docker behält es in höchstens 5 Dateien zu 10 MB je Dienst (`logging` in der Compose-Datei).
-- Die letzte nächtliche Sicherung steht in der App unter **Sicherungen**.
+- Die letzte nächtliche Sicherung steht in der App unter **Mehr → Sicherungen**.

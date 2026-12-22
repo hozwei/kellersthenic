@@ -16,16 +16,26 @@ test('Feste Satzkennung: gleich für denselben Vorgang, verschieden je Satz und 
 
 test('Start: Übungen mit Blockindex und Hinweisen davor als Notiz', () => {
   const b = [{ art: 'hinweis', text: 'Seite 4' }, { art: 'uebung', name: 'A' }, { art: 'pause', dauer_s: 60 }, { art: 'hinweis', text: ' ' }, { art: 'uebung', name: 'B' }]
-  assert.deepEqual(E.uebungenAusBloecken(b).map(x => [x.block, x.b.name, x.notiz]), [[1, 'A', 'Seite 4'], [4, 'B', null]])
+  assert.deepEqual(E.uebungenAusBloecken(b).uebungen.map(x => [x.block, x.b.name, x.notiz]), [[1, 'A', 'Seite 4'], [4, 'B', null]])
+})
+
+test('Start: Pause vor einer Übung und Hinweise am Schluss gehen nicht verloren; ein Teil der Vorlage behält seine Stellen', () => {
+  const b = [{ art: 'pause', dauer_s: 30 }, { art: 'hinweis', text: 'Seite 4' }, { art: 'uebung', name: 'A' }, { art: 'pause', dauer_s: 200 }, { art: 'pause', dauer_s: 100 }, { art: 'uebung', name: 'B' }, { art: 'pause', dauer_s: 60 }, { art: 'hinweis', text: 'Matten wegräumen' }, { art: 'hinweis', text: 'Dehnen' }]
+  const aus = E.uebungenAusBloecken(b, { stelle: i => i + 10, pause: s => `Vorher ${s} s Pause` })
+  assert.deepEqual(aus.uebungen.map(x => [x.block, x.notiz]), [[12, 'Vorher 30 s Pause · Seite 4'], [15, 'Vorher 300 s Pause']])
+  assert.equal(aus.schluss, 'Matten wegräumen\nDehnen')
+  assert.deepEqual(E.uebungenAusBloecken([]), { uebungen: [], schluss: null })
 })
 
 test('Bestätigtes Soll: schwächere Seite, kleinste Last, Intervall als Hänge', () => {
   const soll = { saetze: 3, wiederholungen: 8, last_kg: 10, pause_s: 90 }
   assert.deepEqual(E.bestaetigtesSoll(soll, []), soll)
   const s = [{ nr: 1, wiederholungen: 8, last_kg: 10 }, { nr: 2, wiederholungen: 6, last_kg: 12.5 }]
-  assert.deepEqual(E.bestaetigtesSoll(soll, s), { saetze: 2, wiederholungen: 8, wdh_saetze: [8, 6], last_kg: 10, pause_s: 90 })
+  assert.deepEqual(E.bestaetigtesSoll(soll, s), { saetze: 3, wiederholungen: 8, wdh_saetze: [8, 6, 6], last_kg: 10, pause_s: 90 }, 'der dritte, nicht eingetragene Satz gilt wie geplant, höchstens wie der schwächste')
+  assert.deepEqual(E.bestaetigtesSoll(soll, [{ nr: 1, wiederholungen: 8, last_kg: 10 }, { nr: 2, wiederholungen: 0, last_kg: 10 }]), { ...soll }, 'ein Satz mit 0 zählt nicht')
+  assert.deepEqual(E.bestaetigtesSoll(soll, [...Array(22)].map((_, i) => ({ nr: i + 1, wiederholungen: i % 2 ? 8 : 6 }))).wdh_saetze.length, 20, 'höchstens 20 Sätze')
   const seiten = [{ nr: 1, seite: 'links', wiederholungen: 7 }, { nr: 1, seite: 'rechts', wiederholungen: 6 }]
-  assert.deepEqual(E.bestaetigtesSoll({ saetze: 2, wiederholungen: 8, seitenweise: true, pause_s: 60 }, seiten), { saetze: 1, wiederholungen: 6, seitenweise: true })
+  assert.deepEqual(E.bestaetigtesSoll({ saetze: 2, wiederholungen: 8, seitenweise: true, pause_s: 60 }, seiten), { saetze: 2, wiederholungen: 6, seitenweise: true, pause_s: 60 })
   const griff = { saetze: 2, dauer_s: 7, intervall: { haenge: 6, entlastung_s: 3 } }
   assert.deepEqual(E.bestaetigtesSoll(griff, [{ nr: 1, wiederholungen: 6, dauer_s: 7 }, { nr: 2, wiederholungen: 4, dauer_s: 7 }]).intervall, { haenge: 4, entlastung_s: 3 })
 })
@@ -61,13 +71,13 @@ test('Wiederholen: bestätigte Istwerte und getauschte Ausführung; „Zu schwer
   assert.equal(E.wiederholenPlan(vorlage, null), null)
 })
 
-test('Dauer der ganzen Einheit und kurze Version (Beispiel 06_Eigene_Einheiten: 21 → 16 Minuten)', () => {
+test('Dauer der ganzen Einheit und kurze Version (Beispiel 06_Eigene_Einheiten: 17 → 9 Minuten)', () => {
   const b = [{ art: 'uebung', soll: { saetze: 2, wiederholungen: 6, pause_s: 90 } }, { art: 'hinweis', text: 'Kabel umstecken' }, { art: 'uebung', soll: { saetze: 2, wiederholungen: 6, pause_s: 90 } }]
-  assert.deepEqual(E.vorlageDauer(b), { minuten: 21, offen: [] })
-  const k = E.kurzeVersion(b, 20)
-  assert.deepEqual(k.entfernt, [1, 2]); assert.equal(k.minuten, 16); assert.equal(k.bloecke.length, 1)
+  assert.deepEqual(E.vorlageDauer(b), { minuten: 17, offen: [] })
+  const k = E.kurzeVersion(b, 14)
+  assert.deepEqual(k.entfernt, [1, 2]); assert.equal(k.minuten, 9); assert.equal(k.bloecke.length, 1)
   assert.equal(E.kurzeVersion(b, 25), null, 'passt schon')
-  assert.equal(E.kurzeVersion(b, 10), null, 'auch die erste allein passt nicht: keine kurze Version')
+  assert.equal(E.kurzeVersion(b, 8), null, 'auch die erste allein passt nicht: keine kurze Version')
   assert.deepEqual(E.vorlageDauer([{ art: 'uebung', soll: { saetze: 2 } }, { art: 'pause', dauer_s: 120 }]).offen, [0])
   assert.deepEqual(E.vorlageDauer([]), { minuten: 0, offen: [] })
 })
@@ -90,8 +100,10 @@ test('Tausch: dieselbe Grundübung zuerst, dann gleiche Bereiche; nie im Kreis; 
     { id: 'U3', grund_id: 'G1', level: 1, merkmale: m(['zug']) }, { id: 'U4', grund_id: 'G2', level: 2, merkmale: m(['zug']) },
     { id: 'U5', grund_id: 'G3', level: 2, merkmale: m(['zug', 'schulter']) }, { id: 'U6', grund_id: 'G4', level: 2, merkmale: m(['zug'], 'leicht') }
   ]
-  assert.deepEqual(E.tauschKandidaten(zeilen[0], zeilen), ['U3', 'U2', 'U4'])
-  assert.deepEqual(E.tauschKandidaten(zeilen[0], zeilen, { verworfen: ['U3', 'U4'] }), ['U2'])
+  // Eine andere Klasse (U6) ist kein Ersatz; „ähnlich“ (U5: derselbe Hauptbereich) steht hinter denselben Bereichen.
+  assert.deepEqual(E.tauschKandidaten(zeilen[0], zeilen), ['U3', 'U2', 'U4', 'U5'])
+  assert.deepEqual(E.tauschKandidaten(zeilen[0], zeilen, { verworfen: ['U3', 'U4'] }), ['U2', 'U5'])
+  assert.deepEqual(E.tauschKandidaten(zeilen[0], zeilen, { stufen: ['ziel'] }), ['U6'], 'nur dieselbe Zielart')
   const dos = { messgroesse: 'wiederholungen', stufen: { leicht: { saetze: [2, 3], bereich: [5, 8], pause_s: 90 } } }
   assert.deepEqual(E.tauschSoll({ merkmale: m(['zug'], 'regulaer', dos) }, { saetze: 3, wiederholungen: 10, last_kg: 20 }), { stufe: 'leicht', saetze: 1, wiederholungen: 5 })
   assert.deepEqual(E.tauschSoll({}, { saetze: 3, wiederholungen: 10, last_kg: 20, stufe: 'regulaer' }), {}, 'ohne Dosierung keine geerbte Menge')
@@ -104,11 +116,9 @@ test('Zu schwer: übrige offene Übungen mit denselben Bereichen; leichte und fr
   assert.deepEqual(E.zuSchwerBetroffen({ id: 'frei' }, [{ id: 'b' }], (x) => mm[x.id] || null), [])
 })
 
-test('Zusammenfassung und neue Fassung aus dem offenen Rest', () => {
+test('Neue Fassung aus dem offenen Rest', () => {
   const us = [eu('a', 0), eu('b', 2, { heute: { block: 2, ausgelassen: true } }), { id: 'c', daten: { uebung_quelle: 'frei', uebung_id: null, name: 'Gehen', soll: {}, reihenfolge: 3, heute: { block: 3 } } },
     { id: 'd', daten: { uebung_quelle: 'frei', uebung_id: null, name: 'Seilspringen', soll: { saetze: 1, dauer_s: 120 }, reihenfolge: 4, heute: {} } }]
-  const z = E.zusammenfassung(us, new Map([['a', 'zu_schwer'], ['c', 'erledigt']]))
-  assert.deepEqual(z, { bestaetigt: 1, zu_schwer: ['Latzug'], zu_einfach: [], ausgelassen: 1, ohne: 1 })
   // a ist abgeschlossen (bleibt wie in der Vorlage), b heute ausgelassen (fällt weg), c abgeschlossen, d frei dazu (offen, ans Ende).
   const neu = E.neueFassungBloecke(vorlage, us, new Map([['a', 'zu_schwer'], ['c', 'erledigt']]))
   assert.deepEqual(neu.map(b => b.art + ':' + (b.name || '')), ['uebung:Latzug', 'pause:', 'uebung:Gehen', 'uebung:Seilspringen'])
@@ -187,4 +197,17 @@ test('Prüfmodus: freie Griffblöcke einer Grifftraining-Vorlage zählen als Gri
   const o = C.entscheide({ jetzt: '2026-12-16T18:00:00+01:00', zone: 'Europe/Berlin', aktion: 'vorschlag', minuten: 30, profil: { bouldern: true }, ziele: [],
     sporttage: [], einheiten: [], tests: [], katalog: { uebungen: [] }, verfuegbar: [], pruefen: [], pruefen_griff_frei: true })
   assert.equal(o.eignung['frei:griff'].sperrt, false)
+})
+
+test('Noch einmal trainieren: Blöcke aus einer trainierten Einheit mit den bestätigten Werten', () => {
+  const u = (id, reihenfolge, daten) => ({ id, daten: { reihenfolge, uebung_quelle: 'katalog', uebung_id: 'UEB-00000' + reihenfolge, name: 'Übung ' + reihenfolge, soll: { saetze: 2, wiederholungen: 8 }, notiz: null, ...daten } })
+  const uebungen = [u('c', 3, { heute: { ausgelassen: true } }), u('a', 1, { soll: { saetze: 2, wiederholungen: 8, last_ab: 20 }, notiz: 'Sitz Stufe 4' }), u('b', 2, {}), u('d', 4, { uebung_quelle: 'frei', uebung_id: null, soll: {} })]
+  const satz = (eu, nr, wiederholungen, last_kg) => ({ daten: { einheit_uebung_id: eu, nr, seite: null, wiederholungen, last_kg, dauer_s: null } })
+  const saetze = [satz('a', 1, 8, 22.5), satz('a', 2, 8, 22.5), satz('b', 1, 5, null)]
+  const b = E.bloeckeAusEinheit(uebungen, new Map([['a', 'erledigt'], ['b', 'zu_schwer']]), saetze)
+  assert.deepEqual(b.map(x => x.art), ['hinweis', 'uebung', 'uebung', 'uebung'])
+  assert.equal(b[0].text, 'Sitz Stufe 4')
+  assert.equal(b[1].soll.last_kg, 22.5); assert.equal(b[1].soll.last_ab, undefined)
+  assert.deepEqual(b[2].soll, { saetze: 2, wiederholungen: 8 }, '„Zu schwer“: die Vorgabe, nicht der Abbruch')
+  assert.ok(!('uebung_id' in b[3])); assert.equal(b[3].uebung_quelle, 'frei')
 })

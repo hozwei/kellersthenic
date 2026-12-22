@@ -191,7 +191,7 @@ test('Eigene Übungen, Prüfung und Export', async (t) => {
     assert.equal(r.headers['content-type'], 'application/zip')
     assert.match(r.headers['content-disposition'], /attachment; filename="kellersthenic-bert-\d{4}-\d{2}-\d{2}\.zip"/)
     const dateien = unzipSync(new Uint8Array(r.rawPayload))
-    assert.deepEqual(Object.keys(dateien).sort(), ['eigene_uebungen.csv', 'einheiten.csv', 'fortschritt.csv', 'messwerte.csv', 'profil.csv', 'saetze.csv', 'uebungen.csv', 'vorlagen.csv'])
+    assert.deepEqual(Object.keys(dateien).sort(), ['eigene_uebungen.csv', 'einheiten.csv', 'favoriten_notizen.csv', 'fortschritt.csv', 'messwerte.csv', 'profil.csv', 'saetze.csv', 'uebungen.csv', 'vorlagen.csv'])
     const saetze = strFromU8(dateien['saetze.csv'])
     assert.deepEqual([...dateien['saetze.csv'].slice(0, 3)], [0xEF, 0xBB, 0xBF], 'BOM')
     assert.match(saetze, /;10;2,5;/)

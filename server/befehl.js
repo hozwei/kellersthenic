@@ -32,6 +32,7 @@ async function main() {
         const p = arg.includes('/') ? arg : join(e.sicherung.ordner, basename(arg))
         await sicherung.wiederherstellen(e, p, log, pool)
         log(`Zurückgespielt: ${p}. Jetzt den Dienst wieder starten.`)
+        log('Danach melden sich alle neu an. Passwörter und zweite Faktoren haben den Stand der Sicherung.')
         break
       }
       case 'admin-passwort': {

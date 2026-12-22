@@ -2,9 +2,9 @@
 
 [Übersicht](../../README.md) · [Handbuch](handbuch.md) · Fachliche Prüfung
 
-Jede Ausführung im mitgelieferten Katalog ist nach demselben festen Verfahren geprüft. In der App steht das Ergebnis als **„Geprüft, mit Belegen“**, auf jeder Übungsseite im Kasten **Fachliche Prüfung** und auf der Seite „Wie die Übungen geprüft sind“.
+Jede Ausführung im mitgelieferten Katalog ist nach demselben festen Verfahren geprüft. In der App steht das Ergebnis auf jeder Übungsseite unter **Fachliche Prüfung**, zum Beispiel als **„Geprüft, mit Belegen“**; wie geprüft wurde, steht unter **Mehr → Wie die Übungen geprüft sind**.
 
-> **Wichtig:** Die Prüfung ist **keine Freigabe durch eine Fachperson** und **keine medizinische Freigabe**. Sie ordnet Übungen nach nachvollziehbaren Regeln und Quellen ein, damit der Coach vorsichtig plant. Bei Beschwerden lass dich beraten und trag sie im Profil unter „Das soll ich berücksichtigen“ ein.
+> **Wichtig:** Die Prüfung ist **keine Freigabe durch eine Fachperson** und **keine medizinische Freigabe**. Sie ordnet Übungen nach nachvollziehbaren Regeln und Quellen ein, damit der Coach vorsichtig plant. Bei Beschwerden lass dich beraten und trag sie unter **Mehr → Profil** bei „Das soll ich berücksichtigen“ ein ([Handbuch](handbuch.md#beschwerden-und-schonung)).
 
 ## Was geprüft wird
 
@@ -28,7 +28,7 @@ Jede Ausführung im mitgelieferten Katalog ist nach demselben festen Verfahren g
 | Ergebnis in der App | Bedeutung | Was der Coach tut |
 |---|---|---|
 | Geprüft, mit Belegen | bestanden | schlägt die Ausführung vor |
-| Geprüft, mit Belegen, mit Auflage | bestanden unter einer Bedingung, die du einmal bestätigst | fragt einmal nach der Auflage, schlägt danach vor |
+| Geprüft, mit Belegen, mit Auflage | bestanden unter einer Bedingung, die du einmal bestätigst | schlägt sie vor, sobald du die Auflage bestätigt hast |
 | Geprüft: nicht für automatische Vorschläge freigegeben | fortgeschrittene Fertigkeit mit hohem Gelenk-, Sturz- oder Überlastungsrisiko | plant sie nicht ein; ansehen und selbst protokollieren geht; ihre Belastung zählt trotzdem für die Pausen |
 
 **Auflagen:**
@@ -40,10 +40,15 @@ Jede Ausführung im mitgelieferten Katalog ist nach demselben festen Verfahren g
 | Sprung | Nur mit beschwerdefreien Knien und Sprunggelenken und wenn du weiche, kontrollierte Landungen beherrschst. |
 | Schnell | Nur, wenn du dieselbe Bewegung langsam und mit leichter Last sicher beherrschst. |
 | Ablage | Nur mit einer Last, die du jederzeit ohne Hilfe sicher absetzen oder ablegen kannst. |
-| Hilfe | Nur mit einer eingewiesenen zweiten Person, wenn der Katalogtext eine Hilfsperson oder Sicherung verlangt. |
+| Fixpunkt | Nur, wenn deine geführte Stange unabhängig vom normalen Haken gegen Drehen, Abheben und Lösen gesichert ist. |
+| Hilfe | Nur mit einer eingewiesenen zweiten Person für Übernahme und Ausstieg. |
 | Anleitung | Erlerne die Technik zuerst mit fachkundiger Anleitung. Danach nur, wenn du Einstieg, Bewegung und Abbruch selbstständig sicher beherrschst. |
 
-Bestätigte Auflagen stehen im Profil und lassen sich dort zurücknehmen.
+Bestätigen kannst du eine Auflage beim Vorschlag unter **Mehr Übungen mit Auflage**; im Profil stehen die bestätigten, und dort nimmst du sie zurück. Drei Auflagen behandelt der Coach besonders:
+
+- **Vorstufe:** Deine Bestätigung allein genügt nicht. Im Verlauf muss eine leichtere Ausführung oder der Schritt davor auf dem Weg zu deiner Zielübung bestätigt sein.
+- **Finger:** gilt nur, wenn im Profil steht, dass du boulderst. Übungen am Griffbrett gibt es erst für Erwachsene.
+- **Hilfe:** ist ein Sicherheitshinweis. Der Coach schlägt solche Übungen auch vor, wenn du allein trainierst, und zeigt den Hinweis dazu.
 
 ## Was die Prüfung nicht ist
 

@@ -27,7 +27,7 @@ Eine Verbindung ist für eine andere App gedacht, die Daten mit Kellersthenic ab
 
 Immer nur für die Personen, die der Admin der Verbindung zugeordnet hat, und nur solange deren Konto aktiv ist. Andere Profilangaben (Beschwerden, Auflagen, Notizen), Trainingsdetails (Übungen, Sätze, Notizen der Einheiten), eigene Übungen und Konten sieht eine Verbindung nie. Jeder Zugriff, der Daten liefert oder schreibt, und jede Abfrage der Personen steht im Protokoll (ohne Inhalte), und die betroffene Person sieht im Profil, welche Verbindungen ihre Daten abgleichen.
 
-**Grenzen:** 120 Anfragen je Minute und Adresse; höchstens 300 Änderungen und 1 MB je Anfrage; höchstens 1000 Zeilen je Antwort.
+**Grenzen:** 120 Anfragen je Minute und Adresse; höchstens 300 Änderungen und 1 MB je Anfrage; höchstens 1000 Zeilen je Antwort. Anfragen zu derselben Person laufen nacheinander; warten schon 10, kommt 429.
 
 ### Ablauf
 
@@ -44,7 +44,7 @@ Immer nur für die Personen, die der Admin der Verbindung zugeordnet hat, und nu
      "lesen": ["profil", "messwert", "sporttag", "einheit"], "schreiben": ["messwert", "sporttag"] }
    ```
 
-2. **Lesen mit Änderungsnummern:** Jede Zeile trägt eine `aenderung_nr`, die bei jeder Änderung wächst (eine Uhrzeit wäre unzuverlässig, weil Uhren abweichen). Frag mit der zuletzt gesehenen Nummer, merk dir `stand` aus der Antwort und frag bei `mehr: true` gleich weiter.
+2. **Lesen mit Änderungsnummern:** Jede Zeile trägt eine `aenderung_nr`, die bei jeder Änderung wächst (eine Uhrzeit wäre unzuverlässig, weil Uhren abweichen). Frag mit der zuletzt gesehenen Nummer, merk dir `stand` aus der Antwort und frag bei `mehr: true` gleich weiter. Kommt `voll: true`, reicht dein Stand nicht mehr aus (die Datenbank wurde zurückgespielt, oder Löschungen sind nach 30 Tagen entfernt): Lies dann ab `seit=0` alles neu, schick dabei den Wert `bereinigt` aus dieser Antwort mit und verwirf, was nicht mehr vorkommt.
 
    ```sh
    curl -s "https://sport.example.org/api/v1/verbindung/benutzer/$PERSON/aenderungen?seit=0" -H "Authorization: Bearer $TOKEN"
@@ -79,7 +79,7 @@ Immer nur für die Personen, die der Admin der Verbindung zugeordnet hat, und nu
              "gemeldet_am": "2026-12-19T17:05:00Z", "notiz": null } } ] }'
    ```
 
-   Die Antwort hat je Eintrag ein Ergebnis in derselben Reihenfolge (`ok`, `konflikt` oder `abgelehnt` mit `fehler`, z. B. `abgleich.schema`) und die Zeile, wie sie jetzt auf dem Server steht. Bei einer gleichzeitigen Änderung sagt `gewinner`, welche Fassung gilt (`geraet` = deine gesendete, `server` = die gespeicherte). Mit `seit` kommen danach alle Änderungen seit dieser Nummer wie beim Lesen.
+   Die Antwort hat je Eintrag ein Ergebnis in derselben Reihenfolge (`ok`, `konflikt` oder `abgelehnt` mit `fehler`, z. B. `abgleich.schema`) und die Zeile, wie sie jetzt auf dem Server steht (Richtung `schreiben`: ohne `daten`, nur Kennung, Version und Zeiten). Bei einer gleichzeitigen Änderung sagt `gewinner`, welche Fassung gilt (`geraet` = deine gesendete, `server` = die gespeicherte). Mit `seit` kommen danach alle Änderungen seit dieser Nummer wie beim Lesen.
 
 **Regeln beim Schreiben:**
 

@@ -1,3 +1,7 @@
+import {vorfussStellen} from './vorfuss.mjs'
+import {wandSetzen,wandLesen} from './wand.mjs'
+import {blicksignal,blickstellen} from './blicksignal.mjs'
+import {ballensohlen} from './sohlenbogen.mjs'
 import {posen,studien} from './posen.mjs'
 import {mobilitaet} from './mobilitaet.mjs'
 import {schulterguertel} from './achsen.mjs'
@@ -83,6 +87,16 @@ export function koerperbindung(haut,klein){
 // Freie Studien, ohne Gerät. Die Ausgangsdaten bleiben unverändert,
 // damit selbst nach vielen Wechseln keine Formabweichung aufsummiert wird.
 export function haltungen(haut,klein){
+  let zeichen
+  function hinweis(id,t){
+    if(id!=='einbein_ruhe'){
+      if(zeichen?.parent)zeichen.removeFromParent()
+      return
+    }
+    zeichen??=blicksignal(klein)
+    if(!zeichen.parent)haut.parent.add(zeichen)
+    blickstellen(zeichen,t)
+  }
   const {bones,boneInverses}=haut.skeleton,g=haut.geometry
   const b=name=>bones.find(o=>o.name===name)
   const bind=o=>v().setFromMatrixPosition(boneInverses[bones.indexOf(o)].clone().invert())
@@ -112,6 +126,7 @@ export function haltungen(haut,klein){
   const form=oberflaeche(haut,klein)
   const bindung=original.map(([a])=>a.array.slice())
 
+  ballensohlen(haut)
   const studie=mobilitaet({seiten,root,bind,b,klein})
   let lastfall
   // Der Export tastet die schnellen Bewegungen der Gelenke deutlich
@@ -237,6 +252,7 @@ export function haltungen(haut,klein){
   }
   function stellen(id,weg=1,seite=1){
     eingabe(id,weg,seite)
+    hinweis(id,weg)
     const stand=id==='stand'
     for(const [j,[a,alt]] of original.entries()){
       a.array.set(stand?alt:bindung[j])
@@ -245,10 +261,14 @@ export function haltungen(haut,klein){
     form.zurueck()
     const last=achsenStellen(id,weg,seite)
     lastfall=last
+    wandSetzen(haut,null)
     root.updateMatrixWorld(true)
+    vorfussStellen(haut,klein,last?.vorfuss)
     if(stand){vorgabe(haut,last);return}
     delta.fill(0);n.fill(0)
     const ergebnis=form.formen(delta,n,last)
+    wandSetzen(haut,last.wand,ergebnis.boden.wand)
+    ergebnis.wand=last.wand
     ergebnis.fehler=last.fehler||0
     for(let i=0;i<delta.length;i++){
       position.array[i]+=delta[i]
@@ -274,10 +294,11 @@ export function haltungen(haut,klein){
       const felder=[position,normal,g.attributes._unterhaut]
       if(lastfall?.boden)felder.push(a.position,a.normal)
       besucht.set(key,{ort:root.position.clone(),winkel:bones.map(o=>o.quaternion.clone()),
-        felder:felder.map(f=>[f,f.array.slice()]),last:lastfall})
+        felder:felder.map(f=>[f,f.array.slice()]),last:lastfall,wand:wandLesen(haut)})
       if(besucht.size>21)besucht.delete(besucht.keys().next().value)
       return
     }
+    hinweis(id,weg)
     besucht.delete(key)
     besucht.set(key,alt)
     form.zurueck()
@@ -294,6 +315,8 @@ export function haltungen(haut,klein){
     root.position.copy(alt.ort)
     bones.forEach((o,j)=>o.quaternion.copy(alt.winkel[j]))
     root.updateMatrixWorld(true)
+    vorfussStellen(haut,klein,alt.last?.vorfuss)
+    wandSetzen(haut,alt.wand,alt.wand?.druck)
     vorgabe(haut,lastfall=alt.last)
   }
   return {stellen,achsenStellen,ansehen,markieren:form.markieren}

@@ -1,3 +1,7 @@
+import {wandBauen} from './wand.mjs'
+import {vorfussStellen} from './vorfuss.mjs'
+import {blicksignal} from './blicksignal.mjs'
+import {ballensohlen} from './sohlenbogen.mjs'
 // Übungsdatei (Fassung 1): kompakte Übungsszene aus Grundfigur, Bindung,
 // Geräten, Bewegung und Korrekturformen wiederherstellen. Läuft im Browser
 // (über technik.js) und in Node. Format: Uebungsformat.md
@@ -62,8 +66,12 @@ export function bindungLesen(buffer){
 export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
   const {kopf,teile}=dateiLesen(buffer)
   const szene=figur.scene
+  if(kopf.blicksignal===1)szene.add(blicksignal(kopf.figur==='weiblich'))
   const haut=szene.getObjectByName(kopf.formen.netz)
   if(!haut?.isSkinnedMesh)throw Error('Grundfigur ohne Haut')
+  if(kopf.abrollsohle===1)ballensohlen(haut)
+  if(kopf.vorfuss)vorfussStellen(haut,kopf.figur==='weiblich',kopf.vorfuss)
+  if(kopf.wand)szene.add(wandBauen(kopf.wand))
   const knochen=haut.skeleton.bones
   if(knochen.length!==kopf.knochen)throw Error('Skelett passt nicht zur Übung')
   if(kopf.koerper){

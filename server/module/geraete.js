@@ -3,7 +3,7 @@ import { transaktion } from '../db.js'
 import { Fehler } from '../hilfen.js'
 import { FUNKTIONEN, TYPEN } from '../katalog/regeln.js'
 import { protokoll } from './sitzung.js'
-import { alleBenutzerSperren, benutzerSperre } from './abgleich.js'
+import { alleBenutzerSperren, fuerPerson } from './abgleich.js'
 import { standardErgaenzen } from '../katalog/standardgeraete.js'
 
 const ID = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } }
@@ -40,7 +40,7 @@ const ANTWORT = {
 
 /** Bestand samt persönlicher Auswahl. Den Sperrgrund sehen nur Admins. */
 export async function bestandLesen(db, benutzer) {
-  const { rows: orte } = await db.query('SELECT id, name, art, katalog_ort, reihenfolge FROM ort ORDER BY reihenfolge, name')
+  const { rows: orte } = await db.query(`SELECT id, name, art, katalog_ort, reihenfolge FROM ort ORDER BY reihenfolge, (art = 'draussen'), name`)
   const { rows: geraete } = await db.query(
     'SELECT id, ort_id, typ, name, hersteller, modell, link, beschreibung, gesperrt, sperrgrund FROM geraet ORDER BY reihenfolge, name')
   const { rows: funktionen } = await db.query(
@@ -84,9 +84,8 @@ async function funktionenSetzen(c, geraetId, liste) {
 export default async function (app) {
   const { pool } = app
   const admin = { recht: 'admin' }
-  const geaendert = () => app.katalogBestand?.ungueltig?.()
 
-  app.get('/geraete', { schema: { response: { 200: ANTWORT } } }, async (req) => bestandLesen(pool, req.benutzer))
+  app.get('/geraete', { config: { packen: true }, schema: { response: { 200: ANTWORT } } }, async (req) => bestandLesen(pool, req.benutzer))
 
   app.post('/orte', {
     config: admin,
@@ -101,7 +100,6 @@ export default async function (app) {
         await protokoll(c, req.benutzer.id, 'ort.angelegt', rows[0].id, { name: name.trim(), ...(standardgeraete ? { geraete } : {}) })
         return rows[0].id
       })
-      if (standardgeraete) geaendert()
       reply.code(201)
       return { id }
     } catch (err) { if (err.code === '23505') throw new Fehler(409, 'ort.name_vergeben'); throw err }
@@ -118,7 +116,6 @@ export default async function (app) {
       [req.params.id, b.name?.trim() ?? null, b.art ?? null, 'katalog_ort' in b, b.katalog_ort ?? null, b.reihenfolge ?? null])
       if (!r.rowCount) throw new Fehler(404, 'ort.unbekannt')
     } catch (err) { if (err.code === '23505') throw new Fehler(409, 'ort.name_vergeben'); throw err }
-    geaendert()
     return { ok: true }
   })
 
@@ -133,7 +130,6 @@ export default async function (app) {
       if (n) await protokoll(c, req.benutzer.id, 'ort.geraete_ergaenzt', o.id, { geraete: n })
       return n
     })
-    if (anzahl) geaendert()
     return { anzahl }
   })
 
@@ -146,7 +142,6 @@ export default async function (app) {
       if (!r.rowCount) throw new Fehler(404, 'ort.unbekannt')
       await protokoll(c, req.benutzer.id, 'ort.geloescht', null, { name: r.rows[0].name })
     })
-    geaendert()
     reply.code(204)
   })
 
@@ -166,7 +161,6 @@ export default async function (app) {
       await protokoll(c, req.benutzer.id, 'geraet.angelegt', rows[0].id, { typ: b.typ })
       return rows[0].id
     })
-    geaendert()
     reply.code(201)
     return { id }
   })
@@ -194,7 +188,6 @@ export default async function (app) {
       if (b.funktionen) await funktionenSetzen(c, g.id, b.funktionen)
       if (b.gesperrt !== undefined && b.gesperrt !== g.gesperrt) await protokoll(c, req.benutzer.id, b.gesperrt ? 'geraet.gesperrt' : 'geraet.freigegeben', g.id)
     })
-    geaendert()
     return { ok: true }
   })
 
@@ -205,12 +198,12 @@ export default async function (app) {
       if (!r.rowCount) throw new Fehler(404, 'geraet.unbekannt')
       await protokoll(c, req.benutzer.id, 'geraet.geloescht', null, { typ: r.rows[0].typ })
     })
-    geaendert()
     reply.code(204)
   })
 
   // Persönliche Auswahl: nur für sich selbst. Unbekannte Funktionen werden abgelehnt, nichts wird stillschweigend übernommen.
   app.put('/ich/geraeteauswahl', {
+    config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
     schema: {
       body: { type: 'object', required: ['auswahl'], additionalProperties: false, properties: {
         auswahl: { type: 'array', maxItems: 500, items: { type: 'object', required: ['ausfuehrung_id', 'gewaehlt'], additionalProperties: false, properties: {
@@ -220,8 +213,7 @@ export default async function (app) {
   }, async (req) => {
     const ids = [...new Set(req.body.auswahl.map(a => a.ausfuehrung_id))]
     if (ids.length !== req.body.auswahl.length) throw new Fehler(400, 'fehler.eingabe')
-    await transaktion(pool, async (c) => {
-      await benutzerSperre(c, req.benutzer.id)
+    await fuerPerson(pool, req.benutzer.id, async (c) => {
       const { rows } = await c.query('SELECT id FROM geraet_ausfuehrung WHERE id = ANY($1)', [ids])
       if (rows.length !== ids.length) throw new Fehler(404, 'geraet.unbekannt')
       for (const a of req.body.auswahl) {

@@ -136,6 +136,12 @@ test('Abgleich: schreiben, doppelt senden, Konflikte, fremde Daten, Löschen', a
     assert.equal(anna0.json.aenderungen.find(a => a.tabelle === 'satz' && a.id === ids.satz1).daten.wiederholungen, 12)
   })
 
+  await t.test('Löschen, was der Server nie hatte (ohne Netz begonnen und verworfen), ist in jeder Tabelle erledigt', async () => {
+    const e = uuid(), eu = uuid()
+    const r = await ab(anna.cookie, 0, [['einheit', e], ['einheit_uebung', eu], ['satz', uuid()], ['rueckmeldung', eu], ['messwert', uuid()]].map(([tabelle, id]) => ({ tabelle, id, version_basis: null, daten: null, geloescht: true, geaendert_geraet: z(5) })))
+    assert.deepEqual(r.json.ergebnisse.map(x => [x.tabelle, x.fehler ?? x.status, x.zeile]), ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'messwert'].map(x => [x, 'ok', null]))
+  })
+
   await t.test('Schemafehler betreffen nur den Eintrag', async () => {
     const neu = uuid()
     const r = await ab(anna.cookie, 0, [

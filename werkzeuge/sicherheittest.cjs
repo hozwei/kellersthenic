@@ -1,166 +1,228 @@
-// Browserprüfung der Behebungen aus dem Sicherheitsaudit (Etappe 7): Angemeldete Geräte im Konto (sehen, einzeln und alle
-// anderen abmelden), Abmelden auf der Pflichtseite „Passwort ändern“, „Überall abmelden“ durch einen Admin löscht die Daten
-// auf dem Gerät beim nächsten Öffnen, API-Antworten mit no-store; zweiter Faktor in der Oberfläche (Pflichtseite mit
-// QR-Code, Wiederherstellungscodes, Anmeldung mit Code und mit Wiederherstellungscode, Konto, Zurücksetzen durch den
-// Admin). Keine Meldung der CSP, keine Fehler.
-// Braucht keine Grafikkarte. Aufruf: node sicherheittest.cjs http://127.0.0.1:18080 <ergebnis.json>
-// Der Server muss frisch sein (erster Admin chef / Start-Passwort-1).
-const { chromium } = require('playwright')
+// Browserprüfung Konto und Sicherheit (Audit, Etappe 7): Konto anlegen mit Einmalpasswort (genau einmal zu sehen), Pflichtseiten für
+// Passwort (mit „Abmelden“) und zweiten Faktor (QR-Code, zehn Wiederherstellungscodes), Anmeldung mit Code und mit
+// Wiederherstellungscode, Konto (angemeldete Geräte einzeln und alle anderen abmelden, neue Codes, zweiten Faktor neu einrichten,
+// Passwort ändern beendet alle anderen Sitzungen), „Überall abmelden“, „Zweiten Faktor zurücksetzen“ und Löschen durch einen Admin; nach
+// jedem Abmelden sind die Daten auf dem Gerät gelöscht. API-Antworten mit no-store. Keine Meldung der CSP, keine Fehler, kein Dialog des Browsers.
+// Aufruf: node sicherheittest.cjs http://127.0.0.1:18080 <ordner>/sicherheittest.json   (frischer Server mit dem ersten Admin
+// chef / Start-Passwort-1; ohne Grafikkarte; ENGINE=webkit für die Engine des iPhones)
+const pw = require(process.env.KS_PLAYWRIGHT || 'playwright')
+const engine = process.env.ENGINE || 'chromium'
 const { huelle, code, merken } = require('./zweiter-faktor.cjs')
-const fs = require('fs')
-const [basis, ausgabe = 'sicherheittest.json'] = process.argv.slice(2)
-const erg = { schritte: [], csp: [], fehler: [], konsole: [] }
-const bild = (n) => ausgabe.replace(/\.json$/, '-' + n + '.png')
-const schritt = (s, extra = {}) => { erg.schritte.push({ schritt: s, ...extra }); console.log('✓', s, JSON.stringify(extra)) }
+const fs = require('fs'), path = require('path')
+const [basis, ziel = '.'] = process.argv.slice(2)
+const ausgabe = ziel.endsWith('.json') ? ziel : path.join(ziel, 'sicherheittest.json')
+fs.mkdirSync(path.dirname(ausgabe), { recursive: true })
+const erg = { engine, schritte: [], csp: [], fehler: [], konsole: [] }
+const schritt = (s) => { erg.schritte.push(s); console.log('✓', s) }
 const pruefen = (b, text) => { if (!b) throw Error('Prüfung fehlgeschlagen: ' + text) }
+const ERSTES = 'Wolken-im-Tal-77', ZWEITES = 'Sonne-und-Regen-9'
 
 ;(async () => {
-  const browser = await chromium.launch()
-  const neuerKontext = async (breite = 390) => {
-    const ctx = await browser.newContext({ viewport: { width: breite, height: 844 }, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'allow' })
+  const browser = await pw[engine].launch()
+  /** Ein Gerät: eigene Cookies, eigener Speicher und die API mit seiner Sitzung. */
+  const geraet = async (breite = 390) => {
+    const ctx = await browser.newContext({ viewport: { width: breite, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'allow' })
     const page = await ctx.newPage()
+    page.setDefaultTimeout(15000)
+    let foto = false // Für ein Bild legt Playwright ein eigenes Style-Element an; das weist die CSP der App zu Recht ab
     page.on('console', m => {
       const t = m.text()
-      if (/Content.Security.Policy|Refused to/i.test(t)) erg.csp.push(t.slice(0, 300))
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) erg.konsole.push(t.slice(0, 200))
+      if (/Content.Security.Policy|Refused to/i.test(t)) { if (!foto) erg.csp.push(t.slice(0, 300)) }
+      else if (m.type() === 'error' && !/Failed to load resource|Context is stopped/.test(t)) erg.konsole.push(t.slice(0, 200))
     })
     page.on('pageerror', e => erg.fehler.push(String(e).slice(0, 300)))
-    page.on('dialog', d => d.accept())
-    const apiRoh = async (methode, pfad, daten) => {
-      const r = await ctx.request.fetch(basis + '/api/v1' + pfad, { method: methode, headers: { origin: basis, 'content-type': 'application/json' }, data: daten })
+    page.on('dialog', d => { erg.fehler.push('Dialog des Browsers: ' + d.message().slice(0, 200)); d.dismiss() })
+    const roh = (methode, pfad, daten) => ctx.request.fetch(basis + '/api/v1' + pfad, { method: methode, headers: { origin: basis, 'content-type': 'application/json' }, data: daten })
+    const api = huelle(async (methode, pfad, daten) => {
+      const r = await roh(methode, pfad, daten)
       if (!r.ok()) throw Error(`${methode} ${pfad}: ${r.status()} ${await r.text()}`)
-      return { status: r.status(), kopf: r.headers(), json: r.status() === 204 ? null : await r.json() }
-    }
-    const api = huelle(apiRoh)
-    return { ctx, page, api }
+      return { status: r.status(), kopf: r.headers(), json: await r.json() }
+    })
+    return { page, api,
+      status: async (pfad = '/ich') => (await roh('GET', pfad)).status(),
+      bild: async (n) => { foto = true; await page.screenshot({ path: ausgabe.replace(/\.json$/, '-' + n + '.png') }); foto = false },
+      /** Wirklich neu laden: Ein Wechsel nur des Hash täte es nicht. */
+      oeffnen: async (hash = 'start') => { await page.goto('about:blank'); await page.goto(basis + '/#' + hash) },
+      knopf: (name) => page.getByRole('button', { name, exact: true }),
+      feld: (name) => page.getByLabel(name, { exact: true }),
+      titel: (text) => page.getByRole('heading', { name: text, exact: true }).waitFor(),
+      text: (t) => page.getByText(t).first().waitFor(),
+      blattZu: () => page.waitForFunction(() => !document.querySelector('dialog[open]')),
+      /** Angemeldet: Ein leeres Konto beginnt mit dem Einstieg (die Leiste wäre kein Merkmal, beim Laden ist sie nur kurz da). */
+      inApp: () => page.getByRole('heading', { name: 'Was möchtest du zuerst erreichen?', exact: true }).waitFor(),
+      /** Was auf dem Gerät liegt: Datenbank des Kontos und Gemerktes. */
+      gemerkt: () => page.evaluate(async () => [...(await indexedDB.databases()).map(d => d.name).filter(n => n.startsWith('kellersthenic-')), ...Object.keys(localStorage).filter(k => k.startsWith('ks.'))]) }
   }
-  const chef = await neuerKontext(1280)
-  const p = chef.page
+  const anmelden = async (g, name, passwort) => {
+    await g.oeffnen()
+    await g.feld('Benutzername').fill(name); await g.feld('Passwort').fill(passwort)
+    await g.knopf('Anmelden').click()
+  }
+  const mitWiederherstellung = async (g, passwort, wieder) => {
+    await anmelden(g, 'bert', passwort)
+    await g.knopf('Handy nicht da? Wiederherstellungscode').click()
+    await g.titel('Wie lautet dein Wiederherstellungscode?')
+    await g.feld('Wiederherstellungscode').fill(wieder); await g.knopf('Anmelden').click()
+  }
+  /** Anmeldeseite da und das Gerät leer. */
+  const leer = async (g) => {
+    await g.titel('Wer trainiert heute?')
+    await g.page.waitForFunction(async () => !(await indexedDB.databases()).some(d => d.name.startsWith('kellersthenic-')) && !Object.keys(localStorage).some(k => k.startsWith('ks.')))
+      .catch(async () => { throw Error('noch auf dem Gerät: ' + await g.gemerkt()) })
+  }
+  /** Liste „Angemeldete Geräte“ mit n Einträgen, davon genau einer „dieses Gerät“. */
+  const sitzungen = (g, n) => g.page.waitForFunction((n) => {
+    const l = [...document.querySelectorAll('h2')].find(h => h.textContent === 'Angemeldete Geräte')?.closest('section').querySelectorAll('ul.eintraege > li')
+    return l?.length === n && [...l].filter(x => /dieses Gerät/.test(x.textContent)).length === 1
+  }, n)
+  const uebertragen = (g) => g.page.waitForFunction(() => document.documentElement.dataset.offen === '0')
+  const [chef, a, b, c] = [await geraet(1280), await geraet(), await geraet(), await geraet()]
   try {
     await chef.api('POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
     await chef.api('POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'Browser-Test-Passwort-9' })
     pruefen((await chef.api('GET', '/ich')).kopf['cache-control'] === 'no-store', 'no-store an /ich')
     schritt('API-Antwort mit Cache-Control: no-store')
 
-    // Pflichtseite mit Abmelden
-    const neu = (await chef.api('POST', '/benutzer', { name: 'bert', anzeigename: 'Bert' })).json
-    const bert = await neuerKontext(390)
-    await bert.api('POST', '/anmeldung', { name: 'bert', passwort: neu.passwort })
-    await bert.page.goto(basis + '/')
-    await bert.page.waitForSelector('text=Eigenes Passwort festlegen')
-    await bert.page.getByRole('button', { name: 'Abmelden' }).click()
-    await bert.page.waitForSelector('text=Anmelden')
-    pruefen((await bert.ctx.request.fetch(basis + '/api/v1/ich')).status() === 401, 'nach Abmelden 401')
-    schritt('Pflichtseite „Passwort ändern“: Abmelden beendet die Sitzung')
+    await chef.oeffnen('benutzer')
+    await chef.knopf('Neuer Benutzer').click()
+    await chef.feld('Benutzername').fill('bert'); await chef.feld('Anzeigename').fill('Bert')
+    await chef.knopf('Anlegen').click()
+    const einmal = (await chef.page.locator('[data-einmalpasswort]').innerText()).trim()
+    await chef.bild('einmalpasswort')
+    await chef.knopf('Fertig').click(); await chef.blattZu()
+    await chef.page.locator('[data-benutzer=bert]').click(); await chef.text('ohne zweiten Faktor')
+    pruefen(einmal.length >= 10 && !(await chef.page.content()).includes(einmal), 'Einmalpasswort nach „Fertig“ weg')
+    schritt('Konto angelegt, Einmalpasswort nur einmal zu sehen')
 
-    // Angemeldete Geräte: zweites Gerät sehen und einzeln abmelden, dann alle anderen
-    await bert.api('POST', '/anmeldung', { name: 'bert', passwort: neu.passwort })
-    await bert.api('POST', '/ich/passwort', { alt: neu.passwort, neu: 'Sonne-und-Regen-9' })
-    const zwei = await neuerKontext(390), drei = await neuerKontext(390)
-    await zwei.api('POST', '/anmeldung', { name: 'bert', passwort: 'Sonne-und-Regen-9' })
-    await drei.api('POST', '/anmeldung', { name: 'bert', passwort: 'Sonne-und-Regen-9' })
-    await bert.page.goto(basis + '/#konto')
-    await bert.page.reload() // nur der Hash ändert sich: neu laden, damit die App die neue Sitzung liest
-    await bert.page.waitForSelector('text=Angemeldete Geräte')
-    await bert.page.waitForFunction(() => document.querySelectorAll('section.karte ul.liste li.zeile').length === 3)
-    pruefen(await bert.page.locator('text=dieses Gerät').count() === 1, 'genau ein „dieses Gerät“')
-    await bert.page.screenshot({ path: bild('geraete'), fullPage: true })
-    await bert.page.locator('section.karte ul.liste li button', { hasText: 'Abmelden' }).first().click()
-    await bert.page.waitForFunction(() => document.querySelectorAll('section.karte ul.liste li.zeile').length === 2)
-    await bert.page.getByRole('button', { name: 'Alle anderen Geräte abmelden' }).click()
-    await bert.page.waitForFunction(() => document.querySelectorAll('section.karte ul.liste li.zeile').length === 1)
-    const status = [(await zwei.ctx.request.fetch(basis + '/api/v1/ich')).status(), (await drei.ctx.request.fetch(basis + '/api/v1/ich')).status()]
-    pruefen(status.every(s => s === 401), 'andere Geräte abgemeldet: ' + status)
-    schritt('Angemeldete Geräte: drei sichtbar, eines einzeln, dann alle anderen abgemeldet', { status })
+    // Das eben getippte Einmalpasswort fragt die Pflichtseite nicht noch einmal ab, nach dem Neuladen schon (es steht nur im Speicher)
+    await anmelden(a, 'bert', einmal)
+    await a.titel('Eigenes Passwort festlegen')
+    pruefen(await a.feld('Bisheriges Passwort').count() === 0, 'eben getipptes Einmalpasswort nicht noch einmal')
+    await a.oeffnen(); await a.titel('Eigenes Passwort festlegen')
+    pruefen(await a.feld('Bisheriges Passwort').count() === 1, 'nach dem Neuladen gefragt')
+    await a.knopf('Abmelden').click(); await leer(a)
+    pruefen(await a.status() === 401, 'nach Abmelden 401')
+    schritt('Pflichtseite „Eigenes Passwort“: Abmelden beendet die Sitzung')
 
-    // Überall abmelden durch den Admin: Daten auf Berts Gerät verschwinden beim nächsten Öffnen (Korb leer)
-    await bert.page.goto(basis + '/#start')
-    await bert.page.waitForSelector('h1')
-    await bert.page.waitForFunction(async () => (await indexedDB.databases()).some(d => d.name?.startsWith('kellersthenic-')), null, { timeout: 15000 })
-    await p.goto(basis + '/#benutzer')
-    await p.waitForSelector('text=Bert')
-    await p.locator('li', { hasText: 'bert' }).getByRole('button', { name: 'Überall abmelden' }).click()
-    await p.waitForSelector('text=Bert ist auf allen Geräten abgemeldet.')
-    await bert.page.reload()
-    await bert.page.waitForSelector('text=Anmelden')
-    await bert.page.waitForFunction(async () => !(await indexedDB.databases()).some(d => d.name?.startsWith('kellersthenic-')), null, { timeout: 15000 })
-    pruefen(await bert.page.evaluate(() => localStorage.getItem('ks.ich')) === null, 'ks.ich entfernt')
-    schritt('Überall abmelden: Sitzung beendet, Daten auf dem Gerät gelöscht')
-    await p.screenshot({ path: bild('benutzer'), fullPage: true })
+    await anmelden(a, 'bert', einmal)
+    await a.feld('Neues Passwort').fill(ERSTES); await a.feld('Neues Passwort wiederholen').fill(ERSTES + 'x')
+    await a.knopf('Passwort speichern').click()
+    await a.text('Die beiden neuen Passwörter stimmen nicht überein.')
+    await a.feld('Neues Passwort wiederholen').fill(ERSTES)
+    await a.knopf('Passwort speichern').click()
+    await a.titel('Zweiten Faktor einrichten')
+    await a.page.waitForSelector('svg.qr path')
+    pruefen((await a.page.locator('a.qr-link').getAttribute('href')).startsWith('otpauth://totp/'), 'QR-Code verlinkt otpauth')
+    merken('bert', await a.page.locator('code.schluessel').innerText())
+    pruefen(await a.status('/katalog/stand') === 403, 'ohne zweiten Faktor nur die Pflichtseite')
+    await a.bild('totp-einrichten')
+    await a.feld('6-stelliger Code').fill(await code('bert'))
+    await a.knopf('Bestätigen').click()
+    await a.titel('Wiederherstellungscodes')
+    const codes = await a.page.locator('ol.codes code').allInnerTexts()
+    pruefen(new Set(codes).size === 10 && codes.every(x => /^[a-z2-9]{5}(-[a-z2-9]{5}){4}$/.test(x)), '10 Wiederherstellungscodes')
+    await a.bild('totp-codes')
+    await a.knopf('Ich habe die Codes gesichert').click(); await a.inApp()
+    pruefen(await a.status('/katalog/stand') === 200, 'nach dem Einrichten voller Zugriff')
+    schritt('Pflichtseiten: Passwort, dann zweiter Faktor mit QR-Code, 10 Wiederherstellungscodes; danach beginnt der Einstieg')
 
-    // Zweiter Faktor in der Oberfläche: Anmeldung über das Formular, Pflichtseiten Passwort und TOTP
-    const cpw = (await chef.api('POST', '/benutzer', { name: 'cora', anzeigename: 'Cora' })).json.passwort
-    const cora = await neuerKontext(390)
-    const cp = cora.page
-    const formular = async (pg, pw) => {
-      await pg.goto(basis + '/')
-      await pg.getByLabel('Benutzername').fill('cora')
-      await pg.getByLabel('Passwort', { exact: true }).fill(pw)
-      await pg.getByRole('button', { name: 'Anmelden' }).click()
-    }
-    await formular(cp, cpw)
-    await cp.waitForSelector('text=Eigenes Passwort festlegen')
-    await cp.getByLabel('Bisheriges Passwort').fill(cpw)
-    await cp.getByLabel('Neues Passwort', { exact: true }).fill('Wolken-im-Tal-77')
-    await cp.getByLabel('Neues Passwort wiederholen').fill('Wolken-im-Tal-77')
-    await cp.getByRole('button', { name: 'Passwort speichern' }).click()
-    await cp.waitForSelector('text=Zweiten Faktor einrichten')
-    await cp.waitForSelector('svg.qr path')
-    pruefen((await cp.locator('a.qr-link').getAttribute('href')).startsWith('otpauth://totp/'), 'QR-Code verlinkt otpauth')
-    merken('cora', await cp.locator('code.schluessel').innerText())
-    pruefen((await cora.ctx.request.fetch(basis + '/api/v1/katalog/stand')).status() === 403, 'ohne zweiten Faktor nur die Pflichtseite')
-    await cp.screenshot({ path: bild('totp-einrichten'), fullPage: true })
-    await cp.getByLabel('6-stelliger Code').fill(await code('cora'))
-    await cp.getByRole('button', { name: 'Bestätigen' }).click()
-    await cp.waitForSelector('text=Wiederherstellungscodes')
-    const codes = await cp.locator('ol.codes code').allInnerTexts()
-    pruefen(codes.length === 10 && codes.every(c => /^[a-z2-9]{5}(-[a-z2-9]{5}){4}$/.test(c)), '10 Wiederherstellungscodes')
-    await cp.screenshot({ path: bild('totp-codes'), fullPage: true })
-    await cp.getByRole('button', { name: 'Ich habe die Codes gesichert' }).click()
-    await cp.waitForSelector('nav')
-    pruefen((await cora.ctx.request.fetch(basis + '/api/v1/katalog/stand')).status() === 200, 'nach dem Einrichten voller Zugriff')
-    schritt('Pflichtseite: Passwort, dann zweiter Faktor mit QR-Code, 10 Wiederherstellungscodes')
-
-    // Anmeldung mit Code: falscher Code zeigt Fehler, richtiger meldet an
-    const cora2 = await neuerKontext(390)
-    await formular(cora2.page, 'Wolken-im-Tal-77')
-    await cora2.page.waitForSelector('text=Code eingeben')
-    pruefen((await cora2.ctx.request.fetch(basis + '/api/v1/ich')).status() === 401, 'nach dem Passwort noch keine Sitzung')
-    await cora2.page.getByLabel('6-stelliger Code').fill('000000')
-    await cora2.page.getByRole('button', { name: 'Anmelden' }).click()
-    await cora2.page.waitForSelector('text=Der Code stimmt nicht.')
-    await cora2.page.screenshot({ path: bild('totp-anmelden'), fullPage: true })
-    await cora2.page.getByLabel('6-stelliger Code').fill(await code('cora'))
-    await cora2.page.getByRole('button', { name: 'Anmelden' }).click()
-    await cora2.page.waitForSelector('nav')
+    await anmelden(b, 'bert', ERSTES)
+    await b.titel('Wie lautet der Code aus deiner App?')
+    pruefen(await b.status() === 401, 'nach dem Passwort noch keine Sitzung')
+    await b.feld('6-stelliger Code').fill('000000'); await b.knopf('Anmelden').click()
+    await b.text('Der Code stimmt nicht.')
+    await b.bild('totp-anmelden')
+    await b.feld('6-stelliger Code').fill(await code('bert')); await b.knopf('Anmelden').click(); await b.inApp()
     schritt('Anmeldung: Passwort, falscher Code abgelehnt, richtiger Code meldet an')
 
-    // Anmeldung mit Wiederherstellungscode, Konto zeigt den Stand
-    const cora3 = await neuerKontext(390)
-    await formular(cora3.page, 'Wolken-im-Tal-77')
-    await cora3.page.waitForSelector('text=Code eingeben')
-    await cora3.page.getByRole('button', { name: 'Handy nicht da? Wiederherstellungscode' }).click()
-    await cora3.page.getByLabel('Wiederherstellungscode').fill(codes[0].toUpperCase())
-    await cora3.page.getByRole('button', { name: 'Anmelden' }).click()
-    await cora3.page.waitForSelector('nav')
-    await cora3.page.goto(basis + '/#konto')
-    await cora3.page.reload()
-    await cora3.page.waitForSelector('text=Noch 9 Wiederherstellungscodes.')
-    await cora3.page.screenshot({ path: bild('totp-konto'), fullPage: true })
-    schritt('Anmeldung mit Wiederherstellungscode; Konto: noch 9 Codes')
+    const d = await geraet()
+    await mitWiederherstellung(c, ERSTES, codes[0].toUpperCase()); await c.inApp()
+    await mitWiederherstellung(d, ERSTES, codes[0]); await d.text('Der Code stimmt nicht.')
+    await c.oeffnen('konto')
+    await c.page.locator('[data-totp=ja]', { hasText: 'Noch 9 Wiederherstellungscodes.' }).waitFor()
+    schritt('Anmeldung mit Wiederherstellungscode, jeder gilt einmal; Konto: noch 9 Codes')
 
-    // Admin setzt den zweiten Faktor zurück: Cora überall abgemeldet, bei der nächsten Anmeldung neu einrichten
-    await p.goto(basis + '/#benutzer')
-    await p.reload()
-    await p.locator('li', { hasText: 'cora' }).getByRole('button', { name: 'Zweiten Faktor zurücksetzen' }).click()
-    await p.waitForSelector('text=Zweiter Faktor von cora zurückgesetzt.')
-    pruefen((await cora3.ctx.request.fetch(basis + '/api/v1/ich')).status() === 401, 'nach dem Zurücksetzen abgemeldet')
-    await formular(cora3.page, 'Wolken-im-Tal-77')
-    await cora3.page.waitForSelector('text=Zweiten Faktor einrichten')
-    schritt('Admin setzt den zweiten Faktor zurück: abgemeldet, Pflichtseite bei der nächsten Anmeldung')
+    await a.oeffnen('konto'); await sitzungen(a, 3)
+    await a.bild('konto')
+    await a.page.locator('ul.eintraege').getByRole('button', { name: 'Abmelden' }).first().click(); await sitzungen(a, 2)
+    const einzeln = [await b.status(), await c.status()].sort().join()
+    pruefen(einzeln === '200,401', 'genau ein Gerät abgemeldet: ' + einzeln)
+    await a.knopf('Alle anderen Geräte abmelden').click(); await sitzungen(a, 1)
+    const danach = [await a.status(), await b.status(), await c.status()].join()
+    pruefen(danach === '200,401,401', 'alle anderen Geräte abgemeldet: ' + danach)
+    schritt('Angemeldete Geräte: drei sichtbar, eines einzeln, dann alle anderen abgemeldet')
+
+    await a.page.locator('[data-totp]').click(); await a.knopf('Neue Wiederherstellungscodes').click()
+    await a.feld('Passwort').fill('falsches-Passwort-1'); await a.knopf('Neue Wiederherstellungscodes').click()
+    await a.text('Das Passwort stimmt nicht.')
+    await a.feld('Passwort').fill(ERSTES); await a.knopf('Neue Wiederherstellungscodes').click()
+    await a.titel('Wiederherstellungscodes')
+    const neue = await a.page.locator('ol.codes code').allInnerTexts()
+    await a.knopf('Ich habe die Codes gesichert').click(); await a.blattZu()
+    await a.page.locator('[data-totp=ja]', { hasText: 'Noch 10 Wiederherstellungscodes.' }).waitFor()
+    await mitWiederherstellung(d, ERSTES, codes[1]); await d.text('Der Code stimmt nicht.')
+    await mitWiederherstellung(d, ERSTES, neue[0]); await d.inApp()
+    schritt('Neue Wiederherstellungscodes: nur mit Passwort, die alten gelten nicht mehr')
+
+    // Neues Handy: Bis zur Bestätigung gilt der bisherige zweite Faktor weiter, danach nur noch der neue
+    await a.page.locator('[data-totp]').click(); await a.knopf('Neu einrichten').click()
+    await a.feld('Passwort').fill(ERSTES); await a.knopf('Weiter').click()
+    await a.page.waitForSelector('svg.qr path'); merken('bert', await a.page.locator('code.schluessel').innerText())
+    pruefen(await d.status() === 200, 'vor der Bestätigung unverändert')
+    await a.feld('6-stelliger Code').fill(await code('bert')); await a.knopf('Bestätigen').click()
+    await a.titel('Wiederherstellungscodes')
+    const letzte = await a.page.locator('ol.codes code').allInnerTexts()
+    await a.knopf('Ich habe die Codes gesichert').click(); await a.blattZu()
+    pruefen(await a.status() === 200 && await d.status() === 401, 'andere Geräte abgemeldet')
+    await mitWiederherstellung(d, ERSTES, neue[1]); await d.text('Der Code stimmt nicht.')
+    await mitWiederherstellung(d, ERSTES, letzte[0]); await d.inApp()
+    schritt('Zweiten Faktor im Konto neu eingerichtet: andere Geräte abgemeldet, bisherige Codes ungültig')
+
+    await a.knopf('Passwort ändern').click()
+    await a.feld('Bisheriges Passwort').fill('falsches-Passwort-1'); await a.feld('Neues Passwort').fill(ZWEITES); await a.feld('Neues Passwort wiederholen').fill(ZWEITES)
+    await a.knopf('Passwort speichern').click(); await a.text('Das bisherige Passwort stimmt nicht.')
+    await a.bild('passwort-falsch')
+    await a.feld('Bisheriges Passwort').fill(ERSTES) // die beiden anderen Eingaben stehen noch da
+    await a.knopf('Passwort speichern').click(); await a.blattZu(); await a.text('Passwort gespeichert.')
+    pruefen(await a.status() === 200 && await d.status() === 401, 'nur dieses Gerät bleibt angemeldet')
+    schritt('Passwort im Konto geändert, andere Sitzungen beendet')
+
+    // „Überall abmelden“ durch den Admin: Die Daten auf Berts Gerät verschwinden beim nächsten Öffnen (alles übertragen)
+    const amKonto = async (was) => { await chef.oeffnen('benutzer'); await chef.page.locator('[data-benutzer=bert]').click(); await chef.knopf(was).click() }
+    await a.oeffnen(); await a.inApp(); await uebertragen(a)
+    pruefen((await a.gemerkt()).length >= 2, 'vorher Datenbank und Konto auf dem Gerät')
+    await amKonto('Überall abmelden'); await chef.text('bert ist auf allen Geräten abgemeldet.')
+    await a.oeffnen(); await leer(a)
+    schritt('Überall abmelden: Sitzung beendet, Daten auf dem Gerät gelöscht')
+
+    await mitWiederherstellung(a, ZWEITES, letzte[1]); await a.inApp()
+    await amKonto('Zweiten Faktor zurücksetzen')
+    const frage = chef.page.locator('dialog.blatt-frage'), ja = frage.locator('[data-ja]')
+    await frage.waitFor(); await chef.bild('frage-zweiter-faktor')
+    pruefen(/Zweiten Faktor von bert zurücksetzen\?/.test(await frage.innerText()) && !/Passwort/.test(await ja.innerText()), 'Der Knopf nennt, was die Rückfrage sagt: ' + await ja.innerText())
+    await frage.getByRole('button', { name: 'Abbrechen' }).click(); await frage.waitFor({ state: 'detached' })
+    pruefen(await a.status() === 200, 'Abbrechen ändert nichts')
+    await chef.knopf('Zweiten Faktor zurücksetzen').click(); await ja.click()
+    await chef.text('Zweiter Faktor von bert zurückgesetzt.')
+    pruefen(await a.status() === 401, 'nach dem Zurücksetzen abgemeldet')
+    await anmelden(a, 'bert', ZWEITES); await a.titel('Zweiten Faktor einrichten')
+    schritt('Admin setzt den zweiten Faktor nach einer Rückfrage zurück: abgemeldet, Pflichtseite bei der nächsten Anmeldung')
+
+    await amKonto('Löschen'); await frage.waitFor(); await chef.bild('frage-loeschen')
+    pruefen(/^bert löschen\?/.test(await frage.innerText()), 'Rückfrage mit Namen')
+    await frage.getByRole('button', { name: 'Abbrechen' }).click(); await frage.waitFor({ state: 'detached' })
+    await chef.knopf('Löschen').click(); await ja.click()
+    await chef.page.locator('[data-benutzer=bert]').waitFor({ state: 'detached' })
+    await anmelden(a, 'bert', ZWEITES); await a.text('Name oder Passwort stimmt nicht.')
+    schritt('Konto nach einer Rückfrage gelöscht: abgemeldet, keine Anmeldung mehr')
+
+    await chef.oeffnen('konto'); await sitzungen(chef, 1); await uebertragen(chef)
+    await chef.knopf('Abmelden').click(); await leer(chef)
+    pruefen(await chef.status() === 401, 'Sitzung des Admins beendet')
+    schritt('Abmelden im Konto: ohne Rückfrage, wenn alles übertragen ist; Daten auf dem Gerät gelöscht')
   } catch (e) {
     erg.fehler.push(String(e.stack || e).slice(0, 800))
-    await p.screenshot({ path: bild('fehler'), fullPage: true }).catch(() => {})
+    for (const [n, g] of Object.entries({ chef, a, b, c })) await g.bild('fehler-' + n).catch(() => {})
   }
   await browser.close()
   erg.ok = !erg.fehler.length && !erg.csp.length && !erg.konsole.length

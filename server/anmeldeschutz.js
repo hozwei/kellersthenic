@@ -40,14 +40,38 @@ export async function nacheinander(schluessel, fn) {
   }
 }
 
-/** Hash der Gerätekennung, wenn sie gültig ist und zum Konto mit diesem Namen gehört, sonst null. */
-export async function geraetPruefen(pool, e, req, name) {
+/** @type {Map<string, number>} */
+const offen = new Map()
+/**
+ * Handler für große Antworten: je Person höchstens max zugleich, darüber 429. Gezählt wird, bis der Handler fertig und die
+ * Antwort abgegeben ist (close; onResponse käme bei abgebrochener Verbindung nicht): Wer nicht liest, hielte sie sonst beliebig
+ * oft im Speicher.
+ */
+export function grosseAntwort(handler, max = 6) {
+  return async function (req, reply) {
+    const id = req.benutzer.id, n = offen.get(id) ?? 0
+    if (n >= max) throw new Fehler(429, 'fehler.zu_viele')
+    offen.set(id, n + 1)
+    const frei = () => { const m = offen.get(id) - 1; if (m > 0) offen.set(id, m); else offen.delete(id) }
+    const weg = reply.raw.closed ? Promise.resolve() : new Promise(r => reply.raw.once('close', () => r(undefined)))
+    try { return await handler.call(this, req, reply) } finally { weg.then(frei) }
+  }
+}
+
+/** Kennungen dieses Browsers, je Konto eine (gemeinsames Gerät), höchstens KONTEN_JE_GERAET. */
+export const KONTEN_JE_GERAET = 5
+function kennungen(e, req) {
   const roh = req.cookies?.[geraetCookie(e)]
-  if (!roh || roh.length > 100) return null
-  const hash = tokenHash(roh)
+  return !roh || roh.length > 300 ? [] : roh.split('.').filter(Boolean).slice(0, KONTEN_JE_GERAET)
+}
+
+/** Hash der Gerätekennung, die gültig ist und zum Konto mit diesem Namen gehört, sonst null. */
+export async function geraetPruefen(pool, e, req, name) {
+  const hashes = kennungen(e, req).map(tokenHash)
+  if (!hashes.length) return null
   const { rows } = await pool.query(
-    `SELECT 1 FROM anmeldegeraet g JOIN benutzer b ON b.id = g.benutzer_id WHERE g.token_hash = $1 AND b.name = $2 AND g.laeuft_ab > now()`, [hash, name])
-  return rows[0] ? hash : null
+    `SELECT g.token_hash FROM anmeldegeraet g JOIN benutzer b ON b.id = g.benutzer_id WHERE g.token_hash = ANY($1::bytea[]) AND b.name = $2 AND g.laeuft_ab > now() ORDER BY g.laeuft_ab DESC LIMIT 1`, [hashes, name])
+  return rows[0]?.token_hash ?? null
 }
 
 /** Wirft 429, solange der Name (ohne Kennung) bzw. die Kennung gesperrt ist. */
@@ -57,7 +81,7 @@ export async function sperrePruefen(pool, name, geraet, log) {
     : await pool.query(`SELECT count(*)::int AS n, max(zeit) AS letzte FROM anmeldeversuch WHERE name = $1 AND geraet IS NULL AND zeit > now() - interval '1 hour'`, [name])
   const sperre = sperrMinuten(rows[0].n)
   if (sperre && Date.now() - rows[0].letzte.getTime() < sperre * 60_000) {
-    log?.warn({ sicherheit: 'anmeldung.gesperrt', name, mitGeraet: Boolean(geraet) }, 'Anmeldung gesperrt')
+    log?.warn({ sicherheit: 'anmeldung.gesperrt', mitGeraet: Boolean(geraet) }, 'Anmeldung gesperrt')
     throw new Fehler(429, 'anmeldung.gesperrt', { minuten: sperre })
   }
 }
@@ -73,13 +97,13 @@ export async function erfolg(pool, name, geraet) {
 }
 
 /** Setzt eine neue Gerätekennung, wenn der Browser noch keine gültige für dieses Konto hat. */
-export async function geraetSetzen(pool, e, reply, benutzerId, vorhanden) {
+export async function geraetSetzen(pool, e, req, reply, benutzerId, vorhanden) {
   if (vorhanden) return
   const token = randomBytes(32).toString('base64url')
   await pool.query(`INSERT INTO anmeldegeraet (token_hash, benutzer_id, laeuft_ab) VALUES ($1, $2, now() + make_interval(days => $3))`,
     [tokenHash(token), benutzerId, GERAET_TAGE])
   await pool.query('DELETE FROM anmeldegeraet WHERE laeuft_ab < now()')
-  reply.setCookie(geraetCookie(e), token, { ...geraetOptionen(e), maxAge: GERAET_TAGE * 86400 })
+  reply.setCookie(geraetCookie(e), [token, ...kennungen(e, req)].slice(0, KONTEN_JE_GERAET).join('.'), { ...geraetOptionen(e), maxAge: GERAET_TAGE * 86400 })
 }
 
 /** Schlüssel für Ratenbegrenzung: IPv4 je Adresse, IPv6 je /64 (ein Anschluss bekommt meist ein ganzes /64). */

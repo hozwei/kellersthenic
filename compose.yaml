@@ -65,6 +65,8 @@ services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
+    # Fehler ohne DETAIL protokollieren: sonst stehen abgelehnte Zeilen (Notizen, Hashes) im Log der Datenbank
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: kellersthenic
       # Superuser „postgres“ nur für die Einrichtung; danach ohne Passwort, also nur im Container erreichbar.

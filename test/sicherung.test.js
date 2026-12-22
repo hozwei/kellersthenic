@@ -42,8 +42,11 @@ test('Sicherung, Aufbewahrung, Download, Wiederherstellen', async (t) => {
   await pool.query(`INSERT INTO benutzer (name, anzeigename) VALUES ('spaeter', 'Später')`)
   await pool.query(`CREATE TABLE spaetere_migration (x int); INSERT INTO schema_migration (name, pruefsumme) VALUES ('0099_spaeter.sql', 'x')`)
   // läuft der Server noch (Verbindung mit application_name kellersthenic), wird abgebrochen
-  await assert.rejects(sicherung.wiederherstellen(e, join(e.sicherung.ordner, r.json.name), () => {}, befehlPool), /Server läuft noch/)
-  await pool.end(); pool.end = async () => {}
+  await assert.rejects(sicherung.wiederherstellen(e, join(e.sicherung.ordner, r.json.name), () => {}, befehlPool, { warten: 300 }), /Server läuft noch/)
+  // eine Verbindung, die erst während des Wartens endet, hält das Zurückspielen nicht auf (docker compose stop, dann sofort der Befehl)
+  const nachzuegler = await pool.connect(), schliessen = pool.end.bind(pool)
+  pool.end = async () => {}
+  setTimeout(() => { nachzuegler.release(); schliessen() }, 400)
   const vorher = await sicherung.wiederherstellen(e, join(e.sicherung.ordner, r.json.name), () => {}, befehlPool)
   assert.match(vorher, /^vor-wiederherstellen-/)
   const { rows } = await befehlPool.query(`SELECT name FROM benutzer ORDER BY name`)

@@ -1,7 +1,7 @@
 // Latzug für die App (Fassung 2): je Figur ein Latzugkörper (BTK1, Körper des
 // mittleren Griffs mit Muskelflächen), je Griff die Bewegung mit dem Griffteil
 // (BTU1, Unterschied zum mittleren Griff, Änderungen an Station und Bank) und
-// die Formen (BTUF). Quelle sind die Latzugszenen von ChatGPT (latzug.mjs);
+// die Formen (BTUF). Quelle sind die Latzugszenen (latzug.mjs);
 // Vorschau und Prüfung behalten die GLB mit allen Körperschichten.
 // Format: Uebungsformat.md, „Latzug in der App“.
 // Jede Datei wird beim Bau wiederhergestellt und gegen die Szene geprüft.

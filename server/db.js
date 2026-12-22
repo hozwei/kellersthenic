@@ -8,6 +8,9 @@ export function pool(db, name = 'kellersthenic') {
   const p = new pg.Pool({ ...db, max: 10, idleTimeoutMillis: 30_000, application_name: name })
   // Fehler einer ruhenden Verbindung (z. B. Neustart der Datenbank) nur melden; ohne Empfänger endete der Prozess (Audit N13)
   p.on('error', (err) => console.error(`[kellersthenic] Datenbankverbindung: ${err.message}`))
+  // Dasselbe für ausgeliehene Verbindungen (Transaktion, Sicherung): pg-pool nimmt seinen Empfänger beim Ausleihen weg. Die
+  // laufende Abfrage scheitert ohnehin, und release() wirft eine kaputte Verbindung weg.
+  p.on('connect', (c) => c.on('error', () => {}))
   return p
 }
 

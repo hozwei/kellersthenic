@@ -64,7 +64,7 @@ Then restart: `docker compose up -d`. Kellersthenic reads the provider's setting
 
 ## 5. Try it out
 
-1. Open `https://sport.example.org`. The sign-in page now has the button **Anmelden mit Nextcloud** ("Sign in with Nextcloud").
+1. Open `https://sport.example.org`. The sign-in page now has the button **Mit Nextcloud anmelden** ("Sign in with Nextcloud").
 2. Sign in with an account from the `sport` group and confirm access. Kellersthenic creates the account (name from the Nextcloud user name) and signs in.
 3. With an account **outside** the group, you get the message „Dein Konto ist für Kellersthenic nicht freigegeben“ ("Your account is not approved for Kellersthenic").
 

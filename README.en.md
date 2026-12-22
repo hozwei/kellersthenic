@@ -2,20 +2,38 @@
 
 **An open platform for training at home.** · Deutsche Fassung: [README.md](README.md)
 
-Kellersthenic is a web app for training with the equipment you have at home: in the basement, in the garden, or with no equipment at all. You install it yourself with a Compose file. Every installation has its own user management, and all data stays on your server.
+Kellersthenic is a web app for training with the equipment you have at home: in the basement, in the garden, or with no equipment at all. You say how much time you have. The coach puts together a session, and the app takes you through it set by set. You install it yourself with a Compose file; all data stays on your server.
 
-- **Exercise catalog with over 1,200 variants**, filtered by the equipment you choose. Every variant carries a technical review with evidence, dosage per level and safety notes.
-- **3D view** for selected exercises with two figures, equipment at the same scale and breathing cues (in or out) for every phase.
-- **Coach** that proposes today's session from your goals, sport days (default: bouldering), equipment and history. „Heute frei“ ("Free today"), „Heute ist etwas anders“ ("Today is different"), preferred days, personal recovery intervals and optional next steps are part of it.
-- **Own sessions** with preview (equipment, areas, duration), versions and the same check as for the coach's suggestion; in the session you can swap, skip or hide exercises for today.
-- **Tests:** baseline test, additional tests by goals and equipment, a guided pulling-strength test and an evaluation across dates.
-- **Training without a network** on your phone: load the session beforehand, record it in the basement without reception, sync later.
-- **Grip training with timer:** your own hang and interval sequences for the fingerboard, large display, distinct signal tones, stops safely on interruptions; only your feedback writes to the history.
-- **Optional profile** with measurements (hidden by default), progress curves and a yearly look back.
-- **Custom exercises:** create your own and send them to an admin for approval for everyone.
-- **Export** of your data as CSV (opens directly in Excel) and as a PDF report.
-- **Sign-in** with local accounts or through Nextcloud or any other OpenID Connect provider. There is no registration form; the admin creates accounts.
-- **Interface** for connecting to other apps, for example a nutrition and health app (off by default).
+<p align="center">
+  <img src="docs/bilder/heute.png" width="24%" alt="Page „Heute“ (today): How much time do you have? 30 minutes in the basement are selected, below are the last 14 days.">
+  <img src="docs/bilder/vorschlag.png" width="24%" alt="The coach's suggestion: 29 minutes with three exercises, one of them with an optional next step.">
+  <img src="docs/bilder/einheit.png" width="24%" alt="Session in progress: Romanian deadlift, set 2 of 3 with 9 repetitions and 16 kg.">
+  <img src="docs/bilder/uebung-3d.png" width="24%" alt="Exercise page for the seated lat pulldown: a 3D figure seen from behind with handle and bench, the latissimus is marked red.">
+</p>
+
+## What the app does
+
+- **Suggestion for today:** the coach goes by your goals, equipment and dates and by what you managed last. It gives reasons for its choice; more weight or repetitions are always an offer.
+- **Session step by step:** one set after the other, rest with a clock, holds with a signal. Exercises can be swapped, skipped and moved.
+- **Way to a target exercise:** choose the pull-up, for example, and the coach practises the preparatory steps with you.
+- **Catalog with over 1,200 variants,** filtered by your equipment. Each has instructions and a technical review with evidence, dosage and safety notes.
+- **3D view** for 370 exercises, with the equipment at the same scale, breathing cues and the muscles involved.
+- **Bouldering and other activities:** you enter them, and the coach keeps free before and after what you need.
+- **Custom sessions and exercises,** and **grip training** with timer and signal tones.
+- **Progress:** body areas, development of each exercise, tests and a yearly look back; export as CSV and PDF.
+- **Without a network:** suggestion, session and catalog also work in a basement without reception. The app syncs as soon as there is a network again.
+- **Several people:** local accounts with a second factor, or sign-in through Nextcloud or any other OpenID Connect provider. The admin creates the accounts.
+- **Interface** for other apps, for example for nutrition and health (off by default).
+
+<p align="center">
+  <img src="docs/bilder/pause.png" width="24%" alt="Rest after set 2: the clock shows 1:22 of 2:00 minutes, below are the finished sets.">
+  <img src="docs/bilder/fortschritt.png" width="24%" alt="Page „Fortschritt“ (progress): 87 minutes this week, trained body areas and the development of each exercise.">
+  <img src="docs/bilder/zieluebung.png" width="24%" alt="Way to the pull-up: lat pulldown done, negative pull-up now, pull-up later.">
+  <img src="docs/bilder/training.png" width="24%" alt="Page „Training“: a custom session and the month with training and bouldering days.">
+</p>
+<p align="center">
+  <img src="docs/bilder/rechner.png" width="98%" alt="The same app on the computer: the question about your time on the left, the last 14 days and the last sessions on the right.">
+</p>
 
 The user interface is in German. More languages can be added without changing the code ([guide](docs/en/add-a-language.md)).
 
@@ -35,7 +53,7 @@ docker compose up -d
 docker compose logs kellersthenic | grep -i passwort   # one-time password of the first admin
 ```
 
-Then open `https://sport.example.org`, sign in as the admin and set a password of your own. Everything else is in the [installation guide](docs/en/installation.md).
+Then open `https://sport.example.org`, sign in as the admin, set a password of your own and set up the second factor. Everything else is in the [installation guide](docs/en/installation.md).
 
 ## Documentation
 

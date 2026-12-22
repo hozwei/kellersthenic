@@ -1,6 +1,6 @@
 {
-  "version": "1.33",
-  "stand": "2026-12-20",
+  "version": "1.34",
+  "stand": "2026-12-22",
   "zaehleinheit": "Eine Grundübung je Bewegung und Aufgabe, unabhängig von Quelle, Griff, Gerät und Standort. Alle Ausführungs-IDs verweisen auf Katalog.json.",
   "grunduebungen": [
     {

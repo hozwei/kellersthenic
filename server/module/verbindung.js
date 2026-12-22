@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto'
 import { transaktion } from '../db.js'
 import { Fehler, tokenHash } from '../hilfen.js'
 import { protokoll } from './sitzung.js'
-import { MESSWERTE, TABELLEN, aenderungenLesen, benutzerSperre, korbSchreiben } from './abgleich.js'
+import { MESSWERTE, TABELLEN, aenderungenLesen, fuerPerson, korbSchreiben } from './abgleich.js'
 
 /** Tabellen, die eine Verbindung liest bzw. schreibt; aus dem Profil nur diese Felder. */
 export const LESEN = ['profil', 'messwert', 'sporttag', 'einheit']
@@ -30,7 +30,7 @@ const VERBINDUNG = {
   type: 'object', properties: {
     id: { type: 'string' }, name: { type: 'string' }, aktiv: { type: 'boolean' }, richtung: { type: 'string' }, token_anfang: { type: 'string' },
     erstellt_am: { type: 'string', format: 'date-time' }, letzter_abgleich: { type: ['string', 'null'], format: 'date-time' },
-    benutzer: { type: 'array', items: PERSON }
+    token_von: { type: ['string', 'null'] }, benutzer: { type: 'array', items: PERSON }
   }
 }
 const ZEILE = {
@@ -61,10 +61,11 @@ export async function verbindungLesen(pool, kopf) {
 
 async function liste(db, id = null) {
   const { rows } = await db.query(
-    `SELECT v.id, v.name, v.aktiv, v.richtung, v.token_anfang, v.erstellt_am, v.letzter_abgleich,
+    `SELECT v.id, v.name, v.aktiv, v.richtung, v.token_anfang, v.erstellt_am, v.letzter_abgleich, a.name AS token_von,
             COALESCE(json_agg(json_build_object('id', b.id, 'name', b.name, 'anzeigename', b.anzeigename) ORDER BY b.name) FILTER (WHERE b.id IS NOT NULL), '[]') AS benutzer
        FROM verbindung v LEFT JOIN verbindung_benutzer vb ON vb.verbindung_id = v.id LEFT JOIN benutzer b ON b.id = vb.benutzer_id
-      WHERE $1::uuid IS NULL OR v.id = $1 GROUP BY v.id ORDER BY v.name`, [id])
+       LEFT JOIN benutzer a ON a.id = v.erstellt_von
+      WHERE $1::uuid IS NULL OR v.id = $1 GROUP BY v.id, a.name ORDER BY v.name`, [id])
   return rows
 }
 
@@ -74,6 +75,9 @@ async function benutzerSetzen(c, id, ids) {
   await c.query('DELETE FROM verbindung_benutzer WHERE verbindung_id = $1', [id])
   if (ids.length) await c.query('INSERT INTO verbindung_benutzer (verbindung_id, benutzer_id) SELECT $1, unnest($2::uuid[])', [id, ids])
 }
+
+/** Zeile ohne Inhalt für Verbindungen, die nur schreiben: Kennung, Version und Zeiten reichen, um eine Änderung zu wiederholen. */
+const ohneInhalt = ({ daten, ...z }) => z
 
 /** Zeile des Abgleichs → Form für die Verbindung (mit Herkunft; aus dem Profil nur Größe und Geburtsjahr). */
 function fuerVerbindung(z) {
@@ -142,7 +146,7 @@ export default async function (app) {
     schema: { params: ID, response: { 200: { type: 'object', properties: { verbindung: VERBINDUNG, token: { type: 'string' } } } } }
   }, async (req) => {
     const t = neuesToken()
-    const { rowCount } = await pool.query('UPDATE verbindung SET token_hash = $2, token_anfang = $3 WHERE id = $1', [req.params.id, t.hash, t.anfang])
+    const { rowCount } = await pool.query('UPDATE verbindung SET token_hash = $2, token_anfang = $3, erstellt_von = $4 WHERE id = $1', [req.params.id, t.hash, t.anfang, req.benutzer.id])
     if (!rowCount) throw new Fehler(404, 'verbindung.unbekannt')
     await protokoll(pool, req.benutzer.id, 'verbindung.token_neu', req.params.id, { verbindung: req.params.id })
     return { verbindung: (await liste(pool, req.params.id))[0], token: t.token }
@@ -220,10 +224,7 @@ export default async function (app) {
     const ich = await person(req)
     // Wie beim Schreiben unter der Sperre der Person in einer Transaktion (Prüfbericht S2): Sonst läse jede Tabelle für sich,
     // und eine gleichzeitig geschriebene Änderung mit kleinerer Nummer könnte dauerhaft übersprungen werden.
-    const r = await transaktion(pool, async (c) => {
-      await benutzerSperre(c, ich)
-      return lesenMitHerkunft(c, ich, Number(req.query.seit || 0), Number(req.query.bereinigt || 0))
-    })
+    const r = await fuerPerson(pool, ich, (c) => lesenMitHerkunft(c, ich, Number(req.query.seit || 0), Number(req.query.bereinigt || 0)))
     await merken(v.id)
     if (r.aenderungen.length) await protokoll(pool, null, 'verbindung.gelesen', ich, { verbindung: v.id, anzahl: r.aenderungen.length })
     return r
@@ -252,9 +253,8 @@ export default async function (app) {
     // Konflikt gegen die App der Person. Spätere Zeiten gelten als jetzt.
     const grenzeZeit = Date.now() + 5 * 60_000
     for (const e of aenderungen) if (e.geaendert_geraet && !(new Date(e.geaendert_geraet).getTime() <= grenzeZeit)) e.geaendert_geraet = new Date().toISOString()
-    const r = await transaktion(pool, async (c) => {
-      await benutzerSperre(c, ich)
-      const ergebnisse = (await korbSchreiben(c, req, ich, aenderungen, herkunft)).map(e => ({ ...e, zeile: e.zeile ? fuerVerbindung(e.zeile) : null }))
+    const r = await fuerPerson(pool, ich, async (c) => {
+      const ergebnisse = (await korbSchreiben(c, req, ich, aenderungen, herkunft)).map(e => ({ ...e, zeile: !e.zeile ? null : darfLesen(v) ? fuerVerbindung(e.zeile) : ohneInhalt(e.zeile) }))
       const geschrieben = ergebnisse.filter(e => e.status !== 'abgelehnt').length
       if (aenderungen.length) await protokoll(c, null, 'verbindung.geschrieben', ich, { verbindung: v.id, anzahl: aenderungen.length, uebernommen: geschrieben })
       if (darfLesen(v) && req.body.seit !== undefined) {

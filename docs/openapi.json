@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kellersthenic",
-    "version": "0.11.4",
+    "version": "0.12.0",
     "description": "Schnittstelle von Kellersthenic, der offenen Plattform für den Sport zuhause. Die App benutzt sie mit einer Sitzung (Cookie). Verbundene Apps (z. B. eine Ernährungs- und Gesundheits-App) benutzen nur die Pfade unter /verbindung mit einem Token. Doku: docs/de/schnittstelle.md",
     "license": {
       "name": "MIT",
@@ -735,7 +735,8 @@
                   "anzeigename": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "\\S"
                   },
                   "email": {
                     "type": [
@@ -899,7 +900,8 @@
                   "anzeigename": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 80,
+                    "pattern": "\\S"
                   },
                   "email": {
                     "type": [
@@ -1383,6 +1385,15 @@
                     "type": "string",
                     "maxLength": 64
                   },
+                  "andere": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^UEB-[0-9]{6}(-A[0-9]+)?$"
+                    }
+                  },
                   "heute": {
                     "type": "object",
                     "additionalProperties": false,
@@ -1403,6 +1414,9 @@
                         "type": "string",
                         "maxLength": 300,
                         "pattern": "^[^\\u0000]*$"
+                      },
+                      "ruhig": {
+                        "type": "boolean"
                       },
                       "muede": {
                         "type": "array",
@@ -3359,6 +3373,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Zu viele Anfragen (höchstens 60 je 1 minute)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3433,6 +3457,16 @@
           },
           "403": {
             "description": "Passwort muss erst geändert werden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen (höchstens 120 je 1 minute)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4462,6 +4496,9 @@
                           },
                           "beschwerde": {
                             "type": "string"
+                          },
+                          "akut": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -5105,6 +5142,12 @@
                               }
                             }
                           },
+                          "aliase": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "ausgeblendet": {
                             "type": "boolean"
                           },
@@ -5642,6 +5685,16 @@
           },
           "403": {
             "description": "Passwort muss erst geändert werden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen (höchstens 120 je 1 minute)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6794,6 +6847,12 @@
                         ],
                         "format": "date-time"
                       },
+                      "token_von": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "benutzer": {
                         "type": "array",
                         "items": {
@@ -6924,6 +6983,12 @@
                             "null"
                           ],
                           "format": "date-time"
+                        },
+                        "token_von": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "benutzer": {
                           "type": "array",
@@ -7090,6 +7155,12 @@
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "token_von": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "benutzer": {
                       "type": "array",
@@ -7358,6 +7429,12 @@
                             "null"
                           ],
                           "format": "date-time"
+                        },
+                        "token_von": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "benutzer": {
                           "type": "array",

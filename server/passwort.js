@@ -15,30 +15,34 @@ const GLEICHZEITIG = 2, WARTEND = 30
 let laufend = 0
 /** @type {Array<() => void>} */
 const schlange = []
-async function begrenzt(fn) {
+/** @type {Array<() => void>} */
+const vorne = []
+async function begrenzt(fn, vorrang = false) {
+  const s = vorrang ? vorne : schlange
   if (laufend >= GLEICHZEITIG) {
-    if (schlange.length >= WARTEND) throw new Fehler(429, 'fehler.zu_viele')
-    await new Promise(r => schlange.push(() => r(undefined)))
+    if (s.length >= WARTEND) throw new Fehler(429, 'fehler.zu_viele')
+    await new Promise(r => s.push(() => r(undefined)))
   }
   laufend++
-  try { return await fn() } finally { laufend--; schlange.shift()?.() }
+  try { return await fn() } finally { laufend--; (vorne.shift() ?? schlange.shift())?.() }
 }
 
+/** Immer mit Vorrang: Wer ein Passwort setzt, ist angemeldet, Admin oder hat das alte gerade gezeigt. */
 export async function hashen(passwort) {
   const salz = randomBytes(16)
-  const h = await begrenzt(() => scryptP(passwort.normalize('NFC'), salz, LAENGE, { N, r: R, p: P, maxmem: SPEICHER }))
+  const h = await begrenzt(() => scryptP(passwort.normalize('NFC'), salz, LAENGE, { N, r: R, p: P, maxmem: SPEICHER }), true)
   return `scrypt$${N}$${R}$${P}$${salz.toString('base64')}$${h.toString('base64')}`
 }
 
 const DUMMY = 'scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA==$' + Buffer.alloc(64).toString('base64')
 
 /** Prüft ein Passwort. Ohne Hash wird gegen einen Dummy gerechnet (gleiche Antwortzeit). */
-export async function pruefen(passwort, gespeichert) {
+export async function pruefen(passwort, gespeichert, vorrang = false) {
   const teile = (gespeichert || DUMMY).split('$')
   if (teile.length !== 6 || teile[0] !== 'scrypt') return false
   const [, n, r, p, salz, soll] = teile
   const sollB = Buffer.from(soll, 'base64')
-  const ist = await begrenzt(() => scryptP(String(passwort).normalize('NFC'), Buffer.from(salz, 'base64'), sollB.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: SPEICHER }))
+  const ist = await begrenzt(() => scryptP(String(passwort).normalize('NFC'), Buffer.from(salz, 'base64'), sollB.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: SPEICHER }), vorrang)
   return Boolean(gespeichert) && timingSafeEqual(ist, sollB)
 }
 

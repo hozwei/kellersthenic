@@ -16,5 +16,6 @@ export const sprache = waehlen()
 if (typeof document !== 'undefined') document.documentElement.lang = sprache
 export function t(schluessel, werte = {}) {
   const text = SPRACHEN[sprache]?.[schluessel] ?? de[schluessel] ?? schluessel
-  return text.replace(/\{(\w+)\}/g, (_, k) => (k in werte ? String(werte[k]) : `{${k}}`))
+  // Endet ein Wert mit Punkt („Do., 17.12.“), kommt am Satzende kein zweiter dazu.
+  return text.replace(/\{(\w+)\}(\.(?!\.))?/g, (_, k, punkt = '') => { const w = k in werte ? String(werte[k]) : `{${k}}`; return punkt && w.endsWith('.') ? w : w + punkt })
 }

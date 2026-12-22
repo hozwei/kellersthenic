@@ -1,11 +1,11 @@
 // Anmeldung über OpenID Connect (z. B. Nextcloud). Konten entstehen nur für Mitglieder der festgelegten Gruppe,
 // immer mit Rolle „benutzer“. Lokale Konten werden nie automatisch verknüpft.
 import * as client from 'openid-client'
-import { Fehler } from '../hilfen.js'
+import { Fehler, abgemeldetCookie, cookieOptionen } from '../hilfen.js'
 import { anlegen, protokoll } from './sitzung.js'
 
 /** Zwischencookie für state, nonce und PKCE; mit https mit Präfix __Secure- (Audit N28). */
-function cookieName(e) { return e.sicher ? '__Secure-ks_oidc' : 'ks_oidc' }
+function cookieName(e) { return e.sicher ? '__Host-ks_oidc' : 'ks_oidc' }
 
 /** Gruppen aus einem Claim: Liste oder durch Komma getrennt (nicht an Leerzeichen: „Gäste sport“ ist eine Gruppe; Audit N12). */
 export function gruppen(claims, name) {
@@ -55,16 +55,17 @@ export default async function (app) {
     const nonce = client.randomNonce()
     const url = client.buildAuthorizationUrl(k, {
       redirect_uri: rueckruf, scope: o.scope, state, nonce,
-      code_challenge: await client.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256'
+      code_challenge: await client.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
+      ...(req.cookies[abgemeldetCookie(e)] ? { prompt: 'login' } : {})
     })
     reply.setCookie(COOKIE, JSON.stringify({ verifier, state, nonce }), {
-      path: '/api/v1/oidc/', httpOnly: true, secure: e.sicher, sameSite: 'lax', signed: true, maxAge: 600
+      path: '/', httpOnly: true, secure: e.sicher, sameSite: 'lax', signed: true, maxAge: 600
     })
     return reply.redirect(url.href, 302)
   })
 
   app.get('/oidc/rueckruf', { config: { recht: 'oeffentlich', rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const fehlschlag = (grund) => reply.clearCookie(COOKIE, { path: '/api/v1/oidc/', httpOnly: true, secure: e.sicher, sameSite: 'lax' }).redirect(`/anmelden?fehler=${grund}`, 302)
+    const fehlschlag = (grund) => reply.clearCookie(COOKIE, { path: '/', httpOnly: true, secure: e.sicher, sameSite: 'lax' }).redirect(`/anmelden?fehler=${grund}`, 302)
     const roh = req.cookies[COOKIE] && req.unsignCookie(req.cookies[COOKIE])
     if (!roh?.valid) return fehlschlag('oidc.ablauf')
     let gespeichert
@@ -84,6 +85,8 @@ export default async function (app) {
       }
     } catch (err) {
       req.log.warn({ sicherheit: 'anmeldung.fehlschlag', art: 'oidc', err: err.message }, 'OIDC-Rückruf abgelehnt')
+      // Lehnt der Anbieter die erzwungene neue Anmeldung (prompt=login) ab, geht der nächste Versuch wieder ohne sie
+      if (req.query.error) reply.clearCookie(abgemeldetCookie(e), cookieOptionen(e))
       return fehlschlag('oidc.fehler')
     }
     const aussteller = claims.iss
@@ -119,7 +122,8 @@ export default async function (app) {
         await c.query('COMMIT')
       } catch (err) { await c.query('ROLLBACK').catch(() => {}); throw err } finally { c.release() }
     }
-    reply.clearCookie(COOKIE, { path: '/api/v1/oidc/', httpOnly: true, secure: e.sicher, sameSite: 'lax' })
+    reply.clearCookie(COOKIE, { path: '/', httpOnly: true, secure: e.sicher, sameSite: 'lax' })
+    reply.clearCookie(abgemeldetCookie(e), cookieOptionen(e))
     if (req.sitzungHash) await pool.query('DELETE FROM sitzung WHERE token_hash = $1', [req.sitzungHash])
     await anlegen(app, reply, id, req.headers['user-agent'], 'oidc')
     await protokoll(pool, id, 'anmeldung.erfolg', id, { art: 'oidc', adresse: req.ip })

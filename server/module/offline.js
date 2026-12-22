@@ -3,20 +3,26 @@
 // (welche Übungen mit der eigenen Geräteauswahl gehen) und die Dateien der 3D-Ansicht je Animation zum Vorabladen.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { Fehler } from '../hilfen.js'
+import { grosseAntwort } from '../anmeldeschutz.js'
 import { bewertungLesen, statusJeOrt } from './katalog.js'
 import { MESSWERTE } from './abgleich.js'
 import { eigeneBewerten, sichtbareEigene } from './eigene.js'
 import { bedarfJeOrt } from './coach.js'
 import { einzelquelle } from '../../gemeinsam/quelle.js'
+import { aufbauAus } from '../../gemeinsam/aufbau.js'
 
 const BLOCK = 50
+const gruppeVon = (id) => Math.floor(Math.max(0, Number(/^UEB-(\d{6})/.exec(id)?.[1] || 1) - 1) / BLOCK) % 1000
+const packen = promisify(gzip)
 const kurz = (b) => createHash('sha256').update(b).digest('hex').slice(0, 12)
 
 /** Felder einer Ausführung, die die App anzeigt (Fundstelle nur bei eigenem Beitrag der Quelle; ohne Herkunft, Modellbeschreibung, Prüfvermerke). */
 export function fuerApp(id, d, version) {
   const o = d.ordnung || {}
+  const aufbau = aufbauAus(d.umgebung)
   return {
     id, name: d.name, version,
     // Einordnung und Fundstelle nur bei eigenem Beitrag der Quelle (Einzelquelle auf der Übungsseite, auch ohne Netz; Review P5)
@@ -24,7 +30,7 @@ export function fuerApp(id, d, version) {
     ...(einzelquelle(d) ? { quelle: Object.fromEntries(['titel', 'urheber', 'ausgabe', 'originalname', 'stelle', 'kapitel', 'druckseite', 'pdf_von', 'url'].filter(k => d.quelle[k] != null).map(k => [k, d.quelle[k]])) } : {}),
     level: d.level ?? null, technik: d.technik ?? null, seite: d.seite ?? null,
     muskeln: { primaer: d.muskeln?.primaer || [], sekundaer: d.muskeln?.sekundaer || [] },
-    voraussetzung: d.voraussetzung ?? null, umgebung: { platz: d.umgebung?.platz ?? null },
+    voraussetzung: d.voraussetzung ?? null, umgebung: { platz: d.umgebung?.platz ?? null }, ...(aufbau ? { aufbau } : {}),
     start: d.start ?? null,
     phasen: Array.isArray(d.phasen) ? d.phasen.map(p => ({ nr: p.nr, phase: p.phase, bewegung: p.bewegung, tempo: p.tempo ?? null, atmung: p.atmung ?? null })) : [],
     dos: d.dos || [], donts: d.donts || [], stufen: d.stufen || [], wechselkriterium: d.wechselkriterium ?? null,
@@ -43,7 +49,10 @@ export function einsatzFuerApp(e) {
 
 /** Offline-Dateien des Katalogs je Stand im Speicher (Name → {roh, gz}). */
 class Dateien {
-  constructor(pool, bestand) { this.pool = pool; this.bestand = bestand; this.stand = null; this.laeuft = null; this.inhalt = null }
+  constructor(pool, bestand) { this.pool = pool; this.bestand = bestand; this.stand = null; this.laeuft = null; this.inhalt = null; this.zu = false }
+
+  /** Beim Herunterfahren: Der laufende Bau hört nach dem nächsten Block auf, bevor die Verbindungen zur Datenbank schließen. */
+  async schliessen() { this.zu = true; await this.laeuft?.catch(() => {}) }
 
   async aktuell() {
     const { zeilen, stand } = await this.bestand.listeMitStand()
@@ -57,26 +66,33 @@ class Dateien {
 
   async #bauen(zeilen, stand) {
     const sichtbar = zeilen.filter(z => z.im_image && !z.ausgeblendet)
-    const { rows } = await this.pool.query(
-      `SELECT k.id, k.daten || COALESCE(a.daten, '{}'::jsonb) AS daten, k.version_geaendert FROM katalog_uebung k
-         LEFT JOIN katalog_anpassung a ON a.uebung_id = k.id WHERE k.id = ANY($1)`, [sichtbar.map(z => z.id)])
-    const voll = new Map(rows.map(r => [r.id, r]))
     const dateien = new Map()
-    const ablegen = (name, wert) => {
+    const ablegen = async (name, wert) => {
       const roh = Buffer.from(JSON.stringify(wert))
       const datei = `${name}.${kurz(roh)}.json`
-      dateien.set(datei, { roh, gz: gzipSync(roh, { level: 9 }) })
+      dateien.set(datei, { roh, gz: await packen(roh, { level: 9 }) })
       return datei
     }
-    const bloecke = []
-    for (let i = 0; i < sichtbar.length; i += BLOCK) {
-      const teil = sichtbar.slice(i, i + BLOCK).map(z => { const r = voll.get(z.id); return r ? fuerApp(z.id, r.daten, r.version_geaendert) : null }).filter(Boolean)
-      bloecke.push(ablegen('block_' + String(bloecke.length).padStart(3, '0'), teil))
+    // Block für Block lesen und im Thread-Pool packen: Alle Ausführungen auf einmal (46 MB) hielten den Server rund 0,2 s an und
+    // belegten 300 MB. Ändert sich der Katalog dazwischen, gehört das zu einem späteren Stand, und der nächste Abruf baut neu.
+    // Die Gruppe ergibt sich aus der Nummer der Übung, nicht aus ihrer Stelle in der Liste: Eine ein- oder ausgeblendete Übung ändert so nur
+    // ihren eigenen Block, und die Geräte laden nicht alle folgenden neu.
+    const bloecke = [], stelle = new Map(), gruppen = new Map()
+    for (const z of sichtbar) { const g = gruppeVon(z.id); if (!gruppen.has(g)) gruppen.set(g, []); gruppen.get(g).push(z.id) }
+    for (const [g, ids] of [...gruppen].sort((a, b) => a[0] - b[0])) {
+      if (this.zu) throw new Error('Der Server fährt herunter')
+      const { rows } = await this.pool.query(
+        `SELECT k.id, k.daten || COALESCE(a.daten, '{}'::jsonb) AS daten, k.version_geaendert FROM katalog_uebung k
+           LEFT JOIN katalog_anpassung a ON a.uebung_id = k.id WHERE k.id = ANY($1)`, [ids])
+      const voll = new Map(rows.map(r => [r.id, r]))
+      const teil = ids.map(id => { const r = voll.get(id); return r ? fuerApp(id, r.daten, r.version_geaendert) : null }).filter(Boolean)
+      stelle.set(g, bloecke.length)
+      bloecke.push(await ablegen('block_' + String(g).padStart(3, '0'), teil))
     }
-    const uebersicht = sichtbar.map((z, i) => ({
-      id: z.id, name: z.name, grund_id: z.grund_id, grunduebung: z.grunduebung, variante: z.variante, bereich: z.bereich,
+    const uebersicht = sichtbar.map((z) => ({
+      id: z.id, name: z.name, grund_id: z.grund_id, grunduebung: z.grunduebung, variante: z.variante, bereich: z.bereich, ...(z.aliase?.length ? { aliase: z.aliase } : {}),
       level: z.level, technik: z.technik, geraet: z.geraet, funktionen: z.funktionen, muskeln_primaer: z.muskeln_primaer, muskeln_sekundaer: z.muskeln_sekundaer,
-      animation: z.animation, version: z.version, block: Math.floor(i / BLOCK), varianten_id: z.varianten_id, liste: z.liste,
+      animation: z.animation, version: z.version, block: stelle.get(gruppeVon(z.id)), varianten_id: z.varianten_id, liste: z.liste,
       // Merkmale des Coachs seit Schritt 3e unter neuem Namen: ein alter App-Stand im Cache kennt Prüfung, Auflagen und Filter
       // nicht und würde ohne Netz sonst nicht freigegebene Ausführungen vorschlagen; so plant er gar nicht auf dem Gerät.
       merkmale: z.coach
@@ -84,7 +100,7 @@ class Dateien {
     // Merkmale aller übrigen Ausführungen (ausgeblendet oder nicht mehr im Image): der Coach auf dem Gerät rechnet frühere
     // Belastungen damit wie der Server (coachUebersicht); wählbar sind sie nicht.
     const weitere = zeilen.filter(z => !(z.im_image && !z.ausgeblendet) && z.coach).map(z => ({ id: z.id, grund_id: z.grund_id, level: z.level, merkmale: z.coach }))
-    const inhalt = { stand, dateien, bloecke, ids: new Set(sichtbar.map(z => z.id)), uebersicht: ablegen('uebersicht', { stand, bloecke, uebungen: uebersicht, weitere }) }
+    const inhalt = { stand, dateien, bloecke, sichtbar, uebersicht: await ablegen('uebersicht', { stand, bloecke, uebungen: uebersicht, weitere }) }
     if (this.stand === null || Number(stand) >= Number(this.stand)) { this.inhalt = inhalt; this.stand = stand }
     return inhalt
   }
@@ -104,10 +120,14 @@ async function dreiDLesen(ordner) {
 export default async function (app) {
   const { pool } = app
   const dateien = new Dateien(pool, app.katalogBestand)
+  // Gleich nach dem Start bauen, nicht erst bei der ersten Anfrage: Nach einem Update wartete sonst, wer die App zuerst öffnet.
+  app.addHook('onListen', () => { dateien.aktuell().catch(err => { if (!dateien.zu) app.log.warn({ err }, 'Offline-Dateien nach dem Start nicht gebaut; der nächste Abruf versucht es') }) })
+  app.addHook('onClose', () => dateien.schliessen())
   let dreiD
   const dreiDHolen = () => (dreiD ??= dreiDLesen(app.e.modelleOrdner))
 
   app.get('/offline', {
+    config: { packen: true, rateLimit: { max: 120, timeWindow: '1 minute' } },
     schema: { response: { 200: { type: 'object', properties: {
       katalog: { type: 'object', properties: { stand: { type: 'string' }, version: { type: ['string', 'null'] }, uebersicht: { type: 'string' }, bloecke: { type: 'array', items: { type: 'string' } } } },
       verfuegbar: { type: 'array', items: { type: 'string' } },
@@ -131,13 +151,12 @@ export default async function (app) {
         verfuegbar: { type: 'array', items: { type: 'string' } }, nicht_gewaehlt: { type: 'array', items: { type: 'string' } },
         verfuegbar_je_ort: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } } } } }
     } } } }
-  }, async (req) => {
+  }, grosseAntwort(async (req) => {
     const d = await dateien.aktuell()
     const { orte, je } = await bewertungLesen(pool, req.benutzer.id)
     const verfuegbar = [], nichtGewaehlt = []
     const jeOrt = Object.fromEntries(orte.filter(o => o.id).map(o => [o.id, []]))
-    for (const z of await app.katalogBestand.liste()) {
-      if (!d.ids.has(z.id)) continue
+    for (const z of d.sichtbar) {
       const { liste, best } = statusJeOrt(z, orte, je)
       if (best.status === 'verfuegbar') verfuegbar.push(z.id)
       else if (best.status === 'nicht_gewaehlt') nichtGewaehlt.push(z.id)
@@ -159,10 +178,10 @@ export default async function (app) {
     return {
       katalog: { stand: String(d.stand), version: e?.wert.version ?? null, uebersicht: pre + d.uebersicht, bloecke: d.bloecke.map(b => pre + b) },
       verfuegbar, verfuegbar_je_ort: jeOrt, nicht_gewaehlt: nichtGewaehlt, orte: orte.filter(o => o.id).map(o => ({ id: o.id, name: o.name })), messarten: MESSWERTE,
-      heute_geraete: await bedarfJeOrt(pool, req.benutzer.id, (await app.katalogBestand.liste()).filter(z => d.ids.has(z.id)), orte),
+      heute_geraete: await bedarfJeOrt(pool, req.benutzer.id, d.sichtbar, orte),
       dreid: await dreiDHolen(), eigene
     }
-  })
+  }))
 
   app.get('/offline/katalog/:datei', {
     schema: { params: { type: 'object', required: ['datei'], properties: { datei: { type: 'string', pattern: '^(uebersicht|block_[0-9]{3})\\.[0-9a-f]{12}\\.json$' } } } }

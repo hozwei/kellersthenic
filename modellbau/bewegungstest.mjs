@@ -1,6 +1,7 @@
 import {AnimationMixer,BoxGeometry,BufferGeometry,Mesh,Vector3} from 'three'
 import assert from 'node:assert/strict'
 import {Netz} from './kollision.mjs'
+import {ringe} from './innentest.mjs'
 import {bewegungen,posen,studien} from './posen.mjs'
 import {flaechenabstand,rastbolzenprobe} from './abstand.mjs'
 import {verbindung,anschluesse,abgleichen} from './verbindungen.mjs'
@@ -169,7 +170,11 @@ export function pruefeGeometrie(scene,clips,id,uebung,montage=anschluesse,haltun
     assert(!m.isInstancedMesh,id+' · Instanzen vor Prüfung auflösen')
     const n=new Netz(m)
     n.matrix=m.matrixWorld.clone()
-    if(m.isSkinnedMesh&&m.name==='Koerper')n.drehsinn=drehsinnprobe(n)
+    if(m.isSkinnedMesh&&m.name==='Koerper'){
+      n.drehsinn=drehsinnprobe(n)
+      n.schliessen=ringe(n)
+      n.schliessen()
+    }
     n.formbar=m.isSkinnedMesh||m.morphTargetInfluences?.length
     netze.push(n)
   })
@@ -191,6 +196,7 @@ export function pruefeGeometrie(scene,clips,id,uebung,montage=anschluesse,haltun
       n.version=version
       if(n.neu){
         n.update()
+        n.schliessen?.()
         n.matrix.copy(n.mesh.matrixWorld)
       }
       if(!schritte||n.neu)bewegt.push(n)

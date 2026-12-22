@@ -164,17 +164,19 @@ export class Netz {
     if(Math.min(a.X,c.X)-Math.max(a.x,c.x)<=eps||Math.min(a.Y,c.Y)-Math.max(a.y,c.y)<=eps||
        Math.min(a.Z,c.Z)-Math.max(a.z,c.z)<=eps)return false
     const p=v()
-    for(const [netz,ziel] of [[this,c],[b,a]]){
-      if(innen(netz.punkte[0],ziel))return 'Innen'
+    // Für offene Körpernetze dieselben beweglichen Abschlussflächen
+    // wie bei der Innenprüfung an Hals und Schuhschäften einsetzen.
+    for(const [netz,ziel] of [[this,b],[b,this]]){
+      if(ziel.enthaelt(netz.punkte[0]))return 'Innen'
       for(const t of netz.proben){
         p.copy(t.a).add(t.b).add(t.c).divideScalar(3)
-        if(innen(p,ziel))return 'Innen'
+        if(ziel.enthaelt(p))return 'Innen'
       }
     }
     // Deckungsgleiche bzw. achsenparallele Körper mit gemeinsamer Innenzone.
     p.set((Math.max(a.x,c.x)+Math.min(a.X,c.X))/2,(Math.max(a.y,c.y)+Math.min(a.Y,c.Y))/2,
       (Math.max(a.z,c.z)+Math.min(a.Z,c.Z))/2)
-    if(innen(p,a)&&innen(p,c))return 'Innen'
+    if(this.enthaelt(p)&&b.enthaelt(p))return 'Innen'
     return false
   }
 }

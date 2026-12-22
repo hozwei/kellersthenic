@@ -1,81 +1,24 @@
-// Timer für Halte- und Intervallfolgen in der Einheit (Fachkonzept 06_Grifftraining): Vorbereiten mit Signaltest, großer
-// Anzeige (Phase als Wort, Restzeit, Satz, Hang, Seite), Tonfolgen aus Web Audio ohne Tondateien, Bildschirm wach halten,
-// Unterbrechung bei Hintergrund, Zeitlücke, Tonausfall, Verlassen oder Neuladen. Erst die Rückmeldung macht abgespielte
-// Hänge zu Sätzen im Verlauf. Die Zeitrechnung steht in gemeinsam/timer.js; alles läuft ohne Netz.
-import { useEffect, useRef, useState } from 'preact/hooks'
+// Timer für Griffintervalle in der Einheit (Fachkonzept 06_Grifftraining) über der ganzen Seite: Signaltest, große Anzeige (Phase
+// als Wort, Restzeit, Satz, Hang, Seite), Tonfolgen aus Web Audio ohne Tondateien, wacher Bildschirm, Unterbrechung bei
+// Hintergrund, Zeitlücke, Tonausfall, Verlassen oder Neuladen. Erst die Antwort macht abgespielte Hänge zu Sätzen im Verlauf.
+// Einzelne Haltezeiten stoppt die Einheit selbst (einheit.jsx). Die Zeitrechnung steht in gemeinsam/timer.js; alles geht ohne Netz.
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { t } from './sprache.js'
-import { holen, speichern, uuid7 } from './speicher.js'
+import { Hinweis, Symbol } from './teile.jsx'
+import { Buehne, fest, fragen, zahlAus } from './seite.jsx'
+import { TEST_FOLGE, useTon, useWach } from './signale.js'
+import { holen, speichernAlle, uuid7 } from './speicher.js'
+import { boardText, dauerText, kilo, uhrLauf } from './worte.js'
 import { satzId } from '../../gemeinsam/einheiten.js'
+import { SATZ_MAX } from '../../gemeinsam/ablauf.js'
 import * as T from '../../gemeinsam/timer.js'
 
-const MERKEN = 'ks.timer'
-/** Bestätigte oder verworfene Läufe (Kennung), damit ein kopierter Tab denselben Lauf nicht noch einmal bestätigt. */
+/** Der Lauf liegt auf dem Gerät (nicht nur im Tab): Beendet das Handy die App im Hintergrund, geht er beim nächsten Öffnen angehalten weiter. */
+const MERKEN = 'ks.timer', FORM = 2, TAKT_MS = 200
+/** Bestätigte oder verworfene Läufe (Kennung), damit ein zweiter Tab denselben Lauf nicht noch einmal bestätigt. */
 const ERLEDIGT = 'ks.timer.erledigt'
-const FORM = 1
-const TAKT_MS = 200
 /** Nach diesen Unterbrechungen ist der Ton nicht sicher: vor dem Fortsetzen erneut prüfen. */
 const TON_NEU = ['ton', 'neuladen', 'verlassen']
-
-/** Tonfolgen je Signal: [Frequenz in Hz, Dauer in s, Pause danach in s]. Unterscheidbar in Höhe, Zahl und Richtung. */
-const FOLGEN = {
-  zaehlen: [[880, 0.08, 0]],
-  halten: [[1320, 0.5, 0]],
-  entlasten: [[440, 0.16, 0.1], [440, 0.16, 0]],
-  pause: [[660, 0.15, 0.05], [550, 0.15, 0.05], [440, 0.3, 0]],
-  wechsel: [[660, 0.12, 0.06], [880, 0.12, 0]],
-  bereit: [[784, 0.1, 0.08], [784, 0.1, 0.08], [784, 0.1, 0]],
-  ende: [[523, 0.15, 0.04], [659, 0.15, 0.04], [784, 0.4, 0]]
-}
-export const TEST_FOLGE = ['halten', 'entlasten', 'pause', 'ende']
-
-/** Ton über Web Audio. Erst nach einem Tipp (Autoplay-Regeln der Browser) anlegen; laeuft() erkennt einen Tonausfall. */
-function useTon() {
-  const ctx = useRef(null)
-  const bereit = async () => {
-    const A = globalThis.AudioContext || globalThis.webkitAudioContext
-    if (!A) return false
-    if (!ctx.current || ctx.current.state === 'closed') ctx.current = new A()
-    try { if (ctx.current.state !== 'running') await ctx.current.resume() } catch {}
-    return ctx.current.state === 'running'
-  }
-  const spielen = (name) => {
-    const c = ctx.current
-    if (!c || c.state !== 'running') return 0
-    let zeit = c.currentTime + 0.02
-    for (const [hz, d, pause] of FOLGEN[name]) {
-      const o = c.createOscillator(), g = c.createGain()
-      o.type = 'sine'; o.frequency.value = hz
-      g.gain.setValueAtTime(0.0001, zeit); g.gain.exponentialRampToValueAtTime(0.5, zeit + 0.01)
-      g.gain.setValueAtTime(0.5, zeit + d - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, zeit + d)
-      o.connect(g).connect(c.destination); o.start(zeit); o.stop(zeit + d + 0.02)
-      zeit += d + pause
-    }
-    return zeit - c.currentTime
-  }
-  const laeuft = () => !ctx.current || ctx.current.state === 'running'
-  useEffect(() => () => { ctx.current?.close?.().catch(() => {}) }, [])
-  return { bereit, spielen, laeuft, ctx }
-}
-
-/** Bildschirm wach halten (Screen Wake Lock), wo der Browser es kann. Eine laufende Anforderung wird nicht verdoppelt. */
-function useWach() {
-  const sperre = useRef(null)
-  const laeuft = useRef(null)
-  const [stand, setStand] = useState('aus') // aus | an | fehlt | abgelehnt
-  const an = () => {
-    if (!('wakeLock' in navigator)) { setStand('fehlt'); return Promise.resolve() }
-    if (sperre.current && !sperre.current.released) return Promise.resolve()
-    if (laeuft.current) return laeuft.current
-    laeuft.current = navigator.wakeLock.request('screen').then(s => {
-      sperre.current = s; setStand('an')
-      s.addEventListener('release', () => setStand(x => (x === 'an' ? 'aus' : x)))
-    }).catch(() => setStand('abgelehnt')).finally(() => { laeuft.current = null })
-    return laeuft.current
-  }
-  const aus = () => { sperre.current?.release().catch(() => {}); sperre.current = null; setStand(x => (x === 'an' ? 'aus' : x)) }
-  useEffect(() => () => { (laeuft.current || Promise.resolve()).then(() => sperre.current?.release().catch(() => {})) }, [])
-  return { an, aus, stand }
-}
 
 /** Ein Timer je Gerät (Web Locks über alle Tabs dieses Browsers); ohne die Schnittstelle gilt nur dieser Tab. */
 function useEinTimer() {
@@ -93,56 +36,55 @@ function useEinTimer() {
   return frei
 }
 
-/** Übrige Seite für Tastatur und Vorleser sperren, solange der Dialog offen ist (inert auf allen Geschwistern bis zum body). */
-function useNurDialog(ref) {
-  useEffect(() => {
-    const gesperrt = []
-    for (let el = ref.current; el && el !== document.body; el = el.parentElement) {
-      for (const g of el.parentElement?.children || []) if (g !== el && !g.inert) { g.inert = true; gesperrt.push(g) }
-    }
-    const vorher = document.activeElement
-    return () => { for (const g of gesperrt) g.inert = false; if (vorher?.isConnected) vorher.focus?.() }
-  }, [])
-}
-
-const lesenJson = (speicher, k) => { try { return JSON.parse(speicher.getItem(k)) } catch { return null } }
-const merkenLesen = () => lesenJson(sessionStorage, MERKEN)
-const merken = (eu, z) => { try { if (z) sessionStorage.setItem(MERKEN, JSON.stringify({ form: FORM, eu, z })); else sessionStorage.removeItem(MERKEN) } catch {} }
-const erledigtListe = () => (Array.isArray(lesenJson(localStorage, ERLEDIGT)) ? lesenJson(localStorage, ERLEDIGT) : [])
+const lesenJson = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+const merken = (eu, z) => { try { if (z) localStorage.setItem(MERKEN, JSON.stringify({ form: FORM, eu, z })); else localStorage.removeItem(MERKEN) } catch {} }
+const erledigtListe = () => { const l = lesenJson(ERLEDIGT); return Array.isArray(l) ? l : [] }
 const erledigtMerken = (lauf) => { try { localStorage.setItem(ERLEDIGT, JSON.stringify([...erledigtListe(), lauf].slice(-50))) } catch {} }
 /** Gemerkter Stand nur in der bekannten Form und für einen noch nicht bestätigten Lauf. */
 function gemerkt() {
-  const m = merkenLesen()
-  const z = m?.z
+  const m = lesenJson(MERKEN), z = m?.z
   if (m?.form !== FORM || !z || !Array.isArray(z.phasen) || !Number.isInteger(z.i) || z.i < 0 || z.i >= z.phasen.length || !z.lauf ||
     !Array.isArray(z.gespielt) || !Array.isArray(z.unterbrochen) || erledigtListe().includes(z.lauf)) return null
   return m
 }
-/** Einheit-Übung mit einem gemerkten Timer dieses Tabs (nach Neuladen: angehalten bzw. beim Ergebnis). */
+/** Einheit-Übung mit einem gemerkten Timer (nach Neuladen: angehalten bzw. beim Ergebnis). */
 export const gemerkterTimer = () => gemerkt()?.eu || null
 
-const zeitText = (s) => (s == null ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s))
-export const dauerText = (d) => (d == null ? t('timer.dauer_offen') : d.offen ? t('timer.dauer_mind', { m: Math.max(1, Math.ceil(d.gesamt / 60)) }) : t('timer.dauer', { m: Math.max(1, Math.round(d.gesamt / 60)) }))
-
-/** Aufbau am Drehboard aus dem Soll (Seite, Griff, Neigung; 06_Grifftraining „Aufbau“), sonst leer. */
-export function boardText(soll = {}) {
-  const teile = []
-  if (soll.board_seite) teile.push(t('einheiten.board.seite_n', { n: soll.board_seite }))
-  if (soll.griff) teile.push(t('einheiten.griff.' + soll.griff))
-  if (soll.neigung_grad != null) teile.push(soll.neigung_grad === 0 ? t('einheiten.board.ohne_neigung') : t('einheiten.board.neigung_n', { n: soll.neigung_grad }))
-  return teile.join(' · ')
+/** Die Phasen, in denen man sich bereit macht, stehen in der Gegenfarbe, Ruhe auf dem Grund der Seite; das Wort sagt es immer dazu. */
+const BEREIT = ['vorlauf', 'wechsel', 'unterbrochen'], RUHE = ['entlasten', 'satzpause']
+/**
+ * Über der ganzen Seite: Bühne mit Name, Wort der Phase und Uhr, darunter Inhalt und Knöpfe. fokus: bei jedem Wechsel geht der Fokus
+ * auf das große Wort; ansage: für Vorleser; signale: gespielte Töne (für die Browserprüfung). zu: Schließen erlaubt.
+ */
+function Rahmen({ phase, name, signale = [], wach, fokus, ansage = '', rest = 0, zu, wort, uhr, stand, texte = [], children, daumen, paar }) {
+  const ref = useRef(null), weg = useRef(false)
+  useLayoutEffect(() => { const d = ref.current; weg.current = false; if (!d.open) d.showModal(); return () => { weg.current = true; if (d.open) d.close() } }, [])
+  useEffect(() => { ref.current?.querySelector('.timer-wort')?.focus({ preventScroll: true }) }, [fokus])
+  const klasse = 'buehne-uhr' + (BEREIT.includes(phase) ? ' buehne-bereit' : RUHE.includes(phase) ? ' buehne-ruhe' : '')
+  // Manche Browser schließen einen Dialog beim zweiten Escape trotzdem: Dann geht er wieder auf, der Ablauf bleibt sichtbar.
+  return <dialog ref={ref} class="timer" aria-label={t('timer.titel')} data-phase={phase} data-signale={signale.join(',')} data-wach={wach || ''} onCancel={e => { e.preventDefault(); zu?.() }} onClose={() => { if (!weg.current) ref.current?.showModal() }}>
+    <p class="nur-vorleser" aria-live="assertive">{ansage}</p>
+    <header class="kopfzeile">{zu && <button type="button" class="tippfeld" aria-label={t('allgemein.schliessen')} onClick={zu}><Symbol name="zu" /></button>}<span>{t('timer.kopf')}</span></header>
+    <div class="timer-seite">
+      <Buehne klasse={klasse} style={{ '--rest': rest }}><div class="pegel" aria-hidden="true" />
+        <p class="frage"><b>{name}</b></p>
+        <h1 class="ansage timer-wort" tabIndex={-1}>{wort}</h1>
+        {uhr && <p class="uhr" aria-hidden="true">{uhr}</p>}
+        {stand && <p class="timer-stand">{fest(stand)}</p>}
+        {texte.filter(Boolean).map((x, i) => <p key={i} class="uhr-danach">{x}</p>)}</Buehne>
+      {children && <div class="weiteres">{children}</div>}
+      <div class={'daumen daumen-frei' + (paar ? ' daumen-paar' : '')}>{wach && ['fehlt', 'abgelehnt'].includes(wach) && <p class="leise klein">{t('timer.wach_' + wach)}</p>}{daumen}</div>
+    </div>
+  </dialog>
 }
 
 /**
- * Timer einer Übung der Einheit als Vollbild. Abschnitte: vorbereiten (Signaltest, Hinweise), laufen, ergebnis (Rückmeldung).
- * @param {{eu: any, saetze: any[], rueckmeldung?: any, schliessen: () => void}} p
+ * Timer einer Übung mit Intervall. Abschnitte: vorbereiten (Signaltest, Hinweise), laufen, ergebnis (Antwort). last: das Gewicht, das beim Satz
+ * steht; es gehört zum Lauf und übersteht mit ihm ein Neuladen.
+ * @param {{eu: any, last?: number | null, saetze: any[], rueckmeldung?: any, schliessen: () => void}} p
  */
-export function Timer({ eu, saetze, rueckmeldung, schliessen }) {
-  const soll = eu.daten.soll || {}
-  const griff = !!soll.intervall
-  const ton = useTon()
-  const wach = useWach()
-  const frei = useEinTimer()
+export function Timer({ eu, last = eu.daten.soll?.last_kg ?? null, saetze, rueckmeldung, schliessen }) {
+  const soll = eu.daten.soll || {}, name = eu.daten.name, ton = useTon(), wach = useWach(), frei = useEinTimer()
   const [z, setZ] = useState(() => {
     // Gemerkter Lauf: läuft er noch, ist er jetzt angehalten (keine offenen Sekunden unter Last); sonst wie gemerkt.
     const m = gemerkt()
@@ -151,16 +93,14 @@ export function Timer({ eu, saetze, rueckmeldung, schliessen }) {
   })
   const [test, setTest] = useState(null) // null | laeuft | frage | ja | nein | stumm
   const [signale, setSignale] = useState([])
-  const zRef = useRef(z)
+  const zRef = useRef(z), aktiv = useRef(true), geschlossen = useRef(false)
   zRef.current = z
-  const aktiv = useRef(true)
-  const geschlossen = useRef(false)
 
   const setzen = (n, sig = []) => {
     if (!aktiv.current) return
     const alt = zRef.current
     zRef.current = n; setZ(n)
-    // Gemerkt bis zur Rückmeldung, bei jedem Wechsel der Phase oder des Status (nicht bei jedem Takt).
+    // Gemerkt bis zur Antwort, bei jedem Wechsel der Phase oder des Status (nicht bei jedem Takt).
     if (!n || !alt || n.i !== alt.i || n.status !== alt.status || n.phasen !== alt.phasen || n.plus !== alt.plus) merken(eu.id, n)
     for (const s of sig) ton.spielen(s)
     if (sig.length) setSignale(a => [...a, ...sig].slice(-30))
@@ -210,160 +150,94 @@ export function Timer({ eu, saetze, rueckmeldung, schliessen }) {
       if (aktiv.current) fn()
     } finally { startet.current = false }
   }
-  const los = () => einmal(() => setzen({ ...T.starten(soll, Date.now()), lauf: uuid7() }))
+  const los = () => einmal(() => setzen({ ...T.starten(soll, Date.now()), lauf: uuid7(), last }))
   const weiterNachUnterbrechung = () => einmal(() => { const r = T.fortsetzen(zRef.current, Date.now()); setzen(r.z, r.signale) })
+  const stoppen = () => setzen(T.unterbrechen(zRef.current, 'stopp', Date.now()))
   const ende = (erledigt) => { geschlossen.current = true; if (erledigt && zRef.current?.lauf) erledigtMerken(zRef.current.lauf); merken(eu.id, null); wach.aus(); schliessen() }
+  const haupt = (text, tun, daten = {}) => <button type="button" class="hauptknopf" onClick={tun} {...daten}>{text}</button>
+  const neben = (text, tun, daten = {}) => <button type="button" class="nebenknopf" onClick={tun} {...daten}>{text}</button>
 
-  if (frei === false) return <TimerRahmen phase="hinweis" fokus="hinweis"><p class="griff-timer-text">{t('timer.anderer_tab')}</p>
-    <button class="los" onClick={() => { geschlossen.current = true; schliessen() }}>{t('allgemein.schliessen')}</button></TimerRahmen>
+  if (frei === false) { const zu = () => { geschlossen.current = true; schliessen() }; return <Rahmen phase="hinweis" name={name} fokus="hinweis" zu={zu} wort={t('timer.offen')} texte={[t('timer.anderer_tab')]} daumen={haupt(t('allgemein.schliessen'), zu)} /> }
 
-  const tonTest = (frageText) => <>
-    <div class="griff-timer-test" role="status">
-      {test === null && <p>{frageText}</p>}
-      {test === 'laeuft' && <p>{t('timer.test_laeuft')}</p>}
-      {test === 'stumm' && <p class="meldung fehler">{t('timer.test_stumm')}</p>}
-      {test === 'nein' && <p class="meldung fehler">{t('timer.test_nein')}</p>}
-      {test === 'ja' && <p>{t('timer.test_ja')}</p>}
-      {test === 'frage' && <><p><strong>{t('timer.test_frage')}</strong></p>
-        <div class="aktionen"><button class="los" onClick={() => setTest('ja')}>{t('timer.test_gehoert')}</button>
-          <button class="zweit" onClick={() => setTest('nein')}>{t('timer.test_nicht')}</button></div></>}
-    </div>
-    {test !== 'frage' && test !== 'ja' && <button class="zweit" onClick={signaltest} disabled={test === 'laeuft'}>{t('timer.ton_pruefen')}</button>}
-  </>
+  /** Der Signaltest als nächster Schritt: Knöpfe und Meldung; ist er bestanden, folgt weiter(). */
+  const tonTest = (weiter, weiterText, daten) => ({
+    meldung: test === 'stumm' || test === 'nein' ? <Hinweis art="fehler">{t('timer.test_' + test)}</Hinweis> : null,
+    knoepfe: test === 'ja' ? haupt(weiterText, weiter, daten)
+      : test === 'frage' ? <>{neben(t('timer.test_nicht'), () => setTest('nein'), { 'data-ton': 'nein' })}{haupt(t('timer.test_gehoert'), () => setTest('ja'), { 'data-ton': 'ja' })}</>
+        : haupt(t(test === 'laeuft' ? 'timer.test_laeuft_kurz' : test === null ? 'timer.ton_pruefen' : 'timer.ton_nochmal'), () => { if (test !== 'laeuft') signaltest() }, { 'data-ton': 'pruefen', 'aria-busy': test === 'laeuft' || undefined })
+  })
 
   if (!z) {
-    const d = T.dauer(soll)
-    const saetzeN = d.halten_n / (soll.intervall?.haenge || 1) / (soll.seitenweise ? 2 : 1)
-    return <TimerRahmen phase="vorbereiten" signale={signale} fokus="vorbereiten">
-      <p class="griff-timer-gross-wort" tabIndex={-1}>{t('timer.vorbereiten')}</p>
-      <h2>{eu.daten.name}</h2>
-      {(eu.daten.notiz || boardText(soll)) && <p class="griff-timer-aufbau"><strong>{t('timer.aufbau')}</strong> {[boardText(soll), eu.daten.notiz].filter(Boolean).join(' · ')}</p>}
-      <p>{griff ? t('timer.folge', { s: saetzeN, n: soll.intervall.haenge, h: soll.dauer_s }) : t('timer.folge_halten', { s: saetzeN, h: soll.dauer_s })}
-        {griff && soll.intervall.haenge > 1 ? ' · ' + t('timer.entlastung_n', { e: soll.intervall.entlastung_s }) : ''}
-        {soll.pause_s != null && d.satzpausen_n ? ' · ' + t('timer.pause_n', { p: soll.pause_s }) : ''}{soll.seitenweise ? ' · ' + t('training.seitenweise') : ''} · {dauerText(d)}</p>
-      <ul class="griff-timer-hinweise">
-        <li>{t(griff ? 'timer.hinweis_entlasten' : 'timer.hinweis_sicher')}</li><li>{t('timer.hinweis_beenden')}</li><li>{t('timer.hinweis_hintergrund')}</li>
-      </ul>
-      {tonTest(t('timer.test_text'))}
-      <div class="aktionen griff-timer-knoepfe">
-        <button class="los" onClick={los} disabled={test !== 'ja'}>{t('timer.starten')}</button>
-        <button class="zweit" onClick={() => ende(false)}>{t('allgemein.abbrechen')}</button>
-      </div>
-    </TimerRahmen>
+    const d = T.dauer(soll), n = d.halten_n / soll.intervall.haenge / (soll.seitenweise ? 2 : 1), tt = tonTest(los, t('timer.starten'), { 'data-los': '' })
+    const folge = [t('timer.folge', { s: n, n: soll.intervall.haenge, h: soll.dauer_s }), soll.intervall.haenge > 1 && t('timer.entlastung_n', { e: soll.intervall.entlastung_s }), soll.pause_s != null && d.satzpausen_n > 0 && t('timer.pause_n', { p: soll.pause_s }), soll.seitenweise && t('training.seitenweise'), last !== null && kilo(last), dauerText(d)].filter(Boolean).join(' · ')
+    const aufbau = [boardText(soll), eu.daten.notiz].filter(Boolean).join(' · ')
+    return <Rahmen phase="vorbereiten" name={name} signale={signale} fokus={'vorbereiten:' + (test === 'frage')} zu={() => ende(false)} paar={test === 'frage'} ansage={test === 'laeuft' ? t('timer.test_laeuft') : ''}
+      wort={t(test === 'ja' ? 'timer.bereit_frage' : test === 'frage' ? 'timer.test_frage' : 'timer.vorbereiten')} stand={folge}
+      texte={[aufbau, test === 'laeuft' ? t('timer.test_laeuft') : test === 'ja' ? t('timer.test_ja') : test === 'frage' ? '' : t('timer.test_text')]} daumen={<>{tt.meldung}{tt.knoepfe}</>}>
+      <ul class="punkte"><li>{t('timer.hinweis_entlasten')}</li><li>{t('timer.hinweis_beenden')}</li><li>{t('timer.hinweis_hintergrund')}</li></ul></Rahmen>
   }
 
-  if (z.status === 'fertig' || z.status === 'gestoppt') return <TimerErgebnis z={z} eu={eu} saetze={saetze} rueckmeldung={rueckmeldung} signale={signale} fertig={ende} />
+  if (z.status === 'fertig' || z.status === 'gestoppt') return <Ergebnis z={z} eu={eu} saetze={saetze} rueckmeldung={rueckmeldung} signale={signale} fertig={ende} />
 
   const ph = z.phasen[z.i]
-  const stand = <p class="griff-timer-stand">{t('timer.satz', { s: ph.satz, n: ph.saetze })}{griff ? ' · ' + t('timer.hang', { h: ph.hang, n: ph.haenge }) : ''}{ph.seite ? ' · ' + t('timer.seite.' + ph.seite) : ''}</p>
+  const stand = [t('timer.satz', { s: ph.satz, n: ph.saetze }), t('timer.hang', { h: ph.hang, n: ph.haenge }), ph.seite && t('timer.seite.' + ph.seite)].filter(Boolean).join(' · ')
   if (z.status === 'unterbrochen') {
-    const tonNoetig = TON_NEU.includes(z.grund)
-    return <TimerRahmen phase="unterbrochen" signale={signale} fokus={'unterbrochen:' + z.grund} ansage={t('timer.unterbrochen')}>
-      <p class="griff-timer-gross-wort" tabIndex={-1}>{t('timer.unterbrochen')}</p>
-      <p class="griff-timer-text">{t('timer.unterbrochen_text.' + (z.grund || 'luecke'))}</p>
-      {stand}
-      <p>{t('timer.unterbrochen_weiter')}</p>
-      {tonNoetig && tonTest(t('timer.test_erneut'))}
-      {!tonNoetig && test === 'stumm' && <p class="meldung fehler">{t('timer.test_stumm')}</p>}
-      <div class="aktionen griff-timer-knoepfe">
-        <button class="los" onClick={weiterNachUnterbrechung} disabled={tonNoetig && test !== 'ja'}>{t('timer.fortsetzen')}</button>
-        <button class="zweit" onClick={() => setzen(T.unterbrechen(zRef.current, 'stopp', Date.now()))}>{t('timer.beenden')}</button>
-      </div>
-    </TimerRahmen>
+    const tt = TON_NEU.includes(z.grund) ? tonTest(weiterNachUnterbrechung, t('timer.fortsetzen'), { 'data-fortsetzen': '' }) : { meldung: test === 'stumm' ? <Hinweis art="fehler">{t('timer.test_stumm')}</Hinweis> : null, knoepfe: haupt(t('timer.fortsetzen'), weiterNachUnterbrechung, { 'data-fortsetzen': '' }) }
+    return <Rahmen phase="unterbrochen" name={name} signale={signale} fokus={'unterbrochen:' + z.grund} ansage={t('timer.unterbrochen')} wort={t('timer.unterbrochen')} stand={stand}
+      texte={[t('timer.unterbrochen_text.' + (z.grund || 'luecke')), t('timer.unterbrochen_weiter'), TON_NEU.includes(z.grund) && test !== 'ja' && t('timer.test_erneut')]}
+      daumen={<>{tt.meldung}{neben(t('timer.beenden'), stoppen, { 'data-beenden': '' })}{tt.knoepfe}</>} />
   }
 
-  const r = T.rest(z, Date.now())
-  const naechste = z.phasen.slice(z.i + 1).find(x => x.art !== 'vorlauf')
-  return <TimerRahmen phase={ph.art} signale={signale} wach={wach.stand} fokus="laufen" ansage={t('timer.phase.' + ph.art)}>
-    <p class="griff-timer-gross-wort" tabIndex={-1}>{t('timer.phase.' + ph.art)}</p>
-    {r != null && <p class="griff-timer-zeit" aria-hidden="true">{zeitText(r)}</p>}
-    {stand}
-    {ph.art === 'halten' && <p class="griff-timer-text">{t('timer.halten_text')}</p>}
-    {(ph.art === 'entlasten' || ph.art === 'satzpause') && <p class="griff-timer-text">{t(griff ? 'timer.entlasten_text' : 'timer.pause_text')}</p>}
-    {ph.art === 'wechsel' && <p class="griff-timer-text">{t('timer.wechsel_text', { seite: t('timer.seite.' + ph.seite) })}</p>}
-    {ph.art === 'satzpause' && ph.s === null && <p class="griff-timer-text">{t('timer.pause_offen')}</p>}
-    {naechste && naechste.art !== 'ende' && <p class="leise">{t('timer.danach', { p: t('timer.phase.' + naechste.art) })}</p>}
-    <div class="aktionen griff-timer-knoepfe">
-      {ph.s === null && <button class="los" onClick={() => { const x = T.weiter(zRef.current, Date.now()); setzen(x.z, x.signale) }}>{t(ph.art === 'wechsel' ? 'timer.bereit' : 'timer.weiter')}</button>}
-      {(ph.art === 'entlasten' || ph.art === 'satzpause') && ph.s !== null && <button class="zweit" onClick={() => setzen(T.verlaengern(zRef.current))}>{t('timer.plus', { s: T.PLUS_S })}</button>}
-      <button class="entfernen" onClick={() => setzen(T.unterbrechen(zRef.current, 'stopp', Date.now()))}>{t('timer.stopp')}</button>
-    </div>
-  </TimerRahmen>
+  const r = T.rest(z, Date.now()), naechste = z.phasen.slice(z.i + 1).find(x => x.art !== 'vorlauf')
+  return <Rahmen phase={ph.art} name={name} signale={signale} wach={wach.stand} fokus="laufen" paar ansage={t('timer.phase.' + ph.art)} rest={ph.art === 'halten' && r !== null ? r / ph.s : 0}
+    wort={t('timer.phase.' + ph.art)} uhr={r === null ? null : r >= 60 ? uhrLauf(r) : r} stand={stand}
+    texte={[ph.art === 'halten' ? t('timer.halten_text') : RUHE.includes(ph.art) ? t(ph.s === null ? 'timer.pause_offen' : 'timer.entlasten_text') : ph.art === 'wechsel' ? t('timer.wechsel_text', { seite: t('timer.seite.' + ph.seite) }) : '',
+      naechste && naechste.art !== 'ende' && ph.art !== 'vorlauf' && t('timer.danach', { p: t('timer.phase.' + naechste.art) })]}
+    daumen={<>{neben(t('timer.stopp'), stoppen, { 'data-stopp': '' })}
+      {ph.s === null && haupt(t(ph.art === 'wechsel' ? 'timer.bereit' : 'timer.weiter'), () => { const x = T.weiter(zRef.current, Date.now()); setzen(x.z, x.signale) }, { 'data-weiter': '' })}
+      {RUHE.includes(ph.art) && ph.s !== null && neben(t('timer.plus', { s: T.PLUS_S }), () => setzen(T.verlaengern(zRef.current)), { 'data-plus': '' })}</>} />
 }
 
+const ANTWORTEN = [['erledigt', 'haken'], ['zu_einfach', 'hoch'], ['zu_schwer', 'tief']]
 /**
- * Vollbild-Dialog: Phase als Klasse (Farbe nur als Ergänzung), übrige Seite inert, Fokus auf dem großen Wort bei jedem
- * Wechsel (fokus), eine immer vorhandene Live-Region für die Ansage, die gespielten Signale für die Browserprüfung.
- */
-function TimerRahmen({ phase, signale = [], wach, fokus, ansage = '', children }) {
-  const ref = useRef(null)
-  useNurDialog(ref)
-  useEffect(() => { ref.current?.querySelector('.griff-timer-gross-wort')?.focus({ preventScroll: true }) }, [fokus])
-  return <div ref={ref} class={'griff-timer griff-timer-' + phase} role="dialog" aria-modal="true" aria-label={t('timer.titel')} data-phase={phase} data-signale={signale.join(',')} data-wach={wach || ''}>
-    <p class="nur-vorleser" aria-live="assertive">{ansage}</p>
-    <div class="griff-timer-innen">{children}</div>
-    {wach && wach !== 'an' && wach !== 'aus' && <p class="griff-timer-wach leise">{t('timer.wach_' + wach)}</p>}
-  </div>
-}
-
-/**
- * Nach Ende oder Stopp: abgespielte Hänge je Satz (änderbar). Erst die Rückmeldung schreibt Sätze in den Verlauf; feste
+ * Nach Ende oder Stopp: abgespielte Hänge je Satz (änderbar). Erst die Antwort schreibt Sätze in den Verlauf, alles in einem Vorgang; feste
  * Kennungen aus Übung, Satznummer und Seite (wie in der Einheit, L8/L16), damit ein zweiter Tipp, eine Wiederholung nach einem
  * Fehler oder dieselbe Bestätigung auf einem zweiten Gerät nichts verdoppelt.
  */
-function TimerErgebnis({ z, eu, saetze, rueckmeldung, signale, fertig }) {
-  const soll = eu.daten.soll || {}
-  const griff = !!soll.intervall
-  const zeilen = T.ergebnis(z)
-  const [werte, setWerte] = useState(() => zeilen.map(e => e.gespielt))
-  const [basis] = useState(() => Math.max(0, ...saetze.filter(s => s.daten.einheit_uebung_id === eu.id).map(s => s.daten.nr)))
-  const [schreibt, setSchreibt] = useState(false)
-  const [fehler, setFehler] = useState(null)
-  const sperre = useRef(false)
-  const summe = werte.reduce((a, x) => a + (x || 0), 0)
-  const gespielt = zeilen.reduce((a, e) => a + e.gespielt, 0), geplant = zeilen.reduce((a, e) => a + e.geplant, 0)
-  const unterbrochen = zeilen.reduce((a, e) => a + e.unterbrochen, 0)
+function Ergebnis({ z, eu, saetze, rueckmeldung, signale, fertig }) {
+  const soll = eu.daten.soll || {}, zeilen = T.ergebnis(z), last = z.last === undefined ? soll.last_kg ?? null : z.last
+  const [werte, setWerte] = useState(() => zeilen.map(e => String(e.gespielt)))
+  const [basis] = useState(() => Math.max(0, ...saetze.map(s => s.daten.nr)))
+  const [schreibt, setSchreibt] = useState(false), [fehler, setFehler] = useState(false), sperre = useRef(false)
+  const haenge = werte.map(w => Math.max(0, Math.min(50, Math.round(zahlAus(w) ?? 0)))), summe = haenge.reduce((a, x) => a + x, 0)
+  const von = (k) => zeilen.reduce((a, e) => a + e[k], 0), unterbrochen = von('unterbrochen')
   async function bestaetigen(wert) {
     if (sperre.current) return
-    sperre.current = true; setSchreibt(true); setFehler(null)
+    sperre.current = true; setSchreibt(true); setFehler(false)
     try {
-      if (wert !== 'zu_schwer') {
-        const zeit = new Date().toISOString()
-        for (const [i, e] of zeilen.entries()) {
-          // Mit Intervall: Hänge als Wiederholungen. Ohne Intervall (Halteaufgabe): ein Satz mit Haltezeit, ohne Wiederholungen.
-          if (!werte[i]) continue
-          // Höchstens 100 Sätze; einen Satz, den es mit dieser Kennung schon gibt (anderes Gerät, früherer Versuch), nicht still überschreiben.
-          const nr = basis + e.satz
-          if (nr > 100) continue
-          const id = await satzId(eu.id, nr, e.seite)
-          const da = await holen('satz', id)
-          if (da && !da.geloescht) continue
-          await speichern('satz', id, { einheit_uebung_id: eu.id, nr, seite: e.seite, wiederholungen: griff ? werte[i] : null,
-            last_kg: soll.last_kg ?? null, dauer_s: soll.dauer_s ?? null, strecke_m: null, erledigt_am: zeit })
-        }
+      const zeit = new Date().toISOString(), liste = []
+      if (wert !== 'zu_schwer') for (const [i, e] of zeilen.entries()) {
+        // Einen Satz, den es mit dieser Kennung schon gibt (anderes Gerät, früherer Versuch), nicht still überschreiben.
+        const nr = basis + e.satz
+        if (!haenge[i] || nr > SATZ_MAX) continue
+        const id = await satzId(eu.id, nr, e.seite), da = await holen('satz', id)
+        if (da && !da.geloescht) continue
+        liste.push({ tabelle: 'satz', id, daten: { einheit_uebung_id: eu.id, nr, seite: e.seite, wiederholungen: haenge[i], last_kg: last, dauer_s: soll.dauer_s ?? null, strecke_m: null, erledigt_am: zeit } })
       }
-      await speichern('rueckmeldung', eu.id, { wert, notiz: null })
+      await speichernAlle([...liste, { tabelle: 'rueckmeldung', id: eu.id, daten: { wert, notiz: rueckmeldung?.daten.notiz ?? null } }])
       fertig(true)
-    } catch (e) {
-      setFehler(e); sperre.current = false; setSchreibt(false)
-    }
+    } catch { setFehler(true); sperre.current = false; setSchreibt(false) }
   }
-  return <TimerRahmen phase="ergebnis" signale={signale} fokus="ergebnis" ansage={t(z.status === 'fertig' ? 'timer.fertig' : 'timer.gestoppt')}>
-    <p class="griff-timer-gross-wort" tabIndex={-1}>{t(z.status === 'fertig' ? 'timer.fertig' : 'timer.gestoppt')}</p>
-    <h2>{eu.daten.name}</h2>
-    <p>{t(griff ? 'timer.abgespielt' : 'timer.abgespielt_halten', { g: gespielt, n: geplant })}{unterbrochen ? ' · ' + t('timer.unterbrochen_n', { n: unterbrochen }) : ''}</p>
-    <p class="leise">{t('timer.bestaetigen_text')}</p>
-    <div class="griff-timer-zeilen">{zeilen.map((e, i) => <label key={i} class="feld"><span>{t('timer.satz', { s: e.satz, n: zeilen.at(-1).satz })}{e.seite ? ' · ' + t('timer.seite.' + e.seite) : ''} · {t(griff ? 'timer.haenge_von' : 'timer.halten_von', { n: e.geplant })}</span>
-      <input type="number" inputmode="numeric" min="0" max={griff ? 50 : 1} value={werte[i]} disabled={schreibt} aria-label={t('timer.haenge_satz', { s: e.satz }) + (e.seite ? ' ' + t('timer.seite.' + e.seite) : '')}
-        onInput={ev => { const v = Math.max(0, Math.min(griff ? 50 : 1, Math.round(Number(ev.currentTarget.value) || 0))); setWerte(w => w.map((x, j) => (j === i ? v : x))) }} /></label>)}</div>
-    {rueckmeldung && <p class="leise">{t('timer.rm_vorher', { wert: t('einheit.rm.' + rueckmeldung.daten.wert) })}</p>}
-    <div class="rueckmeldung" role="group" aria-label={t('einheit.rueckmeldung')}>
-      <button class="zweit" disabled={!summe || schreibt} onClick={() => bestaetigen('erledigt')}>{t('einheit.rm.erledigt')}</button>
-      <button class="zweit" disabled={!summe || schreibt} onClick={() => bestaetigen('zu_einfach')}>{t('einheit.rm.zu_einfach')}</button>
-      <button class="zweit" disabled={schreibt} onClick={() => bestaetigen('zu_schwer')}>{t('einheit.rm.zu_schwer')}</button>
-    </div>
-    {fehler && <p class="meldung fehler" role="alert">{t('allgemein.speichern_fehler')}</p>}
-    <p class="leise">{t('timer.zu_schwer_text')}</p>
-    <button class="entfernen breit" disabled={schreibt} onClick={() => { if (confirm(t('timer.verwerfen_frage'))) fertig(true) }}>{t('timer.verwerfen')}</button>
-  </TimerRahmen>
+  const verwerfen = async () => { if (await fragen({ titel: t('timer.verwerfen_titel'), text: t('timer.verwerfen_frage'), ja: t('timer.verwerfen_ja') })) fertig(true) }
+  const wort = t(z.status === 'fertig' ? 'timer.fertig' : 'timer.gestoppt')
+  return <Rahmen phase="ergebnis" name={eu.daten.name} signale={signale} fokus="ergebnis" ansage={wort} wort={wort} stand={[t('timer.abgespielt', { g: von('gespielt'), n: von('geplant') }), last !== null && kilo(last)].filter(Boolean).join(' · ')}
+    texte={[unterbrochen > 0 && t('timer.unterbrochen_n', { n: unterbrochen }), t('timer.bestaetigen_text')]}
+    daumen={<>{fehler && <Hinweis art="fehler">{t('allgemein.speichern_fehler')}</Hinweis>}<button type="button" class="stillknopf" data-verwerfen disabled={schreibt} onClick={verwerfen}>{t('timer.verwerfen')}</button></>}>
+    <ol class="saetze">{zeilen.map((e, i) => <li key={i}><span>{t('einheit.satz_nr', { nr: e.satz })}<small>{[e.seite && t('timer.seite.' + e.seite), t('timer.haenge_von', { n: e.geplant })].filter(Boolean).join(' · ')}</small></span>
+      <label class="satz-feld"><input inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={2} value={werte[i]} disabled={schreibt} aria-label={t('timer.haenge_satz', { s: e.satz }) + (e.seite ? ' ' + t('timer.seite.' + e.seite) : '')}
+        onFocus={ev => ev.currentTarget.select()} onInput={ev => { const v = ev.currentTarget.value.replace(/\D/g, ''); setWerte(w => w.map((x, j) => (j === i ? v : x))) }} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur() }} /><span>{t('einheit.haenge')}</span></label></li>)}</ol>
+    <section class="gruppe-eng"><h2 class="kapitel">{t('einheit.wie_war')}</h2>
+      {rueckmeldung && <p class="leise">{t('timer.rm_vorher', { wert: t('einheit.rm.' + rueckmeldung.daten.wert) })}</p>}
+      <div class="antworten" role="group" aria-label={t('einheit.deine_antwort')}>{ANTWORTEN.filter(([w]) => summe > 0 || w === 'zu_schwer').map(([w, zeichen]) => <button key={w} type="button" data-antwort={w} disabled={schreibt} onClick={() => bestaetigen(w)}><Symbol name={zeichen} /><span><b>{t('einheit.rm.' + w)}</b><small>{t(w === 'zu_schwer' ? 'timer.zu_schwer_text' : 'einheit.folge.' + w)}</small></span></button>)}</div></section>
+  </Rahmen>
 }

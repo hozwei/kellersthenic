@@ -1,227 +1,154 @@
-// Übungsliste (Suche, Filter und Sortierung in uebungsfilter.jsx) und Einzelansicht mit 3D-Ansicht.
+// Übungen: die Liste mit Suche und Filtern (uebungsfilter.jsx) und die Seite einer Übung mit 3D-Ansicht, Ablauf und Aufbau.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { api } from './api.js'
+import { api, ohneServer } from './api.js'
 import { t } from './sprache.js'
-import { Auswahl, Meldung, StatusMarke, muskelGruppe, MuskelMarken, rollbereich, rollOben } from './teile.jsx'
-import { begriffeLesen, indexLesen, uebersichtLesen, uebungDaten } from './offline.js'
-import { alle } from './speicher.js'
+import { Auswahl, Hinweis, Meldung, Symbol } from './teile.jsx'
+import { Abschnitt, Blatt, Buehne, Logo, Posten, Seite, Stufenpunkte, Wahl, ansage, fest, fragen, melden } from './seite.jsx'
+import { indexLesen, uebersichtLesen } from './offline.js'
+import { gemerkteListe, listeAlter, listeHolen, listeVomGeraet, useBegriffe, useUebung, verwandte } from './uebungsdaten.js'
+import { useWert } from './bestand.js'
+import { useZuletzt } from './waehlen.jsx'
+import { ausblendenSetzen, useAusgeblendet, useFavoriten, useNotiz } from './zustand.js'
+import { muskelKurz, tagKurz } from './worte.js'
+import { ortLesen } from './ort.js'
 import { MeinVerlauf } from './auswertung.jsx'
+import { Pruefangaben, Sicher } from './fachpruefung.jsx'
+import { AusblendenBlatt } from './einheit-blaetter.jsx'
+import { Ablauf, Achten, Aufbau, Drei, Stern, TrainierenKnopf, UebungNotizBlatt } from './uebung-teile.jsx'
+import { FilterBlatt, Gesetzte, LISTEN, filterLesen, filterMerken, gesetzt, suche, zuruecksetzen } from './uebungsfilter.jsx'
+import { auswaehlen } from '../../gemeinsam/uebungsliste.js'
 import { einzelquelle } from '../../gemeinsam/quelle.js'
-import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
-import { Pruefangaben } from './fachpruefung.jsx'
-import { FuerMichAusblenden } from './ausgeblendet.jsx'
-import { abfrage, filterLesen, filterMerken, gesetzt, Listenkopf, OHNE_FILTER, suche } from './uebungsfilter.jsx'
-import { passt, sortieren } from '../../gemeinsam/uebungsliste.js'
 
-let begriffeCache = null
-export const begriffe = () => (begriffeCache ??= api('/katalog/begriffe').catch(async e => {
-  begriffeCache = null
-  const b = e.status === 0 ? await begriffeLesen().catch(() => null) : null
-  if (b) return b
-  throw e
-}))
+/** Nach dieser Zeit holt eine Änderung am Filter die Liste im Hintergrund neu; gezeigt wird gleich die vorhandene. */
+const AUFFRISCHEN = 60_000
+/** Antwortet der Server so lange nicht (schlechtes Netz), zeigt die App einstweilen die Liste vom Gerät. */
+const WARTEN = 1000
+const SCHRITT = 60
+/** Wie weit die Liste zuletzt aufgeklappt war: „Zurück“ landet damit wieder an derselben Stelle. */
+let gezeigt = { fuer: '', n: SCHRITT }
 
-/** Ohne Netz: Liste aus der Übersicht auf dem Gerät, bewertet mit dem zuletzt geladenen Stand der eigenen Geräteauswahl. */
-async function offlineListe(filter) {
-  const [u, ix] = await Promise.all([uebersichtLesen(), indexLesen()])
-  if (!u || !ix) return null
-  // Mit Ort: dort verfügbar oder nicht; anderswo Verfügbares zählt als „mit weiteren Geräten“
-  const bewertung = (x) => {
-    const hier = new Set(filter.ort ? x?.verfuegbar_je_ort?.[filter.ort] || [] : x?.verfuegbar || [])
-    const weitere = new Set([...(x?.nicht_gewaehlt || []), ...(x?.verfuegbar || [])])
-    return (id) => (hier.has(id) ? 'verfuegbar' : weitere.has(id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar')
+/** Ganze Liste mit der Bewertung je Ort {orte, zeilen(ort), offline?, einstweilen?}; die vorige steht sofort da und wird aufgefrischt. */
+function useListe(filter) {
+  const [liste, setListe] = useState(gemerkteListe), [fehler, setFehler] = useState(null)
+  const seite = useRef({ offen: true, holt: false })
+  const holen = () => {
+    if (seite.current.holt) return
+    seite.current.holt = true
+    setFehler(null)
+    const uhr = setTimeout(() => listeVomGeraet().then(d => { if (d && seite.current.offen && seite.current.holt) setListe(alt => alt ?? { ...d, offline: false, einstweilen: true }) }).catch(() => {}), WARTEN)
+    listeHolen().catch(async e => { const d = ohneServer(e) ? await listeVomGeraet().catch(() => null) : null; if (d) return d; throw e })
+      .then(d => { if (seite.current.offen) setListe(d) }).catch(e => { if (seite.current.offen) setFehler(e) })
+      .finally(() => { clearTimeout(uhr); seite.current.holt = false })
   }
-  const katalog = bewertung(ix), selbst = bewertung(ix.eigene)
-  // Eigene Übungen: die eigenen vom Gerät, freigegebene aus dem Index (Bewertung des Servers; neue ohne Bewertung gelten als verfügbar).
-  const meine = (await alle('eigene_uebung').catch(() => [])).map(z => ({ id: z.id, mein: true, ...z.daten }))
-  const ids = new Set(meine.map(x => x.id)), bekannt = new Set((ix.eigene?.uebungen || []).map(x => x.id))
-  const eigene = [...meine, ...(ix.eigene?.uebungen || []).filter(x => !ids.has(x.id) && x.status === 'freigegeben').map(x => ({ ...x, mein: false }))]
-    .map(x => ({ ...eigeneUebersicht(x), eigene: { status: x.status, mein: x.mein }, status: bekannt.has(x.id) ? selbst(x.id) : 'verfuegbar', aufbau: false, orte: [] }))
-  const f = { ...filter, q: suche(filter) }
-  const zeilen = [...u.uebungen.map(x => ({ ...x, status: katalog(x.id), aufbau: false, orte: [] })), ...eigene]
-    .filter(x => (filter.status === 'alle' || x.status === filter.status) && passt(x, f))
-  return { orte: ix.orte || [], anzahl: zeilen.length, uebungen: sortieren(zeilen, filter.sortierung, filter.richtung), offline: true }
+  useEffect(() => { seite.current.offen = true; holen(); return () => { seite.current.offen = false } }, [])
+  useEffect(() => { if (!liste || liste.offline || listeAlter() > AUFFRISCHEN) holen() }, [filter])
+  return { liste, fehler }
+}
+
+function Zeile({ u, b, favorit, zuletzt, zeigen }) {
+  const gesucht = (m) => [].concat(zeigen.muskel || []).includes(m) // der gefilterte Muskel steht vorn, sonst fehlte er bei drei Hauptmuskeln
+  const was = [u.eigene ? t(u.eigene.mein ? 'eigene.marke_meine' : 'eigene.marke_installation') : [...new Set([...(u.muskeln_primaer || [])].sort((x, y) => gesucht(y) - gesucht(x)).map(m => muskelKurz(m, b)))].slice(0, 2).join(', '),
+    zeigen.status && u.status !== 'verfuegbar' && t('status.' + u.status), zeigen.technik && u.technik && t('uebung.technik') + ' ' + u.technik,
+    u.ausgeblendet && t('katalog.ausgeblendet'), zuletzt && t('uebungen.zuletzt', { tag: tagKurz(zuletzt) })].filter(Boolean).join(' · ')
+  return <li class="uebung-zeile" data-uebung={u.id}><a href={(u.eigene ? '#eigene/' : '#uebung/') + u.id}><span>{u.name}<small>{u.level ? <Stufenpunkte n={u.level} /> : null}{was}</small></span></a>
+    <Stern id={u.id} name={u.name} an={favorit} /></li>
 }
 
 export function Uebungen() {
-  const [filter, setFilter] = useState(filterLesen)
-  const [offen, setOffen] = useState(false)
-  const [daten, setDaten] = useState(null)
-  const [b, setB] = useState(null)
-  const [fehler, setFehler] = useState(null)
-  const [anzahl, setAnzahl] = useState(60)
-  useEffect(() => { begriffe().then(setB).catch(setFehler) }, [])
+  const [filter, setzeFilter] = useState(filterLesen), [offen, setOffen] = useState(false)
+  const { liste, fehler } = useListe(filter), b = useBegriffe(), favoriten = useFavoriten(), zuletzt = useZuletzt()
+  const fuer = JSON.stringify(filter)
+  const [n, setN] = useState(() => (gezeigt.fuer === fuer ? gezeigt.n : SCHRITT))
+  const setFilter = (f) => { filterMerken(f); setN(SCHRITT); setzeFilter(f) }
+  gezeigt = { fuer, n }
+  // Ein gemerkter Ort kann inzwischen gelöscht sein: ohne ihn weiter
+  useEffect(() => { if (liste && !liste.offline && !liste.einstweilen && filter.ort && !liste.orte.some(o => o.id === filter.ort)) setFilter({ ...filter, ort: '' }) }, [liste, filter])
+  const zeilen = useMemo(() => {
+    const alle = liste?.zeilen(filter.ort)
+    if (!alle || filter.liste === 'alle') return alle
+    if (filter.liste === 'favoriten') return alle.filter(u => favoriten.has(u.id))
+    const je = new Map(alle.map(u => [u.id, u]))
+    return [...zuletzt.keys()].map(id => je.get(id)).filter(Boolean)
+  }, [liste, filter.ort, filter.liste, favoriten, zuletzt])
+  // Favoriten und zuletzt Trainiertes zeigt die App auch, wenn heute ein Gerät fehlt
+  const alles = filter.liste !== 'alle' || filter.status === 'alle'
+  const treffer = useMemo(() => zeilen && auswaehlen(zeilen, { ...filter, q: suche(filter), status: alles ? 'alle' : filter.status }), [zeilen, filter])
+  // Keine Treffer mit den eigenen Geräten: zählen, wie viele es mit weiteren gäbe (Befund 5, „Suche gibt 0 treffer“)
+  const andere = useMemo(() => (!treffer || treffer.length || alles ? 0 : auswaehlen(zeilen, { ...filter, q: suche(filter), status: 'alle' }).length), [treffer])
+  const orte = useMemo(() => (liste?.orte || []).filter(o => o.id), [liste])
+  const zeigen = { status: alles || filter.status !== 'verfuegbar', technik: filter.sortierung === 'technik' || filter.technik.length > 0, muskel: filter.muskel }
+  // Mit gewähltem Muskel: zuerst, wo er die Hauptarbeit macht, dann wo er mitarbeitet
+  const haupt = filter.muskel && treffer ? treffer.filter(u => u.muskeln_primaer.includes(filter.muskel)) : treffer
+  const auch = filter.muskel && treffer ? treffer.filter(u => !u.muskeln_primaer.includes(filter.muskel)) : []
+  const ul = (l) => <ul class="posten">{l.map(u => <Zeile key={u.id} u={u} b={b} favorit={favoriten.has(u.id)} zuletzt={zuletzt.get(u.id)} zeigen={zeigen} />)}</ul>
+  const ort = orte.find(o => o.id === filter.ort)?.name, gefiltert = !!suche(filter) || gesetzt(filter, b, orte).length > 0
+  const unter = liste?.offline ? t('uebungen.offline') : filter.liste !== 'alle' ? t('uebungen.unter.' + filter.liste) : ort && filter.status === 'verfuegbar' ? t('uebungen.unter.ort', { ort }) : t('uebungen.unter.' + filter.status)
+  // Am Ende der Liste kommen die nächsten von selbst; der Knopf bleibt für Tastatur und Vorleseprogramme.
+  const ende = useRef(null)
   useEffect(() => {
-    filterMerken(filter)
-    let aktuell = true // eine spätere Antwort auf einen älteren Filter zählt nicht mehr
-    const zeit = setTimeout(() => {
-      setFehler(null)
-      api('/katalog/uebungen?' + abfrage(filter)).catch(async e => {
-        const d = e.status === 0 ? await offlineListe(filter).catch(() => null) : null
-        if (d) return d
-        // Ein gemerkter Ort kann inzwischen gelöscht sein: ohne ihn weiter statt mit einer Fehlermeldung
-        if (e.status === 404 && filter.ort) { if (aktuell) setFilter({ ...filter, ort: '' }); return null }
-        throw e
-      }).then(d => { if (aktuell && d) { setDaten(d); setAnzahl(60) } }).catch(e => { if (aktuell) setFehler(e) })
-    }, filter.q ? 250 : 0)
-    return () => { aktuell = false; clearTimeout(zeit) }
-  }, [filter])
-  // Keine Treffer mit den eigenen Geräten: zählen, wie viele es mit weiteren Geräten gäbe (Befund 5, „Suche gibt 0 treffer“)
-  const [andere, setAndere] = useState(null)
-  useEffect(() => {
-    setAndere(null)
-    if (!daten || daten.anzahl || daten.offline || filter.status === 'alle') return
-    let aktuell = true
-    api('/katalog/uebungen?' + abfrage({ ...filter, status: 'alle' })).then(d => { if (aktuell) setAndere(d.anzahl || null) }).catch(() => {})
-    return () => { aktuell = false }
-  }, [daten])
-  const orte = useMemo(() => (daten?.orte || []).filter(o => o.id), [daten])
-  const orteNamen = useMemo(() => new Map(orte.map(o => [o.id, o.name])), [orte])
-  const mitTechnik = filter.sortierung === 'technik' || filter.technik.length > 0
-  const gefiltert = suche(filter) || gesetzt(filter, b, orte).length > 0
-  return <>
-    <Listenkopf filter={filter} setFilter={setFilter} b={b} orte={orte} anzahl={daten ? daten.anzahl : null} offen={offen} setOffen={setOffen} />
-    <Meldung fehler={fehler} />
-    {daten?.offline && <p class="meldung hinweis-admin">{t('uebungen.offline')}</p>}
-    {daten && !daten.anzahl && filter.status !== 'alle' && andere > 0 && <div class="karte panel leer-andere"><p>{t(suche(filter) ? 'uebungen.leer_andere_suche' : 'uebungen.leer_andere', { n: andere, q: suche(filter) })}</p>
-      <div class="aktionen"><button class="los" onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.alle_zeigen', { n: andere })}</button><a class="knopf zweit" href="#geraete">{t('nav.geraete')}</a></div></div>}
-    {daten && !daten.anzahl && !andere && (gefiltert
-      ? <div class="karte panel leer-filter"><p>{t('uebungen.leer_filter')}</p><div class="aktionen"><button class="zweit" onClick={() => setFilter({ ...filter, ...OHNE_FILTER, q: '' })}>{t('uebungen.filter_zuruecksetzen')}</button></div></div>
-      : filter.status === 'verfuegbar' && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>)}
-    <ul class="liste">{daten?.uebungen.slice(0, anzahl).map(u => <li key={u.id} class="karte uebung">
-      {/* Stufe als farbige Plakette (1 Mint bis 5 Pink); der Text darunter nennt sie für Vorleseprogramme */}
-      <span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span>
-      <div class="uebung-text">
-      <a href={(u.eigene ? '#eigene/' : '#uebung/') + u.id}><strong>{u.name}</strong></a>
-      <div class="leise">{u.eigene ? t(u.eigene.mein ? 'eigene.marke_meine' : 'eigene.marke_installation') : u.grunduebung}{u.variante ? ' · ' + u.variante : ''}<span class="nur-vorleser"> · {t('uebungen.stufe', { n: u.level ?? '–' })}</span></div>
-      <div class="marken">
-        {u.orte.length > 1 ? u.orte.filter(o => o.status === u.status).map(o => <span key={o.ort_id} class="marke-klein">{orteNamen.get(o.ort_id)}</span>) : null}
-        {/* Der Umfang steht schon über der Liste; an der Übung nur, wenn er sich unterscheiden kann oder ein Aufbau nötig ist */}
-        {(filter.status === 'alle' || u.aufbau) && <StatusMarke status={u.status} aufbau={u.aufbau} />}
-        {u.animation && <span class="marke-klein drei-marke">{t('uebungen.3d')}</span>}
-        {mitTechnik && <span class="marke-klein">{t('uebung.technik')} {u.technik ?? '–'}</span>}
-        {u.eigene && <span class="marke-klein eigene-marke">{t('eigene.marke')}{u.eigene.mein && u.eigene.status !== 'freigegeben' ? ' · ' + t('eigene.status.' + u.eigene.status) : ''}</span>}
-        {u.ausgeblendet && <span class="marke-klein warn">{t('katalog.ausgeblendet')}</span>}
-        {u.angepasst && <span class="marke-klein">{t('katalog.angepasst')}</span>}
-        {b && u.muskeln_primaer.slice(0, 3).map(m => <span key={m} class="marke-klein muskel" data-gruppe={muskelGruppe(m)}>{b.muskeln[m] || m}</span>)}
-      </div>
-      </div>
-    </li>)}</ul>
-    {daten && daten.uebungen.length > anzahl && <button class="zweit breit" onClick={() => setAnzahl(anzahl + 100)}>{t('uebungen.mehr')}</button>}
-    {/* Am Ende der Liste statt im Kopf: gezeigt wird, was mit den eigenen Geräten geht */}
-    {daten?.anzahl > 0 && daten.anzahl <= anzahl && filter.status === 'verfuegbar' && <p class="leise listenende">{t('uebungen.ende')} <button type="button" class="textlink" onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.ende_alle')}</button></p>}
-  </>
+    if (!ende.current || !('IntersectionObserver' in window)) return
+    const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setN(alt => alt + SCHRITT) }, { rootMargin: '600px' })
+    o.observe(ende.current)
+    return () => o.disconnect()
+  }, [n, treffer])
+  const kopf = <><Logo /><h1 class="nur-vorleser">{t('nav.uebungen')}</h1><label class="sucher"><Symbol name="suche" />
+    <input type="search" enterKeyHint="search" autoComplete="off" value={filter.q} maxLength={80} aria-label={t('uebungen.suche_name')} placeholder={t('uebungen.suche_platz')} onInput={e => setFilter({ ...filter, q: e.currentTarget.value })}
+      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} /></label></>
+  return <Seite titel={t('nav.uebungen')} kopf={kopf}>
+    <Buehne>
+      <div class="wahl-zeile"><Wahl name="liste" legende={t('uebungen.liste')} werte={LISTEN.map(k => [k, t('uebungen.liste.' + k)])} wert={filter.liste} setzen={k => setFilter({ ...filter, liste: k })} />
+        <button type="button" class="nebenknopf nebenknopf-rund" aria-label={t('uebungen.filter_knopf')} aria-haspopup="dialog" data-filter onClick={() => setOffen(true)}><Symbol name="filter" /></button></div>
+      <Gesetzte filter={filter} setFilter={setFilter} b={b} orte={orte} />
+    </Buehne>
+    <div class="weiteres">
+      {fehler && !treffer && <Hinweis art={ohneServer(fehler) ? 'netz' : 'fehler'}>{fehler.message}</Hinweis>}
+      {!treffer && !fehler && <p class="laden">{t('allgemein.laedt')}</p>}
+      {treffer && <section class="gruppe-eng"><div><h2 class="kapitel" aria-live="polite">{t(treffer.length === 1 ? 'uebungen.eine' : 'uebungen.anzahl', { n: treffer.length })}</h2>
+        {treffer.length > 0 && <p class="leise klein">{unter}</p>}</div>
+        {!treffer.length && <>
+          <p>{andere ? t(suche(filter) ? 'uebungen.leer_andere_suche' : 'uebungen.leer_andere', { n: andere, q: suche(filter) }) : filter.liste !== 'alle' && !zeilen.length ? t('uebungen.leer.' + filter.liste) : gefiltert ? t('uebungen.leer_filter') : t('uebungen.leer')}</p>
+          {(andere > 0 || gefiltert || filter.liste === 'alle') && <div class="paar">
+            {andere > 0 && <button type="button" class="nebenknopf" data-ohne-geraete onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.alle_zeigen', { n: andere })}</button>}
+            {gefiltert && zeilen.length > 0 && <button type="button" class="nebenknopf" onClick={() => setFilter({ ...zuruecksetzen(filter), q: '' })}>{t('uebungen.filter_zuruecksetzen')}</button>}
+            {filter.liste === 'alle' && <a class="nebenknopf" href="#geraete">{t('nav.geraete')}</a>}</div>}</>}
+        {haupt?.length > 0 && ul(haupt.slice(0, n))}</section>}
+      {auch.length > 0 && n >= haupt.length && <Abschnitt titel={t('uebungen.auch')}>{ul(auch.slice(0, n - haupt.length || SCHRITT))}</Abschnitt>}
+      {treffer?.length > n && <button type="button" class="nebenknopf" ref={ende} onClick={() => setN(n + SCHRITT)}>{t('uebungen.mehr')}</button>}
+      {treffer?.length > 0 && treffer.length <= n && filter.liste === 'alle' && filter.status === 'verfuegbar' && <p class="leise klein">{t('uebungen.ende')} <button type="button" class="textknopf" onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.ende_alle')}</button></p>}
+    </div>
+    {offen && <FilterBlatt filter={filter} setFilter={setFilter} b={b} orte={orte} anzahl={treffer ? treffer.length : null} zu={() => setOffen(false)} />}
+  </Seite>
 }
 
-/**
- * 3D-Ansicht im Rahmen (/3d/). Die Animation zeigt die Atmung der Ausführung animation.atmung; deren Phasen gibt die
- * App mit (postMessage, nur gleicher Ursprung), damit angepasste Texte der Installation gelten. Ohne Netz kommen sie aus
- * dem Block auf dem Gerät; fehlen sie, zeigt die Ansicht den mitgelieferten Text.
- * Der Rahmen ist so hoch wie sein Inhalt (ks-hoehe), es gibt kein inneres Scrollen. Die Ansicht meldet die laufende
- * Phase (ks-phase, für den Ablauf) und Stellen zum Hinscrollen (ks-zeigen); springen() setzt die Animation auf eine Phase.
- */
-const KATALOG_ID = /^UEB-\d{6}(-A\d{2})?$/
-const ATEMART = ['ein', 'aus', 'neutral']
-function Drei({ animation, id, phasen, beiPhase, steuerung, folgt }) {
-  const rahmen = useRef(null)
-  const [hoehe, setHoehe] = useState(0)
-  const quelle = animation.atmung && KATALOG_ID.test(animation.atmung) ? animation.atmung : null
-  useEffect(() => {
-    let aus = false, texte = null
-    const fenster = () => rahmen.current?.contentWindow
-    const senden = () => { const w = fenster(); if (w && texte) w.postMessage({ art: 'ks-atmung', katalog: quelle, phasen: texte }, location.origin) }
-    const hoeren = (e) => {
-      if (e.origin !== location.origin || !e.source || e.source !== fenster()) return
-      const d = e.data
-      if (!d || typeof d.art !== 'string') return
-      if (d.art === 'ks-hoehe' && Number.isFinite(d.hoehe)) {
-        setHoehe(Math.min(20000, Math.max(200, Math.round(d.hoehe))))
-        if (!fensterGemeldet) fensterMelden()
-      } else if (d.art === 'ks-phase') beiPhase?.(quelle && d.katalog === quelle && Number.isInteger(d.nr) ? { nr: d.nr, art: ATEMART.includes(d.art_atmung) ? d.art_atmung : null } : null)
-      else if (d.art === 'ks-uebung' && folgt && KATALOG_ID.test(d.katalog || '') && d.katalog !== id) {
-        // Griffwechsel in der Ansicht: auf die Seite dieser Ausführung wechseln, ohne nach oben zu scrollen.
-        history.pushState({ ohneScroll: true }, '', '#uebung/' + d.katalog)
-        dispatchEvent(new HashChangeEvent('hashchange'))
-      }
-      else if (d.art === 'ks-zeigen' && Number.isFinite(d.y)) {
-        const oben = rollOben(rahmen.current) + d.y - 12
-        rollbereich().scrollTo({ top: Math.max(0, oben), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-      } else if (d.art === 'ks-bereit' && quelle && d.katalog === quelle) senden()
-    }
-    addEventListener('message', hoeren)
-    // Fensterhöhe an die Ansicht: sie begrenzt damit die Szene (der Rahmen selbst ist so hoch wie sein Inhalt). Gemeldet beim
-    // Laden, bei der ersten Höhe aus der Ansicht und bei jeder Größenänderung.
-    let fensterGemeldet = false
-    const fensterMelden = () => { const w = fenster(); if (w) { fensterGemeldet = true; w.postMessage({ art: 'ks-fenster', hoehe: innerHeight }, location.origin) } }
-    rahmen.current?.addEventListener('load', fensterMelden)
-    addEventListener('resize', fensterMelden)
-    if (steuerung) steuerung.current = {
-      // Tipp auf eine Phase im Ablauf: Animation dort anhalten und, falls nötig, zur Szene scrollen.
-      springen(nr) {
-        const w = fenster()
-        if (!w || !quelle) return
-        w.postMessage({ art: 'ks-springen', katalog: quelle, nr }, location.origin)
-        const r = rahmen.current.getBoundingClientRect()
-        if (r.top < 0 || r.top > innerHeight * 0.5) rollbereich().scrollTo({ top: Math.max(0, rollOben(rahmen.current) - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-      }
-    }
-    if (quelle) {
-      const holen = quelle === id ? Promise.resolve(phasen)
-        : api('/katalog/uebungen/' + encodeURIComponent(quelle)).then(d => d.uebung?.phasen)
-          .catch(async e => e.status === 0 ? (await uebungDaten(quelle).catch(() => null))?.daten?.phasen : null)
-      holen.then(p => {
-        if (aus || !Array.isArray(p)) return
-        texte = p.map(x => ({ nr: x.nr, phase: x.phase, atmung: x.atmung }))
-        senden()
-      }).catch(() => {})
-    }
-    return () => { aus = true; removeEventListener('message', hoeren); removeEventListener('resize', fensterMelden); rahmen.current?.removeEventListener('load', fensterMelden); if (steuerung) steuerung.current = null }
-  }, [quelle, id, phasen, folgt])
-  const anker = 'uebung=' + encodeURIComponent(animation.id) + (quelle ? '&katalog=' + quelle : '')
-  return <section class="drei">
-    <iframe ref={rahmen} title={t('uebung.3d_titel')} src={'/3d/index.html#' + anker} loading="lazy" referrerpolicy="same-origin" allow="fullscreen"
-      style={hoehe ? { height: hoehe + 'px' } : undefined} class={hoehe ? 'bereit' : undefined} />
-    {!animation.genau && <p class="leise klein">{t('uebung.3d_beispiel')}</p>}
-  </section>
-}
-
+// ---- Eine Übung ----
 const FELDER = ['name', 'voraussetzung', 'start', 'wechselkriterium']
-
-function Anpassen({ id, d, neu }) {
+/** Texte und Stufen für diese Installation ändern oder die Übung für alle ausblenden (nur Verwalter). */
+function AnpassenBlatt({ id, d, neu, zu }) {
   const a = d.anpassung?.daten || {}
   const [werte, setWerte] = useState(() => Object.fromEntries([...FELDER, 'level', 'technik'].map(f => [f, a[f] ?? ''])))
   const [fehler, setFehler] = useState(null)
-  const [ok, setOk] = useState(null)
-  async function tun(fn, text) { setFehler(null); setOk(null); try { await fn(); setOk(text); neu() } catch (e) { setFehler(e) } }
-  const speichern = (ev) => {
-    ev.preventDefault()
+  const tun = async (fn, schliessen) => { setFehler(null); try { await fn(); neu(); schliessen(); melden(t('katalog.gespeichert')) } catch (e) { setFehler(e) } }
+  const speichern = (schliessen) => {
     // Felder der Anpassung, die das Formular nicht zeigt (dos, donts, stufen, training …), bleiben erhalten.
     const daten = Object.fromEntries(Object.entries(a).filter(([f]) => !FELDER.includes(f) && f !== 'level' && f !== 'technik'))
     for (const f of FELDER) if (werte[f].trim()) daten[f] = werte[f].trim()
     for (const f of ['level', 'technik']) if (werte[f]) daten[f] = Number(werte[f])
-    tun(() => api('/katalog/anpassungen/' + id, { methode: 'PUT', daten: { daten } }), t('katalog.gespeichert'))
+    return tun(() => api('/katalog/anpassungen/' + id, { methode: 'PUT', daten: { daten } }), schliessen)
   }
-  return <section class="karte">
-    <h2>{t('katalog.anpassen')}</h2>
-    <p class="leise">{t('katalog.anpassen_hinweis')}</p>
-    <Meldung fehler={fehler} ok={ok} />
-    <div class="aktionen">
-      <button class="zweit" onClick={() => tun(() => api('/katalog/anpassungen/' + id, { methode: 'PUT', daten: { ausgeblendet: !d.ausgeblendet } }), t('katalog.gespeichert'))}>
-        {t(d.ausgeblendet ? 'katalog.einblenden' : 'katalog.ausblenden')}</button>
-      {d.anpassung && <button class="entfernen" onClick={() => confirm(t('katalog.zuruecksetzen_frage')) && tun(() => api('/katalog/anpassungen/' + id, { methode: 'DELETE' }), t('katalog.gespeichert'))}>
-        {t('katalog.zuruecksetzen')}</button>}
-    </div>
-    {d.konflikt ? <p class="meldung fehler">{t('katalog.konflikt_offen')} <a href="#katalog">{t('nav.katalog')}</a></p> : <form onSubmit={speichern}>
-      {FELDER.map(f => <label key={f} class="feld"><span>{t('katalog.feld.' + f)}</span>
-        <textarea rows={f === 'name' ? 1 : 3} maxLength={f === 'name' ? 120 : 2000} placeholder={d.mitgeliefert?.[f] ?? d.uebung[f] ?? ''} value={werte[f]}
-          onInput={e => setWerte({ ...werte, [f]: e.currentTarget.value })} /></label>)}
-      <div class="raster">
-        {['level', 'technik'].map(f => <Auswahl key={f} label={t('katalog.feld.' + f)} wert={String(werte[f])} setzen={v => setWerte({ ...werte, [f]: v })}
-          optionen={[['', t('katalog.wie_mitgeliefert', { wert: (d.mitgeliefert ?? d.uebung)[f] ?? '–' })], ...[1, 2, 3, 4, 5].map(n => [String(n), String(n)])]} />)}
-      </div>
-      <button class="los">{t('katalog.speichern')}</button>
-    </form>}
-  </section>
+  return <Blatt titel={t('katalog.anpassen')} zu={zu} fuss={d.konflikt ? undefined : (schliessen) => <button type="button" class="hauptknopf" onClick={() => speichern(schliessen)}>{t('katalog.speichern')}</button>}>
+    {(schliessen) => <>
+      <p class="leise">{t('katalog.anpassen_hinweis')}</p>
+      <Meldung fehler={fehler} />
+      {d.konflikt ? <Hinweis art="fehler">{t('katalog.konflikt_offen')} <a href="#katalog">{t('nav.katalog')}</a></Hinweis> : <>
+        {FELDER.map(f => <label key={f} class="feld"><span>{t('katalog.feld.' + f)}</span>
+          <textarea rows={f === 'name' ? 1 : 3} maxLength={f === 'name' ? 120 : 2000} placeholder={d.mitgeliefert?.[f] ?? d.uebung[f] ?? ''} value={werte[f]} onInput={e => setWerte({ ...werte, [f]: e.currentTarget.value })} /></label>)}
+        <div class="felder">{['level', 'technik'].map(f => <Auswahl key={f} label={t('katalog.feld.' + f)} wert={String(werte[f])} setzen={v => setWerte({ ...werte, [f]: v })}
+          optionen={[['', t('katalog.wie_mitgeliefert', { wert: (d.mitgeliefert ?? d.uebung)[f] ?? '–' })], ...[1, 2, 3, 4, 5].map(x => [String(x), String(x)])]} />)}</div></>}
+      <div class="paar">
+        <button type="button" class="nebenknopf" onClick={() => tun(() => api('/katalog/anpassungen/' + id, { methode: 'PUT', daten: { ausgeblendet: !d.ausgeblendet } }), schliessen)}>{t(d.ausgeblendet ? 'katalog.einblenden' : 'katalog.ausblenden')}</button>
+        {d.anpassung && <button type="button" class="nebenknopf gefahr" onClick={async () => { if (await fragen({ titel: t('katalog.zuruecksetzen'), text: t('katalog.zuruecksetzen_frage'), ja: t('katalog.zuruecksetzen'), gefahr: true })) tun(() => api('/katalog/anpassungen/' + id, { methode: 'DELETE' }), schliessen) }}>{t('katalog.zuruecksetzen')}</button>}
+      </div></>}
+  </Blatt>
 }
 
 /** Quelle als Dank, nur wenn sie zu genau dieser Ausführung etwas Eigenes beigetragen hat (gemeinsam/quelle.js). */
@@ -229,7 +156,7 @@ function Einzelquelle({ u }) {
   const q = einzelquelle(u)
   if (!q) return null
   const werk = q.werk || q.anbieter
-  return <section class="karte" data-einzelquelle>
+  return <section class="gruppe-eng" data-einzelquelle>
     <h3>{t('quelle.titel')}</h3>
     <p class="leise klein">{t('quelle.dank')}</p>
     <p>{q.url ? <a href={q.url} target="_blank" rel="noopener noreferrer">{werk}</a> : <strong>{werk}</strong>}
@@ -239,74 +166,72 @@ function Einzelquelle({ u }) {
   </section>
 }
 
+/** Orte mit ihren Geräten: „Keller: mit deinen Geräten möglich“; am einzigen Ort ohne Namen. */
+function Orte({ id, d, ix, b }) {
+  const namen = new Map((ix?.orte || []).map(o => [o.id, o.name]))
+  const l = d.orte.length ? d.orte.map(o => ({ ort: namen.get(o.ort_id), status: o.status, fehlt: o.fehlt }))
+    : (ix?.orte || []).map(o => ({ ort: o.name, status: ix.verfuegbar_je_ort?.[o.id]?.includes(id) ? 'verfuegbar' : (ix.nicht_gewaehlt || []).includes(id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar', fehlt: [] }))
+  return l.length > 0 && <dl class="kennzeilen" data-orte>{l.map((o, i) => <div key={i}><dt>{o.ort || t('uebung.verfuegbar')}</dt><dd>{t('status.' + o.status)}{o.fehlt?.length ? ': ' + o.fehlt.map(f => b?.funktionen[f] || f).join(', ') : ''}</dd></div>)}</dl>
+}
+
+const GRUPPEN = ['leichter', 'aehnlich', 'schwerer']
+/** Der Weg zur nächsten Ausführung derselben Grundübung. */
+function Verwandte({ id }) {
+  const u = useWert(uebersichtLesen), ix = useWert(indexLesen)
+  const g = useMemo(() => { const x = u?.uebungen.find(y => y.id === id); return x && ix ? verwandte(x, u.uebungen, new Set(ix.verfuegbar)) : null }, [u, ix, id])
+  if (!g || !GRUPPEN.some(k => g[k].length)) return null
+  return <Abschnitt titel={t('uebung.verwandte')} data-verwandte>{GRUPPEN.map(k => g[k].length > 0 && <div key={k} class="gruppe-eng"><h3>{t('uebung.' + k)}</h3>
+    <ul class="posten">{g[k].map(x => <li key={x.id} class="uebung-zeile"><a href={'#uebung/' + x.id}><span>{x.name}<small>{x.level ? <Stufenpunkte n={x.level} /> : null}{x.variante}</small></span><Symbol name="weiter" klasse="symbol-weiter" /></a></li>)}</ul></div>)}</Abschnitt>
+}
+
 export function Uebung({ id, ich }) {
-  const [d, setD] = useState(null)
-  const [b, setB] = useState(null)
-  const [orte, setOrte] = useState(new Map())
-  const [fehler, setFehler] = useState(null)
-  const [phase, setPhase] = useState(null)
-  const steuerung = useRef(null)
-  const laden = () => api('/katalog/uebungen/' + encodeURIComponent(id)).then(setD).catch(async e => {
-    // Ohne Netz aus dem Block auf dem Gerät (vorher geladen oder im Cache des Service Workers).
-    const o = e.status === 0 ? await uebungDaten(id).catch(() => null) : null
-    if (o?.daten) setD({ uebung: o.daten, orte: [], animation: o.zeile.animation, version: o.daten.version, pruefsumme: '', konflikt: false, ausgeblendet: false, offline: true })
-    else setFehler(e)
-  })
-  useEffect(() => {
-    setPhase(null)
-    laden(); begriffe().then(setB).catch(() => {})
-    api('/geraete').then(g => setOrte(new Map(g.orte.map(o => [o.id, o.name])))).catch(() => {})
-  }, [id])
-  if (fehler) return <><a class="zurueck" href="#uebungen">‹ {t('uebung.zurueck')}</a><Meldung fehler={fehler} /></>
-  if (!d) return <p>{t('allgemein.laedt')}</p>
-  const u = d.uebung
+  const { d, fehler, neu } = useUebung(id), b = useBegriffe(), ix = useWert(indexLesen), notiz = useNotiz(id), aus = useAusgeblendet(), favoriten = useFavoriten()
+  const [phase, setPhase] = useState(null), [blatt, setBlatt] = useState(null), steuerung = useRef(null)
+  // Die Seite bleibt beim Wechsel der Übung stehen (main.jsx): Phase und Blatt gehören zur vorigen.
+  useEffect(() => { setPhase(null); setBlatt(null) }, [id])
+  const zurueck = history.state?.von || 'uebungen', zu = () => setBlatt(null)
+  if (!d) return <Seite titel={t('uebung.details')} zurueck={zurueck}><Buehne><h1 class="ansage">{t(fehler && !ohneServer(fehler) ? 'uebung.fehlt' : 'uebung.details')}</h1></Buehne><div class="weiteres">
+    {fehler ? <><Hinweis art={ohneServer(fehler) ? 'netz' : 'fehler'}>{ohneServer(fehler) ? t('uebung.nicht_da') : fehler.message}</Hinweis><p><button type="button" class="nebenknopf" onClick={neu}>{t('allgemein.nochmal')}</button></p></> : <p class="laden">{t('allgemein.laedt')}</p>}</div></Seite>
+  const u = d.uebung, uid = u.id ?? id, name = u.name, muskel = (l) => (l || []).map(m => b?.muskeln[m] || m).join(', ')
   // Der Ablauf folgt der Animation nur, wenn sie die Phasen genau dieser Ausführung zeigt (Atmung derselben Katalog-ID).
-  const folgt = d.animation && d.animation.atmung === (u.id ?? id)
-  const kopf = [u.ordnung?.grunduebung, u.ordnung?.variante, t('uebung.stufe') + ' ' + (u.level ?? '–'), t('uebung.technik') + ' ' + (u.technik ?? '–')].filter(Boolean).join(' · ')
-  return <article class="uebung-seite">
-    <a class="zurueck" href="#uebungen">‹ {t('uebung.zurueck')}</a>
-    <div class="titel-zeile"><span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span><h2 class="titel">{u.name}</h2></div>
-    <p class="leise">{kopf}</p>
-    <div class="marken">{d.orte.map(o => <span key={o.ort_id ?? 'x'} class={'marke-klein status-' + o.status}>{o.ort_id ? orte.get(o.ort_id) + ': ' : ''}{t('status.' + o.status)}
-      {o.fehlt?.length ? ' (' + o.fehlt.map(f => b?.funktionen[f] || f).join(', ') + ')' : ''}</span>)}</div>
-    {d.animation && <Drei animation={d.animation} id={u.id ?? id} phasen={u.phasen} beiPhase={setPhase} steuerung={steuerung} folgt={folgt} />}
-    <div class="spalten">
-      <section class="karte ablauf">
-        <h3>{t('uebung.ablauf')}</h3>
-        {u.start && <p><strong>{t('uebung.start')}</strong> {u.start}</p>}
-        <ol class="schritte">{(u.phasen || []).map(p => {
-          const jetzt = folgt && phase?.nr === p.nr
-          const inhalt = <><span class="nr" aria-hidden="true">{p.nr}</span><span class="text"><strong>{p.phase}</strong>{p.bewegung ? ' · ' + p.bewegung : ''}
-            {(p.atmung || p.tempo) && <small>{p.atmung && <span class="atmung">{t('uebung.atmung')} {p.atmung}</span>}{p.atmung && p.tempo ? ' · ' : ''}{p.tempo}</small>}</span></>
-          return <li key={p.nr} class={jetzt ? 'jetzt' : undefined} data-art={jetzt ? phase.art || undefined : undefined} aria-current={jetzt ? 'step' : undefined}>
-            {folgt ? <button class="schritt" onClick={() => steuerung.current?.springen(p.nr)} title={t('uebung.springen', { nr: p.nr, phase: p.phase })}>{inhalt}</button>
-              : <div class="schritt">{inhalt}</div>}
-          </li>
-        })}</ol>
-        {u.dos?.length ? <><h4>{t('uebung.dos')}</h4><ul>{u.dos.map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
-        {u.donts?.length ? <><h4>{t('uebung.donts')}</h4><ul>{u.donts.map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
-        {u.stufen?.length ? <><h4>{t('uebung.stufen')}</h4><ol>{u.stufen.map((x, i) => <li key={i}>{x}</li>)}</ol></> : null}
-        {u.wechselkriterium && <p class="leise">{u.wechselkriterium}</p>}
-      </section>
-      <div class="spalte">
-        <section class="karte">
-          <h3>{t('uebung.details')}</h3>
-          <p class="muskel-zeile"><strong>{t('uebung.muskeln_primaer')}</strong> <MuskelMarken liste={u.muskeln?.primaer} namen={b?.muskeln} /></p>
-          {u.muskeln?.sekundaer?.length ? <p class="muskel-zeile"><strong>{t('uebung.muskeln_sekundaer')}</strong> <MuskelMarken liste={u.muskeln.sekundaer} namen={b?.muskeln} /></p> : null}
-          {u.seite && <p><strong>{t('uebung.ausfuehrung')}:</strong> {u.seite}</p>}
-          {u.voraussetzung && <p><strong>{t('uebung.voraussetzung')}</strong> {u.voraussetzung}</p>}
-          {u.umgebung?.platz && <p><strong>{t('uebung.platz')}</strong> {u.umgebung.platz}</p>}
-          <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p>
-        </section>
+  const folgt = !!d.animation && d.animation.atmung === uid
+  const grundId = u.ordnung?.grund_id, grund = u.ordnung?.grunduebung, familieWeg = !!grundId && aus.has(grundId), weg = aus.has(uid) || familieWeg
+  return <Seite titel={t('uebung.details')} fenster={name} zurueck={zurueck} rechts={<Stern id={uid} name={name} an={favoriten.has(uid)} />}>
+    <Buehne>
+      <h1 class={ansage(name)}>{name}</h1>
+      <p class="leise uebung-kurz">{u.level ? <Stufenpunkte n={u.level} /> : null}<span>{fest(muskel(u.muskeln?.primaer))}</span></p>
+      {d.animation && <Drei animation={d.animation} id={uid} phasen={u.phasen} beiPhase={setPhase} steuerung={steuerung} folgt={folgt} />}
+    </Buehne>
+    <TrainierenKnopf quelle="katalog" id={uid} name={name} ort_id={ortLesen()} texte={b?.auflagen} />
+    <div class="weiteres weiteres-zwei" data-uebung-seite={uid}>
+      {weg && <Hinweis>{t(familieWeg ? 'einheiten.ausgeblendet.ist_familie' : 'einheiten.ausgeblendet.ist', { name: grund || grundId })} <button type="button" class="textknopf" onClick={async () => { await ausblendenSetzen(uid, false); if (grundId) await ausblendenSetzen(grundId, false) }}>{t('einheiten.ausgeblendet.einblenden')}</button></Hinweis>}
+      <Abschnitt titel={t('uebung.ablauf')} klasse="spalte-lang"><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} />
+        {u.stufen?.length > 0 && <><h3>{t('uebung.stufen')}</h3><ol class="zahlen">{u.stufen.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
+        {u.wechselkriterium && <p class="leise">{u.wechselkriterium}</p>}</Abschnitt>
+      <Achten u={u} />
+      <Aufbau u={u}><Orte id={uid} d={d} ix={ix} b={b} /></Aufbau>
+      <Sicher u={u} />
+      <Verwandte id={uid} />
+      <div class="gruppe-eng">
+        <MeinVerlauf quelle="katalog" uebungId={id} />
+        <details><summary>{t('uebung.muskeln')}</summary><div class="auf-inhalt">
+          <dl class="kennzeilen">
+            <div><dt>{t('uebung.muskeln_primaer')}</dt><dd>{muskel(u.muskeln?.primaer) || '–'}</dd></div>
+            {u.muskeln?.sekundaer?.length ? <div><dt>{t('uebung.muskeln_sekundaer')}</dt><dd>{muskel(u.muskeln.sekundaer)}</dd></div> : null}
+            {u.seite && <div><dt>{t('uebung.ausfuehrung')}</dt><dd>{u.seite}</dd></div>}
+            {grund && <div><dt>{t('uebung.grunduebung')}</dt><dd>{[grund, u.ordnung?.variante].filter(Boolean).join(' · ')}</dd></div>}
+            <div><dt>{t('uebung.technik')}</dt><dd>{u.technik ? t('uebung.stufe_von', { n: u.technik }) : '–'}</dd></div>
+          </dl>
+          <Einzelquelle u={u} />
+          <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p></div></details>
         <Pruefangaben u={u} />
-        <Einzelquelle u={u} />
-        {u.sicherheit?.abbruch && <section class="karte"><h3>{t('uebung.sicherheit')}</h3><p>{u.sicherheit.abbruch}</p>
-          {u.sicherheit.allgemein && <p class="leise">{u.sicherheit.allgemein}</p>}</section>}
+        <ul class="posten">
+          <Posten tun={() => setBlatt(<UebungNotizBlatt id={uid} name={name} zu={zu} />)} titel={t('uebung.notiz')} zusatz={notiz || undefined} data-notiz />
+          {!weg && <Posten tun={() => setBlatt(<AusblendenBlatt zeile={{ id: uid, name, grund_id: grundId, grunduebung: grund }} zu={zu} />)} titel={t('einheiten.ausgeblendet.fuer_mich')} data-fuer-mich />}
+          {ich.rolle === 'admin' && !d.offline && <Posten tun={() => setBlatt(<AnpassenBlatt id={id} d={d} neu={neu} zu={zu} />)} titel={t('katalog.anpassen')} zusatz={t('mehr.nur_admin')} data-anpassen />}
+        </ul>
       </div>
     </div>
-    <MeinVerlauf quelle="katalog" uebungId={id} />
-    {/^UEB-/.test(u.id ?? id) && <FuerMichAusblenden id={u.id ?? id} grundId={u.ordnung?.grund_id} grunduebung={u.ordnung?.grunduebung} />}
-    {d.offline && <p class="leise">{t('uebung.offline')}</p>}
-    {ich.rolle === 'admin' && !d.offline && <Anpassen key={d.pruefsumme + JSON.stringify(d.anpassung)} id={id} d={d} neu={laden} />}
-  </article>
+    {blatt}
+  </Seite>
 }

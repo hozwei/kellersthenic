@@ -1,12 +1,16 @@
+import {druckorte} from './lastwechsel.mjs'
+import {ballensohlen} from './sohlenbogen.mjs'
 import {pruefeRueckspruenge,pruefeAuswahl,pruefeMuskelfarben,pruefePolster} from './schichttest.mjs'
 import {grundhaltungen,studien,posen} from './posen.mjs'
-import {konturprobe,bodenprobe} from './koerpertest.mjs'
+import {pruefeKniedruck,konturprobe,bodenprobe,vierAuflage,lageAuflage,liegeAuflage} from './koerpertest.mjs'
 import {atlasLesen} from './skelett.mjs'
 import {innenprobe} from './innentest.mjs'
 import {haltungen} from './haltung.mjs'
 import {spannung} from './gewebe.mjs'
-import {Worker,workerData} from 'node:worker_threads'
+import {Worker,workerData,parentPort,threadId} from 'node:worker_threads'
 import {availableParallelism,freemem} from 'node:os'
+import {createHash} from 'node:crypto'
+import {readFileSync,existsSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 import {Netz} from './kollision.mjs'
 import {anschluesse} from './verbindungen.mjs'
 import {pruefeGeometrie,pruefeStandpunkt,pruefeGelenkbahnen,zeitpunkte} from './bewegungstest.mjs'
@@ -48,7 +52,7 @@ for(const [id,u] of Object.entries(uebungen)){
   assert.equal(stufen.find(s=>s.stufe===u.bank.stufe)?.neigung,u.bank.neigung,u.id+' · Bankwinkel')
 }
 const muskeln = await json('muskeln')
-if(!workerData?.szene)pruefeAuswahl(await lese('index.html'))
+if(!workerData)pruefeAuswahl(await lese('index.html'))
 const svg = await lese('muskelkarte.svg')
 const ids = [...svg.matchAll(/data-muscle="([^"]+)"/g)].map(t=>t[1])
 assert.deepEqual(new Set(ids),new Set(Object.keys(muskeln)))
@@ -63,7 +67,9 @@ assert.deepEqual(new Set(dateien),new Set(modelle.map(m=>m.id+'.glb')))
 const pruefe = (ist,soll,id) => assert(Math.abs(ist-soll)<0.0001,id+' · '+ist+' ≠ '+soll)
 // Erst alle montierten Bauteile prüfen. Unabhängige Szenen können
 // danach mit derselben geprüften Menge von Verbindungen parallel laufen.
-const aufgaben=workerData?.szene?[workerData.szene]:modelle.filter(m=>!m.uebung)
+// Ein Posenfaden prüft nur die ihm zugeteilten
+// Bewegungsstudien einer Figur. Alles Übrige bleibt beim Hauptfaden.
+const aufgaben=workerData?.szene?[workerData.szene]:workerData?.figurTeil?modelle.filter(m=>m.id===workerData.figurTeil.id):modelle.filter(m=>!m.uebung)
 for(const {id,masse,uebung} of aufgaben){
   const daten = await fs.readFile(basis+'Modelle/'+id+'.glb')
   const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(daten).buffer,'')
@@ -159,33 +165,63 @@ for(const {id,masse,uebung} of aufgaben){
     pruefe(y,personen[id],id)
     const koerper=scene.getObjectByName('Koerper')
     assert(koerper.isSkinnedMesh)
-    pruefeMuskelfarben(koerper,await fs.readFile(basis+'muskelatlas.bin'),muskeln,id==='maennlich')
+    const teil=workerData?.figurTeil
+    if(!teil)pruefeMuskelfarben(koerper,await fs.readFile(basis+'muskelatlas.bin'),muskeln,id==='maennlich')
     const naht=nahtprobe(koerper,id)
-    pruefeGeometrie(scene,[],id,undefined,undefined,freiePosen(koerper,id,naht))
+    ballensohlen(koerper)
+    if(teil)parentPort.postMessage(posenTeil(scene,koerper,id,naht,teil))
+    else if(posenFaeden()>1)await freiePosenVerteilt(scene,koerper,id,naht,posenFaeden())
+    else{
+      const speicher=posenSpeicher(id),zaehler={speicher:0}
+      const schritte=mitZaehlung(id,()=>pruefeGeometrie(scene,[],id,undefined,undefined,freiePosen(koerper,id,naht,{speicher,zaehler})))
+      console.log(id+' · '+(schritte+zaehler.speicher)+' Stellungen geprüft')
+      if(zaehler.speicher)console.log(id+' · '+zaehler.speicher+' Stellungen aus dem Ergebnisspeicher übernommen')
+    }
     assert.equal(koerper.skeleton.bones.length,66)
   }else{
     ;[x,y,z].forEach((ist,index)=>pruefe(ist,masse[index],id))
   }
 }
-if(!workerData?.szene){
+if(!workerData){
   const queue=modelle.filter(m=>m.uebung)
+  const speicher=ablage()
+  let uebernommen=0
   async function pruefen(){
     while(queue.length){
-      const szene=queue.shift()
+      const szene=queue.shift(),schluessel=speicher&&szenenSchluessel(szene)
+      const alt=speicher?.lesen(schluessel,'szene '+szene.id)
+      if(alt){
+        process.stdout.write(alt.protokoll)
+        uebernommen++
+        continue
+      }
+      let protokoll=''
       await new Promise((resolve,reject)=>{
-        const job=new Worker(new URL(import.meta.url),{workerData:{szene,montage:anschluesse}})
-        job.once('error',reject)
-        job.once('exit',code=>code===0?resolve():reject(Error('Szenentest fehlgeschlagen: '+szene.id)))
+        const job=new Worker(new URL(import.meta.url),{workerData:{szene,montage:anschluesse},stdout:!!speicher})
+        // Mit Speicher das Protokoll mitlesen, vollständig erst nach dessen Ende.
+        const ende=speicher?new Promise(r=>job.stdout.setEncoding('utf8').on('data',d=>{protokoll+=d}).once('end',r)):null
+        job.once('error',e=>{process.stdout.write(protokoll);reject(e)})
+        job.once('exit',async code=>{
+          if(code!==0)return reject(Error('Szenentest fehlgeschlagen: '+szene.id))
+          await ende
+          resolve()
+        })
       })
+      if(speicher){
+        assert(protokoll.includes(szene.id+' · '),'Protokoll fehlt: '+szene.id)
+        process.stdout.write(protokoll)
+        speicher.schreiben(schluessel,'szene '+szene.id,{protokoll})
+      }
     }
   }
   // Auf Maschinen mit knappem RAM die teuren Szenen nacheinander
   // prüfen. Der Umfang der Kontrolle bleibt bei jeder Einstellung gleich.
   const limit=Number(process.env.MODELL_JOBS??3)
-  assert(Number.isInteger(limit)&&limit>=1&&limit<=3,'MODELL_JOBS muss 1, 2 oder 3 sein')
+  assert(Number.isInteger(limit)&&limit>=1&&limit<=12,'MODELL_JOBS muss zwischen 1 und 12 liegen')
   const parallel=Math.min(queue.length,availableParallelism(),limit,Math.max(1,Math.floor(freemem()/(1024**3))))
   console.log('Parallele Übungsprüfungen',parallel)
   await Promise.all(Array.from({length:parallel},pruefen))
+  if(uebernommen)console.log(uebernommen+' Übungsszenen aus dem Ergebnisspeicher übernommen')
   console.log(modelle.length+' Modelle mit Bodenbezug, zwei Skelette und '+Object.keys(muskeln).length+' Muskelgruppen geprüft.')
   // Übungsdateien (szenen.js): jede Übung außer den
   // Latzugszenen hat eine, sie passt per Prüfsumme zu Szene, Figur, Bindung
@@ -401,7 +437,14 @@ function pruefeZug(scene,clip,id,latzug,bolzen){
 // Auch eine schnittfreie Oberfläche kann sich zusammenziehen oder schlingern.
 // Dieselben Reglerstufen wie in der Webansicht, einschließlich der
 // Endpunkte. Netz, Nähte, Fußkontakt, Farben und Rückkehr in den Stand.
-function* freiePosen(haut,id,naht){
+// Phase B: teil wählt Grundteil, Studien und Abschluss.
+// Ohne Angabe läuft alles wie bisher in einem Faden. Ein Posenfaden prüft
+// nur seine Studien. Der Hauptfaden prüft Grundhaltungen, Gelenkbahnen,
+// Muskelfelder, Abschluss und Rücksprünge über alle Posen. Mit speicher
+// werden unveränderte Studien übernommen (Schlüssel siehe posenSpeicher).
+function* freiePosen(haut,id,naht,teil={}){
+  const {grund=true,auswahl=studien,abschluss=true,melden=true,bericht={},speicher=null,zaehler={speicher:0}}=teil
+  const gespeichert={unterarm:{min:1,max:1},volumen:null}
   const g=haut.geometry.attributes,bones=haut.skeleton.bones
   const stand=g.position.array.slice(),farbe=g.color.array.slice()
   const sohlen=bones.filter(b=>b.name.startsWith('foot_')).map(b=>[b,b.matrixWorld.clone()])
@@ -412,12 +455,16 @@ function* freiePosen(haut,id,naht){
     if(/^(finger|wrist)/.test(bones[g.skinIndex.getX(i)].name))haende.push(3*i)
   }
   assert(haende.length>0)
-  const bericht={}
   const form=haltungen(haut,id==='weiblich'),kontur=konturprobe(haut,id,bericht)
+  // Vor der Innenprobe sammeln. Ihre Knochennetze folgen erst beim Prüfen
+  // und hingen sonst von der zuvor geprüften Pose ab. Sie ergeben sich aus
+  // Knochenlage, Atlas und Modulen, die alle im Schlüssel stehen.
+  const figurteile=speicher?figurnetze(haut):null
   const innen=innenprobe(haut,knochenatlas),boden=bodenprobe(haut,id)
   assert.throws(()=>form.stellen(''),/Unbekannte Körperhaltung/)
   assert.throws(()=>form.achsenStellen('zug',NaN),/Weg/)
   assert.throws(()=>form.ansehen('zug',0,0),/Körperseite/)
+  if(grund){ // Grundteil nur im Hauptfaden (nicht neu eingerückt)
   bericht.gelenkbahn=pruefeGelenkbahnen(haut,form,id)
   const zug=spannung({zug:1,arm:1.75}),druck=spannung({druck:1,arm:1.75})
   assert.deepEqual(new Set(Object.keys(zug)),new Set(Object.keys(muskeln)))
@@ -449,14 +496,27 @@ function* freiePosen(haut,id,naht){
       yield [pose,i/20]
     }
   }
-  for(const pose of studien)for(const s of [1,-1]){
+  } // Ende Grundteil
+  for(const pose of auswahl)for(const s of [1,-1]){
+    let schluessel=null,vorher=null
+    if(speicher){
+      schluessel=speicher.schluessel(form,figurteile,pose,s)
+      const alt=speicher.lesen(schluessel,pose,s)
+      if(alt){
+        einrechnen(gespeichert,alt)
+        zaehler.speicher+=alt.stellungen
+        continue
+      }
+      vorher=beitragBeginn(bericht)
+    }
     let anfang
     for(let i=0;i<=20;i++){
       const stellung=form.stellen(pose,i/20,s)
       const ort=id+' · '+pose+' '+s+' '+i
       assert(stellung&&stellung.fehler<.0005,ort+' · Reichweite um '+stellung?.fehler+' verfehlt')
       naht()
-      boden(pose,i/20,kontur(pose,i/20,s),s)
+      const schuhe=boden(pose,i/20,kontur(pose,i/20,s),s)
+      pruefeKniedruck(pose,s,stellung,ort,i/20)
       // Bei einem Umlauf muss die äußere Form in Weltkoordinaten
       // schließen, auch wenn beide Endstellungen einzeln plausibel sind.
       if(posen[pose].umlauf&&(i===0||i===20)){
@@ -470,9 +530,25 @@ function* freiePosen(haut,id,naht){
       if(pose==='vierfuss'&&i===20)innen.einschalten(ort)
       if(i%10===0)pruefePolster(haut,id,pose,s)
       assert(g.normal.array.every(Number.isFinite),ort+' · Normalen')
-      if(['vierfuss','schere','graetsche'].includes(pose)){
+      if(['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||liegeAuflage.includes(pose)||pose==='sitz_bizeps'||lageAuflage.includes(pose)||vierAuflage.includes(pose)||['hueftbruecke','crunch','crunch_fersen','liegestuetz','vierfuss','schere','graetsche'].includes(pose)){
         const gewicht=stellung.boden.filter(o=>o.beruehrt)
-        assert(gewicht.length>=2,ort+' · Auflagen fehlen')
+        if(pose==='hueftbruecke'||pose==='crunch'&&i===0||['tischlage','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_boden_presse','kh_boden_fliegend','kh_bruecke_presse','bruecke_standbein'].includes(pose)){
+          const kopf=haut.skeleton.getBoneByName('head').getObjectByName('Kopfdetails').children.find(o=>o.isMesh)
+          const punkt=new Vector3()
+          let abstand=Infinity
+          for(let j=0;j<kopf.geometry.attributes.position.count;j++)
+            abstand=Math.min(abstand,kopf.getVertexPosition(j,punkt).applyMatrix4(kopf.matrixWorld).y)
+          assert(abstand>=0&&abstand<.0001,ort+' · Auflage des Hinterkopfs fehlt')
+          assert(gewicht.some(o=>o.id.startsWith('rumpf')),ort+' · Rückenauflage fehlt')
+          if(pose==='kh_balance_boden'||pose==='kh_bruecke_ein'){
+            assert(gewicht.some(o=>o.id==='hand'+(-s)),ort+' · freie Hand liegt nicht auf')
+          }
+        }
+        if(['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)){
+          assert.equal(gewicht.length,2,ort+' · zwei tragende Handflächen erwartet')
+          for(const s of [-1,1])assert(gewicht.some(o=>o.id==='hand'+s&&o.tiefe>0),ort+' · Handdruck '+s)
+        }
+        druckorte(pose,i/20,gewicht,ort,s,schuhe)
         for(const druck of gewicht){
           assert(druck.tiefe<.03,ort+' · Kontakt '+druck.id)
           for(const ebene of [druck.muskel,druck.gesamt]){
@@ -483,6 +559,16 @@ function* freiePosen(haut,id,naht){
       }
       yield [pose+(s>0?' L':' R'),i/20]
     }
+    // Erst nach der geprüften Stellung 20 ablegen. Fällt eine Stellung
+    // durch, bricht die Prüfung vorher ab und nichts wird gespeichert.
+    if(speicher)speicher.schreiben(schluessel,pose,s,{stellungen:21,...beitragEnde(bericht,vorher)})
+  }
+  einrechnen(bericht,gespeichert,true)
+  if(!abschluss){
+    form.stellen('stand')
+    innen.entfernen()
+    assert.deepEqual(g.position.array,stand,id+' · Rückkehr in den Stand im Posenfaden')
+    return
   }
   form.stellen('stand')
   boden('stand',0,kontur('stand',0))
@@ -493,7 +579,210 @@ function* freiePosen(haut,id,naht){
   assert.deepEqual(g.position.array,stand)
   naht()
   yield ['stand',0]
+  if(melden)messwerte(id,bericht)
+}
+
+// ---- Phase B: Posenfäden und Ergebnisspeicher ----
+// Beiträge einer Studie zu den Messwerten über alle Posen. Die Werte
+// sind Minima und Maxima und lassen sich daher getrennt bilden und zusammenführen.
+function beitragBeginn(bericht){
+  const u=bericht.unterarmFlaechenverhaeltnis,v=bericht.volumenMaxProzent
+  const alt={u:{min:u.min,max:u.max},v:v?{...v}:null}
+  u.min=1;u.max=1
+  if(v)for(const k of Object.keys(v))v[k]=0
+  return alt
+}
+function beitragEnde(bericht,alt){
+  const u=bericht.unterarmFlaechenverhaeltnis,v=bericht.volumenMaxProzent
+  const beitrag={unterarm:{min:u.min,max:u.max},volumen:v?{...v}:null}
+  u.min=Math.min(u.min,alt.u.min);u.max=Math.max(u.max,alt.u.max)
+  if(v&&alt.v)for(const k of Object.keys(alt.v))v[k]=Math.max(v[k]??0,alt.v[k])
+  return beitrag
+}
+// ziel ist ein Bericht (am Ende) oder die Sammlung übernommener Beiträge.
+function einrechnen(ziel,b,istBericht=false){
+  const u=istBericht?ziel.unterarmFlaechenverhaeltnis:ziel.unterarm
+  u.min=Math.min(u.min,b.unterarm.min);u.max=Math.max(u.max,b.unterarm.max)
+  if(!b.volumen)return
+  const schluessel=istBericht?'volumenMaxProzent':'volumen'
+  if(!ziel[schluessel])ziel[schluessel]={...b.volumen}
+  else for(const [k,w] of Object.entries(b.volumen))ziel[schluessel][k]=Math.max(ziel[schluessel][k]??0,w)
+}
+// Fingerabdruck einer Stellung: alle Netze der Figur (Haut, Kopf, Schuhe)
+// mit sämtlichen Attributen und Lagen sowie alle Knochen.
+function figurnetze(haut){
+  let wurzel=haut
+  while(wurzel.parent)wurzel=wurzel.parent
+  const teile=[]
+  wurzel.traverse(o=>{if(o.isMesh||o.isBone)teile.push(o)})
+  assert(teile.includes(haut)&&teile.filter(o=>o.isBone).length===66,'Figur für den Fingerabdruck unvollständig')
+  return teile
+}
+function fingerabdruck(figurteile,h){
+  for(const o of figurteile){
+    o.updateWorldMatrix(true,false)
+    h.update(o.name+'|'+o.visible+'|'+o.matrixWorld.elements.join()+'|'+(o.morphTargetInfluences?.join()??''))
+    if(!o.isMesh)continue
+    for(const [name,a] of Object.entries(o.geometry.attributes))h.update(name).update((a.data??a).array)
+    if(o.geometry.index)h.update(o.geometry.index.array)
+  }
+}
+// Rückgabe von form.stellen vollständig als Text: auch Maps, Mengen,
+// Zahlenfelder und Listen mit benannten Zusatzwerten (stellung.boden.kopf).
+// Zahlen auf 1e-12 gerundet: Rechenreste nahe null schwanken je nach
+// Vorgeschichte um 1e-25, die engste Grenze liegt bei 2e-7. Die Netze
+// der Figur gehen dagegen bitgenau in den Fingerabdruck ein.
+function stellungstext(wert,gesehen=new Map()){
+  if(typeof wert==='number'&&Math.abs(wert)<1e3)return 'number:'+(Math.round(wert*1e12)/1e12||0)
+  if(wert===null||typeof wert!=='object')return typeof wert==='function'?'f':typeof wert+':'+String(Object.is(wert,-0)?'-0':wert)
+  if(gesehen.has(wert))return '#'+gesehen.get(wert)
+  gesehen.set(wert,gesehen.size)
+  if(wert.isObject3D||wert.isBufferGeometry||wert.isMaterial)return 'Objekt:'+(wert.name??'')
+  if(ArrayBuffer.isView(wert))return 'Feld:'+createHash('sha256').update(wert).digest('hex')
+  const w=x=>stellungstext(x,gesehen)
+  if(wert instanceof Map)return 'Map{'+[...wert].map(([k,x])=>w(k)+'='+w(x)).join()+'}'
+  if(wert instanceof Set)return 'Set{'+[...wert].map(w).join()+'}'
+  return (Array.isArray(wert)?'Liste':'')+'{'+Object.keys(wert).map(k=>k+'='+w(wert[k])).join()+'}'
+}
+// Fester Teil des Schlüssels: alle von pruefung.mjs geladenen Module, three,
+// Node, Atlanten und Muskelliste. Ausgenommen sind nur mobilitaet.mjs und
+// posen.mjs. Ihre Wirkung auf eine Studie erfassen Fingerabdruck und
+// Poseneintrag, Übungsszenen benutzen sie nicht. Lädt später ein weiteres
+// Modul eine der beiden Dateien, zählen sie vorsichtshalber wieder mit.
+function festerSchluessel(...dateien){
+  if(!festerSchluessel.module){
+    const gesehen=new Map(),offen=['pruefung.mjs']
+    while(offen.length){
+      const f=offen.pop()
+      if(gesehen.has(f))continue
+      const text=readFileSync(f,'utf8'),laedt=[...text.matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)].map(m=>m[1])
+      gesehen.set(f,laedt)
+      offen.push(...laedt)
+    }
+    const nutzer=n=>[...gesehen].filter(([,l])=>l.includes(n)).map(([f])=>f)
+    const bekannt=nutzer('mobilitaet.mjs').every(f=>f==='haltung.mjs')&&nutzer('haltung.mjs').every(f=>f==='pruefung.mjs')&&
+      nutzer('posen.mjs').every(f=>['pruefung.mjs','bewegungstest.mjs','haltung.mjs','mobilitaet.mjs'].includes(f))
+    const h=createHash('sha256').update('phaseB-2|'+process.version+'|')
+    h.update(readFileSync('node_modules/three/package.json'))
+    for(const f of [...gesehen.keys()].filter(f=>!bekannt||f!=='mobilitaet.mjs'&&f!=='posen.mjs').sort())h.update(f+'\n').update(readFileSync(f))
+    for(const f of ['knochen.bin','muskelatlas.bin','muskeln.js'])h.update(f+'\n').update(readFileSync(basis+f))
+    festerSchluessel.module=h.digest('hex')
+  }
+  const h=createHash('sha256').update(festerSchluessel.module)
+  for(const f of dateien)h.update(f+'\n').update(readFileSync(basis+f))
+  return h.digest('hex')
+}
+// Ergebnisspeicher nur mit PRUEF_SPEICHER=<Ordner außerhalb der Nextcloud>.
+// Abgelegt wird nur, was vollständig bestanden hat. kennung schützt davor,
+// dass ein vertauschter Eintrag gelesen wird.
+function ablage(){
+  const ordner=process.env.PRUEF_SPEICHER
+  if(!ordner)return null
+  assert(!/nextcloud/i.test(ordner),'Ergebnisspeicher nicht in der Nextcloud anlegen')
+  mkdirSync(ordner,{recursive:true})
+  return {
+    lesen(k,kennung){
+      const f=ordner+'/'+k+'.json'
+      if(!existsSync(f))return null
+      const daten=JSON.parse(readFileSync(f,'utf8'))
+      assert.equal(daten.kennung,kennung,'Ergebnisspeicher · falscher Eintrag '+k)
+      return daten
+    },
+    schreiben(k,kennung,daten){
+      const f=ordner+'/'+k+'.json',tmp=f+'.'+process.pid+'-'+threadId+'.tmp'
+      writeFileSync(tmp,JSON.stringify({kennung,...daten,zeit:new Date().toISOString()}))
+      renameSync(tmp,f)
+    }
+  }
+}
+// Ein Eintrag gilt für genau eine Studie, Figur und Seite.
+function posenSpeicher(id){
+  const ort=ablage()
+  if(!ort)return null
+  const fest=festerSchluessel('Modelle/'+id+'.glb')
+  return {
+    schluessel(form,figurteile,pose,s){
+      const h=createHash('sha256').update(fest).update(JSON.stringify([id,pose,s,posen[pose]]))
+      for(let i=0;i<=20;i++){
+        const text=stellungstext(form.stellen(pose,i/20,s))
+        fingerabdruck(figurteile,h)
+        h.update(text)
+      }
+      return h.digest('hex')
+    },
+    lesen:(k,pose,s)=>ort.lesen(k,id+' '+pose+' '+s),
+    schreiben:(k,pose,s,daten)=>ort.schreiben(k,id+' '+pose+' '+s,daten)
+  }
+}
+// Eine Übungsszene hängt nur von ihrer GLB, dem Übungseintrag, den geprüften
+// Montageverbindungen und den Modulen ab. Gespeichert wird auch ihr Protokoll.
+function szenenSchluessel(szene){
+  return createHash('sha256').update(festerSchluessel('Modelle/'+szene.id+'.glb'))
+    .update(JSON.stringify([szene,[...anschluesse].sort()])).digest('hex')
+}
+// Anzahl der Posenfäden: POSEN_FAEDEN, sonst nach Kernen und freiem RAM
+// (1,4 GB je Faden, gemessen bis 1,3), höchstens 12. 1 bedeutet: wie bisher in einem Faden.
+function posenFaeden(){
+  const wunsch=process.env.POSEN_FAEDEN
+  if(wunsch!==undefined){
+    const n=Number(wunsch)
+    assert(Number.isInteger(n)&&n>=1&&n<=32,'POSEN_FAEDEN muss zwischen 1 und 32 liegen')
+    return n
+  }
+  return Math.max(1,Math.min(12,availableParallelism()-2,Math.floor(freemem()/(1.4*1024**3))))
+}
+// Führt pruefen aus, hält die Zeile mit der Stellungszahl zurück und gibt die
+// Zahl zurück. pruefeGeometrie meldet sie erst ab zwei Stellungen.
+function mitZaehlung(id,pruefen){
+  let schritte=0
+  const log=console.log
+  console.log=(...a)=>{
+    const m=typeof a[0]==='string'&&a[0].match(/^(.+) · (\d+) Stellungen geprüft$/)
+    if(m&&m[1]===id)schritte=Number(m[2])
+    else log(...a)
+  }
+  try{pruefen()}finally{console.log=log}
+  return schritte
+}
+// Im Posenfaden: entweder der Grundteil mit Abschluss (grund) oder nur die
+// zugeteilten Studien. Die Stellungszahl wird zurückgemeldet, damit das Protokoll wie bisher eine Gesamtzahl je Figur zeigt.
+function posenTeil(scene,koerper,id,naht,teil){
+  const bericht={},zaehler={speicher:0},speicher=teil.grund?null:posenSpeicher(id)
+  const wahl=teil.grund?{auswahl:[],melden:false}:{grund:false,auswahl:teil.auswahl,abschluss:false}
+  const schritte=mitZaehlung(id,()=>pruefeGeometrie(scene,[],id,undefined,workerData.montage,freiePosen(koerper,id,naht,{...wahl,bericht,speicher,zaehler})))
+  return {grund:!!teil.grund,schritte,speicher:zaehler.speicher,bericht,unterarm:bericht.unterarmFlaechenverhaeltnis,volumen:bericht.volumenMaxProzent??null}
+}
+// Im Hauptfaden: Grundteil und Studien in zusammenhängenden Abschnitten auf
+// Fäden verteilen, danach Messwerte zusammenführen. Ausgabe wie bisher:
+// Messwerte und Zahl der geprüften Stellungen je Figur.
+async function freiePosenVerteilt(scene,koerper,id,naht,faeden){
+  const teile=Math.min(studien.length,faeden*3),abschnitte=[]
+  for(let i=0;i<teile;i++)abschnitte.push(studien.slice(Math.floor(i*studien.length/teile),Math.floor((i+1)*studien.length/teile)))
+  const warteschlange=[{grund:true},...abschnitte.filter(a=>a.length).map(auswahl=>({auswahl}))],ergebnisse=[]
+  async function abarbeiten(){
+    while(warteschlange.length){
+      const teil=warteschlange.shift()
+      ergebnisse.push(await new Promise((resolve,reject)=>{
+        let antwort=null
+        const job=new Worker(new URL(import.meta.url),{workerData:{figurTeil:{id,...teil},montage:anschluesse}})
+        job.once('message',m=>antwort=m)
+        job.once('error',reject)
+        job.once('exit',code=>code===0&&antwort?resolve(antwort):reject(Error('Posenfaden fehlgeschlagen: '+id+' · '+(teil.grund?'Grundteil':teil.auswahl.join(',')))))
+      }))
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(faeden,warteschlange.length)},abarbeiten))
+  const grundteil=ergebnisse.find(e=>e.grund),bericht=grundteil.bericht
+  let schritte=0,gespeichert=0
+  for(const e of ergebnisse){
+    if(!e.grund)einrechnen(bericht,e,true)
+    schritte+=e.schritte
+    gespeichert+=e.speicher
+  }
   messwerte(id,bericht)
+  console.log(id+' · '+(schritte+gespeichert)+' Stellungen geprüft')
+  if(gespeichert)console.log(id+' · '+gespeichert+' Stellungen aus dem Ergebnisspeicher übernommen')
+  console.log(id+' · Posenfäden '+Math.min(faeden,ergebnisse.length)+', Abschnitte '+abschnitte.length)
 }
 
 // Vom Ellbogenzentrum zur Ellenbeuge und beidseits daneben messen.

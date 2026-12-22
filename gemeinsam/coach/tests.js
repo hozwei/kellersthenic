@@ -2,6 +2,7 @@
 // 03_A2_Einstiegsgewicht, 03_Testauswertung). Ausführung und Vergleichbarkeit sind getrennt: ein Ergebnis kann gültig sein,
 // ohne mit dem letzten vergleichbar zu sein. Läuft unverändert in App und Server.
 import { lokal, ms } from './zeit.js'
+import { zuJungFuerFinger } from './vorgabe.js'
 
 /** Der gemeinsame Grundtest: drei Aufgaben für alle, rund 14 Minuten; jede Aufgabe ist freiwillig. */
 export const GRUNDTEST = [
@@ -24,7 +25,8 @@ export const EINSCHAETZUNG = ['regelmaessig', 'gelegentlich', 'kaum', 'weiss_nic
  * ueb: Bezug im Katalog (Gerätewahl); ohne_geraet: auch ohne passende Ausführung möglich. koerperlich: Befinden,
  * Tagesregel und Abbruch gelten (B1–B4 sind Rückblicke nach einem ohnehin unternommenen Versuch). wert: Messgröße oder null;
  * ergebnisse: Auswahl nach dem Versuch (je Variante möglich). vergleich: Bedingungen, die eine Reihe festlegen.
- * richtung: höher = besser, null = beschreibend (keine Bestwerte). bereiche: belastete Bereiche (Erholung, 05).
+ * richtung: höher = besser, null = beschreibend (keine Bestwerte). bereiche: belastete Bereiche (Erholung, 05). finger: Hängen am
+ * Griffbrett, wie jede Fingerarbeit nur für Erwachsene.
  */
 export const ZUSATZKARTEN = {
   A1: { gruppe: 'A', koerperlich: true, minuten: [6, 10], ohne_geraet: true, ueb: ['UEB-000268', 'UEB-000269'], varianten: ['gehen', 'crosstrainer', 'rudergeraet'],
@@ -55,10 +57,10 @@ export const ZUSATZKARTEN = {
   B5: { gruppe: 'B', koerperlich: true, minuten: null, ohne_geraet: false, ueb: ['UEB-000344'], varianten: [], vertraut: true, wert: { einheit: 's', max: 600, grenze: 'zeitgrenze_s' },
     felder: ['geraet', 'griff', 'armwinkel', 'unterstuetzung', 'zeitgrenze_s', 'anstrengung'], ergebnisse: ['grenze_erreicht', 'frueher_beendet', 'unklar'],
     vergleich: ['geraet', 'griff', 'armwinkel', 'unterstuetzung', 'zeitgrenze_s'], richtung: 'hoeher', bereiche: ['zug', 'schulter', 'finger_griff'] },
-  B6: { gruppe: 'B', koerperlich: true, minuten: null, ohne_geraet: false, ueb: ['UEB-001051', 'UEB-001053', 'UEB-001054'], varianten: [], vertraut: true, wert: { einheit: 's', max: 600, grenze: 'zeitgrenze_s' },
+  B6: { gruppe: 'B', koerperlich: true, finger: true, minuten: null, ohne_geraet: false, ueb: ['UEB-001051', 'UEB-001053', 'UEB-001054'], varianten: [], vertraut: true, wert: { einheit: 's', max: 600, grenze: 'zeitgrenze_s' },
     felder: ['griff', 'tiefe_mm', 'griffart', 'unterstuetzung', 'zeitgrenze_s', 'anstrengung'], ergebnisse: ['grenze_erreicht', 'frueher_beendet', 'unklar'],
     vergleich: ['griff', 'tiefe_mm', 'griffart', 'unterstuetzung', 'zeitgrenze_s'], richtung: 'hoeher', bereiche: ['finger_griff', 'zug', 'schulter'] },
-  B7: { gruppe: 'B', koerperlich: true, minuten: null, ohne_geraet: false, ueb: ['UEB-001051', 'UEB-001053', 'UEB-001054'], varianten: [], vertraut: true, wert: { einheit: 'anzahl', max: 50, grenze: 'soll' },
+  B7: { gruppe: 'B', koerperlich: true, finger: true, minuten: null, ohne_geraet: false, ueb: ['UEB-001051', 'UEB-001053', 'UEB-001054'], varianten: [], vertraut: true, wert: { einheit: 'anzahl', max: 50, grenze: 'soll' },
     felder: ['griff', 'tiefe_mm', 'griffart', 'unterstuetzung', 'soll', 'halte_s', 'pause_s', 'anstrengung'], ergebnisse: null,
     vergleich: ['griff', 'tiefe_mm', 'griffart', 'unterstuetzung', 'soll', 'halte_s', 'pause_s'], richtung: 'hoeher', bereiche: ['finger_griff', 'zug', 'schulter'] }
 }
@@ -73,6 +75,22 @@ const RICHTUNG = { knie_wand: null, wandliegestuetz: null, aufstehen_30s: 'hoehe
 /** Richtung für den Seitenvergleich („links wiederholt kleiner“ beschreibt nur die Werte, 03_Testauswertung §2). */
 const SEITEN_RICHTUNG = { knie_wand: 'hoeher', zusatz_A4: 'hoeher', zusatz_A5: 'hoeher' }
 const GRUND_BEREICHE = { knie_wand: [], wandliegestuetz: ['druck', 'schulter'], aufstehen_30s: ['beine'] }
+/**
+ * Was eine Aufgabe außer ihren Bereichen fordert: Gelenke und Körperstellen als Beschwerden (Kennungen des Katalogs), abgeleitet aus dem
+ * beschriebenen Ablauf (03_Grundtest, 03_Testkarten), und ihre Muskeln. Brustdruck und Schwindel sperren jede körperliche Aufgabe, eine
+ * akute Verstauchung jede im Stand oder mit Fußstütz.
+ */
+const STUETZ = { beschwerden: ['B-S', 'B-E', 'B-H'], muskeln: ['brust', 'trizeps', 'schulter_vorn'] }
+const ZUG = { beschwerden: ['B-S', 'B-E', 'B-H', 'B-F', 'B-N'], muskeln: ['latissimus', 'bizeps', 'brachialis', 'oberarmspeiche', 'fingerbeuger_tief', 'fingerbeuger_oberfl'] }
+const SCHUTZ = {
+  knie_wand: { beschwerden: ['B-A', 'B-K'], muskeln: ['waden'] }, wandliegestuetz: { beschwerden: ['B-A', ...STUETZ.beschwerden], muskeln: STUETZ.muskeln },
+  aufstehen_30s: { beschwerden: ['B-A', 'B-K', 'B-G', 'B-L'], muskeln: ['quadrizeps', 'gesaess'] },
+  zusatz_A1: { beschwerden: ['B-A', 'B-K', 'B-G'], muskeln: [] }, zusatz_A2: ZUG, zusatz_A3: { beschwerden: ['B-A', 'B-L', 'B-N', ...STUETZ.beschwerden], muskeln: [...STUETZ.muskeln, 'bauch'] },
+  zusatz_A4: { beschwerden: ['B-A', 'B-S', 'B-E', 'B-L', 'B-N'], muskeln: ['bauch', 'bauch_seite'] }, zusatz_A5: { beschwerden: ['B-A', 'B-K', 'B-G', 'B-L'], muskeln: ['gesaess', 'beinbeuger', 'waden'] },
+  zusatz_A6: { beschwerden: ['B-A'], muskeln: [] }, zusatz_A7: { beschwerden: ['B-S', 'B-G', 'B-L'], muskeln: [] }, zusatz_B3: { beschwerden: ['B-A', 'B-G'], muskeln: [] },
+  zusatz_B5: ZUG, zusatz_B6: ZUG, zusatz_B7: ZUG
+}
+export const testSchutz = (test) => { const s = SCHUTZ[test]; return s ? { beschwerden: ['B-C', 'B-D', ...s.beschwerden], muskeln: s.muskeln } : { beschwerden: [], muskeln: [] } }
 
 export const karte = (test) => (typeof test === 'string' && test.startsWith('zusatz_') ? ZUSATZKARTEN[test.slice(7)] || null : null)
 /** Belastete Bereiche einer Testaufgabe (Erholung und Prüfung vor dem Test). */
@@ -91,9 +109,10 @@ export const gueltig = (t) => t.status === 'abgeschlossen' && !t.bedingungen?.pr
   !(t.bedingungen?.ausfuehrung && t.bedingungen.ausfuehrung !== 'wie_vereinbart') &&
   ((t.wert !== null && t.wert !== undefined) || !!t.bedingungen?.ergebnis)
 /** Aufbau ungeklärt oder anders als beim letzten Mal: die Messung bleibt im Verlauf, dient aber nicht als früherer Vergleichswert. */
-const aufbauUnklar = (t) => !!t.bedingungen?.gleich_wie_letztes && t.bedingungen.gleich_wie_letztes !== 'ja'
+export const aufbauUnklar = (t) => !!t.bedingungen?.gleich_wie_letztes && t.bedingungen.gleich_wie_letztes !== 'ja'
 const vergleichbar = (t) => gueltig(t) && !aufbauUnklar(t)
 const gleicheReihe = (a, b) => a.test === b.test && (a.seite ?? null) === (b.seite ?? null) && vergleichsSchluessel(a.test).every(k => (a.bedingungen?.[k] ?? null) === (b.bedingungen?.[k] ?? null))
+const rund = (x) => Math.round(x * 100) / 100
 const zeitAb = (a, b) => ms(a.gemessen_am) - ms(b.gemessen_am)
 /** Bedingungen, die eine Reihe festlegen (Variante, Gerät, Endregel …), als [schlüssel, wert] ohne leere Werte; für Auswertung und PDF. */
 export const reihenMerkmale = (t) => vergleichsSchluessel(t.test).map(k => [k, t.bedingungen?.[k] ?? null]).filter(([, v]) => v !== null && v !== '')
@@ -111,7 +130,7 @@ export function vergleich(neu, frueher) {
   const f = passend[0]
   const frueherKurz = { id: f.id, wert: f.wert ?? null, gemessen_am: f.gemessen_am, anstrengung: f.bedingungen?.anstrengung ?? null, ergebnis: f.bedingungen?.ergebnis ?? null }
   if (neu.wert === null || neu.wert === undefined || f.wert === null || f.wert === undefined) return { art: 'vergleich', kategorie: true, frueher: frueherKurz }
-  return { art: 'vergleich', frueher: frueherKurz, differenz: Number(neu.wert) - Number(f.wert) }
+  return { art: 'vergleich', frueher: frueherKurz, differenz: rund(Number(neu.wert) - Number(f.wert)) }
 }
 
 /**
@@ -143,9 +162,9 @@ export function auswertung(neu, frueher, { abschnitt_ab = null } = {}) {
 
 /** Seitenunterschied bei Knie zur Wand: nur aus beiden Werten desselben Durchgangs (G03, G04). */
 export function seitenunterschied(ergebnisse, durchgangId) {
-  const l = ergebnisse.find(t => t.durchgang_id === durchgangId && t.test === 'knie_wand' && t.seite === 'links' && gueltig(t))
-  const r = ergebnisse.find(t => t.durchgang_id === durchgangId && t.test === 'knie_wand' && t.seite === 'rechts' && gueltig(t))
-  return l && r ? Math.abs(Number(l.wert) - Number(r.wert)) : null
+  const letzte = (seite) => ergebnisse.filter(t => t.durchgang_id === durchgangId && t.test === 'knie_wand' && t.seite === seite && gueltig(t)).sort(zeitAb).at(-1)
+  const l = letzte('links'), r = letzte('rechts')
+  return l && r ? rund(Math.abs(Number(l.wert) - Number(r.wert))) : null
 }
 
 /**
@@ -159,22 +178,23 @@ export function seitenBefund(ergebnisse, test, { zone = 'Europe/Berlin', durchga
   const paare = new Map()
   for (const t of ergebnisse) {
     if (t.test !== test || !t.seite || !t.durchgang_id || !gueltig(t) || t.wert === null || t.wert === undefined) continue
-    const p = paare.get(t.durchgang_id) || {}
-    p[t.seite] = t
-    paare.set(t.durchgang_id, p)
+    const k = JSON.stringify([t.durchgang_id, ...vergleichsSchluessel(t.test).map(x => t.bedingungen?.[x] ?? null)])
+    const p = paare.get(k) || { id: t.durchgang_id }
+    if (!p[t.seite] || zeitAb(t, p[t.seite]) >= 0) p[t.seite] = t
+    paare.set(k, p)
   }
   const ohneSeite = (t) => ({ ...t, seite: null })
-  const voll = [...paare.entries()].filter(([, p]) => p.links && p.rechts && gleicheReihe(ohneSeite(p.links), ohneSeite(p.rechts)))
-    .map(([id, p]) => ({ id, ...p, zeit: Math.max(ms(p.links.gemessen_am), ms(p.rechts.gemessen_am)) })).sort((a, b) => b.zeit - a.zeit)
-  const aktuell = durchgang_id ? voll.find(p => p.id === durchgang_id) : voll[0]
-  if (!aktuell) return null
-  const tagA = lokal(aktuell.zeit, zone).datum
-  const frueher = voll.find(p => p.zeit < aktuell.zeit && lokal(p.zeit, zone).datum !== tagA && gleicheReihe(ohneSeite(p.links), ohneSeite(aktuell.links)))
-  if (!frueher) return null
+  const voll = [...paare.values()].filter(p => p.links && p.rechts && gleicheReihe(ohneSeite(p.links), ohneSeite(p.rechts)))
+    .map(p => ({ ...p, zeit: Math.max(ms(p.links.gemessen_am), ms(p.rechts.gemessen_am)) })).sort((a, b) => b.zeit - a.zeit)
   const schwaecher = (p) => { const d = Number(p.links.wert) - Number(p.rechts.wert); if (d === 0) return null; return (ri === 'hoeher' ? d < 0 : d > 0) ? 'links' : 'rechts' }
-  const s = schwaecher(aktuell)
-  if (!s || s !== schwaecher(frueher)) return null
-  return { test, seite: s, termine: [frueher, aktuell].map(p => ({ datum: lokal(p.zeit, zone).datum, links: Number(p.links.wert), rechts: Number(p.rechts.wert), durchgang_id: p.id })) }
+  // Ein Durchgang kann mehrere Paare haben (je Variante oder Unterstützung eines): jedes für sich mit dem früheren vergleichen
+  for (const aktuell of voll.filter(p => p.id === (durchgang_id ?? voll[0].id))) {
+    const tagA = lokal(aktuell.zeit, zone).datum
+    const frueher = voll.find(p => p.zeit < aktuell.zeit && lokal(p.zeit, zone).datum !== tagA && gleicheReihe(ohneSeite(p.links), ohneSeite(aktuell.links)))
+    const s = frueher && schwaecher(aktuell)
+    if (s && s === schwaecher(frueher)) return { test, seite: s, termine: [frueher, aktuell].map(p => ({ datum: lokal(p.zeit, zone).datum, links: Number(p.links.wert), rechts: Number(p.rechts.wert), durchgang_id: p.id })) }
+  }
+  return null
 }
 
 /**
@@ -203,26 +223,27 @@ export const warnzeichenHeute = (ergebnisse = [], jetzt, zone = 'Europe/Berlin')
  * Karte), je 1 min Wechsel zwischen den Aufgaben und 1 min Abschluss. Fehlt eine Zeitangabe: offen (kein gesicherter
  * Gesamtwert). erste: Karten, die zum ersten Mal (mit Einweisung und Probe) gemacht werden.
  */
-export function testDauer({ grund = false, karten = [], erste = [] } = {}) {
-  let von = grund ? GRUNDTEST_MINUTEN : 0, bis = von, offen = false
+export function testDauer({ grund = false, einzeln = 0, karten = [], erste = [] } = {}) {
+  // einzeln: Zahl gewählter Aufgaben, wenn nicht der ganze Grundtest gewählt ist (je 2–3 min, dazu einmal 6 min Rahmen)
+  let von = grund ? GRUNDTEST_MINUTEN : einzeln ? 6 + 2 * einzeln : 0, bis = grund ? GRUNDTEST_MINUTEN : einzeln ? 6 + 3 * einzeln : 0, offen = false
   const liste = karten.filter(c => ZUSATZKARTEN[c])
-  if (liste.some(c => ZUSATZKARTEN[c].koerperlich) && !grund) { von += 5; bis += 10 }
+  if (liste.some(c => ZUSATZKARTEN[c].koerperlich) && !grund && !einzeln) { von += 5; bis += 10 }
   for (const c of liste) {
     const k = ZUSATZKARTEN[c], m = erste.includes(c) && k.erste_minuten ? k.erste_minuten : k.minuten
     if (!m) { offen = true; continue }
     von += m[0]; bis += m[1]
   }
-  if (liste.length) { const wechsel = liste.length + (grund ? 1 : 0) - 1; von += wechsel + 1; bis += wechsel + 1 }
+  if (liste.length) { const mit = grund || einzeln > 0, wechsel = liste.length + (mit ? 1 : 0) - 1, abschluss = einzeln && !grund ? 0 : 1; von += wechsel + abschluss; bis += wechsel + abschluss }
   return { von, bis, offen }
 }
 
 /**
  * „Was möchtest du heute wissen?“ (03_Zusatztests „Wie der Trainer auswählt“): passende Karten zuerst (Gerätewahl,
- * Zielreihenfolge); der Boulderbezug nur mit Ziel „bouldern“. Ergebnis {vorschlag: [...], weitere: [...]} je
- * {code, geraet: true|false, ziel_rang: n|null}. verfuegbar: Ausführungen der eigenen Gerätewahl (IDs oder Varianten-IDs).
+ * Zielreihenfolge); der Boulderbezug nur mit Ziel „bouldern“, Fingerarbeit nur für Erwachsene. Ergebnis {vorschlag: [...], weitere: [...]} je
+ * {code, geraet: true|false, ziel_rang: n|null}. verfuegbar: Ausführungen der eigenen Gerätewahl (IDs oder Varianten-IDs); heute: lokales Datum.
  */
-/** @param {{ziele?: any[], verfuegbar?: string[], zuordnung?: Object<string, string[]>, profil?: {bouldern?: boolean}}} e */
-export function zusatzVorschlag({ ziele = [], verfuegbar = [], zuordnung = {}, profil = {} }) {
+/** @param {{ziele?: any[], verfuegbar?: string[], zuordnung?: Object<string, string[]>, profil?: {bouldern?: boolean, geburtsjahr?: number|null}, heute?: string|null}} e */
+export function zusatzVorschlag({ ziele = [], verfuegbar = [], zuordnung = {}, profil = {}, heute = null }) {
   const da = new Set(verfuegbar)
   const hat = (id) => da.has(id) || [...da].some(v => v.startsWith(id + '-'))
   const rang = new Map()
@@ -234,7 +255,8 @@ export function zusatzVorschlag({ ziele = [], verfuegbar = [], zuordnung = {}, p
     return { code, geraet: k.ohne_geraet || k.ueb.some(hat), ziel_rang: rang.has(code) ? rang.get(code) : null }
   })
   const boulderZiel = ziele.some(z => z.aktiv !== false && z.art === 'bouldern')
-  const passt = (x) => x.geraet && x.ziel_rang !== null && (ZUSATZKARTEN[x.code].gruppe === 'A' || (boulderZiel && profil.bouldern !== false))
+  const jung = !!heute && zuJungFuerFinger(profil.geburtsjahr, heute)
+  const passt = (x) => x.geraet && x.ziel_rang !== null && !(jung && ZUSATZKARTEN[x.code].finger) && (ZUSATZKARTEN[x.code].gruppe === 'A' || (boulderZiel && profil.bouldern !== false))
   const vorschlag = alle.filter(passt).sort((a, b) => a.ziel_rang - b.ziel_rang || ZUSATZCODES.indexOf(a.code) - ZUSATZCODES.indexOf(b.code))
   return { vorschlag, weitere: alle.filter(x => !vorschlag.includes(x)) }
 }

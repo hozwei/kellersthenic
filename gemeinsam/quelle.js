@@ -10,7 +10,7 @@
  * gehört nicht dazu (21.12.2026, auf die Frage nach Varianten wie „Bulgarische Kniebeuge mit zwei Kurzhanteln“:
  * „Ohne Varianten“).
  */
-export const MIT_BEITRAG = ['Lernschritt', 'Tempo, Halt oder Teilweg', 'Quellennachweis']
+const MIT_BEITRAG = ['Lernschritt', 'Tempo, Halt oder Teilweg', 'Quellennachweis']
 
 const NUR_HTTPS = /^https:\/\/[^\s<>"]+$/
 const text = (v, max = 300) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null)

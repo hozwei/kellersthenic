@@ -1,4 +1,4 @@
-// Tagesentscheidung, Belastung und Erholung (Fachkonzept 1.7, Kapitel 01, 04, 05, 06; Regeln 05_Belastungsregeln.json 1.6).
+// Tagesentscheidung, Belastung und Erholung (Fachkonzept 1.8, Kapitel 01, 04, 05, 06; Regeln 05_Belastungsregeln.json 1.8).
 // Reine Funktionen: gleiche Eingaben ergeben dieselbe Entscheidung. Jede Funktion entspricht einer Gruppe der Prüffälle
 // in 08_Prueffaelle.json (tag, zeit, rueckmeldung, erholung, ereignis, termine, zwischen_terminen).
 import R from './belastungsregeln.json' with { type: 'json' }
@@ -8,6 +8,10 @@ export const REGELN = R
 export const STD = R.erholung.stunden_bis_pruefung
 export const BOULDER_BEREICHE = R.bouldern.bereiche
 const BO = R.bouldern
+/** Stunden, um die eine Frist bei bekannter Uhrzeit kürzer sein darf: feste Wochentage zur gleichen Uhrzeit gehen (05 §4). */
+export const TOLERANZ_H = R.erholung.toleranz_stunden
+/** Anteil der Frist, wenn ein Bereich nur mitarbeitet (05 §4). Auch ein leichter Satz als Hauptarbeit wartet die ganze Frist. */
+export const ANTEIL_MIT = R.erholung.anteil_mitarbeit
 
 /** Klasse eines Boulderereignisses: ohne Angabe hoch, leicht zählt wie regulär (05 „bouldern“). */
 export function boulderklasse(intensitaet) {
@@ -95,10 +99,13 @@ export function ereignisStunden(e) {
   return STD[e.sehr_fordernd ? 'hoch' : e.klasse]
 }
 
-/** Passt ein geplanter, erheblich überlappender Block vor einem späteren Termin? (Gruppe „termine“) */
-export function terminPasst({ ende, klasse, termin, termin_tag, zone }) {
+/**
+ * Passt ein geplanter, erheblich überlappender Block vor einem späteren Termin? (Gruppe „termine“) anteil: ANTEIL_MIT, wenn der
+ * Bereich nur mitarbeitet; toleranz: TOLERANZ_H nur bei bekanntem Beginn des Termins (ohne Angabe gilt die strenge Frist).
+ */
+export function terminPasst({ ende, klasse, termin, termin_tag, zone, anteil = 1, toleranz = 0 }) {
   const beginn = termin ? ms(termin) : tagesbeginn(termin_tag, zone)
-  return beginn - ms(ende) >= STD[klasse] * STUNDE
+  return beginn - ms(ende) >= Math.max(0, STD[klasse] * anteil - toleranz) * STUNDE
 }
 
 /** Anfrage zwischen zwei Bouldertagen (04_Naechste_Einheit): beide Abstände prüfen. Ergebnis [vorher, nachher, passt]. */
@@ -112,14 +119,19 @@ export function zwischenTerminen({ boulder_endgrenze, intensitaet, beginn, dauer
 /**
  * Prüfzeit je Bereich aus allen früheren Ereignissen (08 „Entscheidungslogik für eine neue Belastung“): je Bereich das
  * späteste Prüfdatum; eine spätere leichtere Arbeit ersetzt einen älteren höheren Wert nicht (V17).
- * ereignisse: [{bereiche: [..], ende|abschlusstipp|tag+zone, stunden}] → Map Bereich → {ab: ms, ereignis}
+ * ereignisse: [{bereiche: [..], haupt?: [..], ende|abschlusstipp|tag+zone, stunden}] → Map Bereich → {ab: ms, ereignis}
+ * rolle 'haupt': die neue Arbeit fordert den Bereich selbst; war er auch damals Hauptbereich (ohne Angabe: ja), gilt die ganze
+ * Frist, sonst ihr Anteil (ANTEIL_MIT). rolle 'mit': der Bereich arbeitet nur mit (oder es ist ruhige Ausdauer): immer der Anteil.
+ * toleranz in Stunden gilt nur bei bekanntem Ende oder Abschlusstipp, nie bei einem Datum ohne Uhrzeit.
  */
-export function pruefzeiten(ereignisse) {
+export function pruefzeiten(ereignisse, { rolle = 'haupt', toleranz = 0 } = {}) {
   const je = new Map()
   for (const e of ereignisse) {
     if (!e.stunden) continue
-    const ab = endgrenze(e) + e.stunden * STUNDE
+    const grenze = endgrenze(e), frei = e.ende || e.abschlusstipp ? toleranz : 0
     for (const b of e.bereiche) {
+      const anteil = rolle === 'haupt' && (!e.haupt || e.haupt.includes(b)) ? 1 : ANTEIL_MIT
+      const ab = grenze + Math.max(0, e.stunden * anteil - frei) * STUNDE
       const alt = je.get(b)
       if (!alt || ab > alt.ab) je.set(b, { ab, ereignis: e })
     }

@@ -1,8 +1,10 @@
 // Alltag des Coachs (Fachkonzept 01, 02_Geraeteprofil, 02_Ziele, 04, 05, 07): „Heute frei“, heute nicht verfügbare Geräte,
-// Wunschtage, Zeitfenster und Häufigkeit, Rückblick der letzten sieben Tage, Trainingserfolge je Ziel und die Liste der
+// Wunschtage, Zeitfenster und Häufigkeit, Sätze je Körperbereich (Rückblick), Trainingserfolge je Ziel und die Liste der
 // zurückgestellten Ausführungen. Reine Funktionen wie der übrige Coach; laufen unverändert im Browser und im Server.
+import { umfang } from '../umfang.js'
 import { datumPlus, lokal, ms, STUNDE } from './zeit.js'
 import { stand } from './entwicklung.js'
+import { BEREICHE } from './katalog.js'
 import { zielnutzen } from './ziele.js'
 
 const BESTAETIGT = ['erledigt', 'zu_einfach']
@@ -14,19 +16,19 @@ export const ALLTAGSHILFEN = ['wand', 'stufe', 'tisch_kante']
 /** Trainingserfolge, ab denen „Klappt noch nicht“ die Wahl „Andere Vorbereitung / Ziel präzisieren / So weitermachen“ anbietet (07 §3). */
 export const ZIEL_ERFOLGE_MIN = 2
 /** Zeitraum für diese Trainingserfolge in Tagen (Entwurfswert). */
-export const ZIEL_ERFOLGE_TAGE = 28
-/** Rückblick in lokalen Tagen einschließlich heute (05 §4). */
-export const RUECKBLICK_TAGE = 7
+const ZIEL_ERFOLGE_TAGE = 28
 
 /**
- * Was für heute gilt (Zeile `heute` in coach_zustand): „Heute frei“ und heute nicht verfügbare Geräte. Die Angabe gilt nur am
+ * Was für heute gilt (Zeile `heute` in coach_zustand): „Heute frei“, heute nicht verfügbare Geräte und das Befinden. Die Angabe gilt nur am
  * lokalen Tag, an dem sie gesetzt wurde; danach ist sie leer, ohne dass jemand sie löschen muss.
- * daten = {ab, frei?, geraete?: [uuid]} → {frei: boolean, geraete: [uuid]}
+ * daten = {ab, frei?, geraete?: [uuid], muede?, beschwerden?, ruhig?, notiz?} → {frei: boolean, geraete: [uuid], …nur Gesetztes}
  */
 export function heuteZustand(daten, { jetzt, zone }) {
   if (!daten?.ab || lokal(daten.ab, zone).datum !== lokal(jetzt, zone).datum) return { frei: false, geraete: [] }
-  return { frei: !!daten.frei, geraete: Array.isArray(daten.geraete) ? daten.geraete : [] }
+  return { frei: !!daten.frei, geraete: Array.isArray(daten.geraete) ? daten.geraete : [], ...angaben(daten) }
 }
+/** Müdigkeit, akute Beschwerden, „lieber ruhig“ und Notiz der Zeile `heute`, nur wenn gesetzt. */
+const angaben = (d) => ({ ...(Array.isArray(d.muede) && d.muede.length ? { muede: [...new Set(d.muede)] } : {}), ...(d.beschwerden ? { beschwerden: true } : {}), ...(d.ruhig ? { ruhig: true } : {}), ...(d.notiz?.trim() ? { notiz: d.notiz.trim().slice(0, 300) } : {}) })
 
 /**
  * Neue Daten der Zeile `heute`: Felder ändern und den Rest nur übernehmen, wenn er von heute ist (ein „Heute frei“ von gestern
@@ -34,9 +36,15 @@ export function heuteZustand(daten, { jetzt, zone }) {
  */
 export function heuteSetzen(alt, felder, { jetzt, zone }) {
   const h = heuteZustand(alt, { jetzt, zone })
-  const neu = { frei: h.frei, geraete: h.geraete, ...felder }
-  return { ab: new Date(ms(jetzt)).toISOString(), frei: !!neu.frei, geraete: [...new Set(neu.geraete || [])] }
+  const neu = { ...h, ...felder }
+  return { ab: new Date(ms(jetzt)).toISOString(), frei: !!neu.frei, geraete: [...new Set(neu.geraete || [])], ...angaben(neu) }
 }
+
+/**
+ * Dieselbe Anfrage noch einmal, etwa nach „Kenne ich schon“ oder einer bestätigten Auflage: Zeit, Ort, Ziel, Ausnahme und die mit
+ * „Andere Einheit“ schon weggelegten Übungen bleiben; mehr: was sich ändert.
+ */
+export const anfrageErneut = (a, mehr = {}) => ({ minuten: a.minuten, ort_id: a.ort_id, ziel_id: a.ziel_id, heute: a.heute, ...(a.andere?.length ? { andere: a.andere } : {}), ...mehr })
 
 /**
  * Verfügbare Ausführungen je Ort ohne die heute nicht verfügbaren Geräte (02_Geraeteprofil: „nur für heute und nur für mich“).
@@ -101,42 +109,32 @@ export function wunschStand(wunsch, { einheiten = [], jetzt, zone }) {
   }
 }
 
+const KRAFTARBEIT = ['kraft', 'kraftausdauer', 'halten']
+
 /**
- * Rückblick der letzten sieben lokalen Tage einschließlich heute (05 §4): bestätigte Arbeitssätze und Arbeitstage je
- * Bewegungsfamilie; mögliche Arbeit mit unbekannter Menge („Zu schwer“, begonnen ohne Antwort) getrennt; Bouldern und andere
- * Aktivitäten eigens. Keine halben Sätze, kein Auffüllen, keine Wertung.
- * katalog: Map id → {grund_id, grunduebung, name}
+ * Bestätigte Kraftsätze je Körperbereich zwischen zwei lokalen Tagen (einschließlich). `haupt`: Sätze, in denen der Bereich
+ * die Hauptarbeit macht; `mit`: Sätze, in denen er mitarbeitet. Beides bleibt getrennt und ohne Zielwert (05 §4): Aus
+ * Mitarbeit wird kein halber Satz, und ein Satz zählt bei jedem beteiligten Bereich. Dehnen, Balance und Ausdauer zählen nicht.
+ * @returns {{bereich: string, haupt: number, mit: number, tage: number}[]} nur Bereiche mit Sätzen, in fester Reihenfolge
  */
-export function rueckblickSieben({ einheiten = [], sporttage = [], katalog = new Map(), jetzt, zone }) {
-  const heute = lokal(jetzt, zone).datum
-  const ab = datumPlus(heute, -(RUECKBLICK_TAGE - 1))
-  const im = (d) => d >= ab && d <= heute
-  const familien = new Map()
+export function bereichsSaetze({ einheiten = [], katalog = new Map(), ab, bis, zone }) {
+  const je = new Map(BEREICHE.map(b => [b, { bereich: b, haupt: 0, mit: 0, tage: new Set() }]))
   for (const e of einheiten) {
     const tag = lokal(e.begonnen_am, zone).datum
-    if (!im(tag) || ms(e.begonnen_am) > ms(jetzt)) continue
+    if (tag < ab || tag > bis) continue
     for (const u of e.uebungen) {
-      if (!begonnen(u)) continue
-      const k = u.uebung_id ? katalog.get(u.uebung_id) : null
-      const id = k?.grund_id || u.uebung_id || 'frei'
-      const f = familien.get(id) || { id, name: k?.grunduebung || k?.name || u.name || null, frei: !u.uebung_id, saetze: 0, tage: new Set(), offen: 0 }
-      if (BESTAETIGT.includes(u.antwort)) {
-        // Je Seite ein Satz in der Datenbank: zwei Zeilen sind ein Arbeitssatz. Ohne Zeilen gilt der bestätigte angezeigte Umfang.
-        const seiten = u.soll?.seitenweise ? 2 : 1
-        f.saetze += u.saetze > 0 ? Math.ceil(u.saetze / seiten) : (u.soll?.saetze || 1)
-        f.tage.add(tag)
-      } else f.offen++
-      familien.set(id, f)
+      const c = u.uebung_id ? katalog.get(u.uebung_id)?.coach : null
+      if (!c || !begonnen(u) || !BESTAETIGT.includes(u.antwort) || !KRAFTARBEIT.includes(c.art)) continue
+      const n = umfang(u.soll, u.eingetragen, u.antwort)?.saetze || 0
+      if (!n) continue
+      for (const b of c.bereiche || []) {
+        const x = je.get(b)
+        if (!x) continue
+        if ((c.haupt || []).includes(b)) { x.haupt += n; x.tage.add(tag) } else x.mit += n
+      }
     }
   }
-  const liste = [...familien.values()].map(f => ({ ...f, tage: f.tage.size }))
-    .sort((a, b) => b.saetze - a.saetze || b.tage - a.tage || String(a.name).localeCompare(String(b.name)))
-  const sport = sporttage.filter(s => s.status === 'stattgefunden' && im(s.datum)).sort((a, b) => (a.datum < b.datum ? -1 : 1))
-  return {
-    ab, bis: heute, familien: liste,
-    bouldern: sport.filter(s => s.art === 'bouldern').map(s => ({ datum: s.datum, intensitaet: s.intensitaet ?? null })),
-    andere: sport.filter(s => s.art === 'andere').map(s => ({ datum: s.datum, name: s.name ?? null, intensitaet: s.intensitaet ?? null }))
-  }
+  return [...je.values()].filter(x => x.haupt || x.mit).map(x => ({ ...x, tage: x.tage.size }))
 }
 
 /**
@@ -164,7 +162,7 @@ export function termineJeUebung(einheiten, { abschnitt_ab = null, zone }) {
  */
 export function zurueckgestellte({ einheiten = [], zustand, zone }) {
   const r = []
-  for (const [id, T] of termineJeUebung(einheiten, { abschnitt_ab: zustand?.abschnitt_ab, zone })) {
+  for (const [id, T] of termineJeUebung(einheiten, { zone })) { // über alle Abschnitte (10 §2)
     if (!/^UEB-/.test(id)) continue // eigene Übungen wählt der Coach nie; eine Neubewertung hätte keine Wirkung
     const s = stand(T, { neubewertung_ab: zustand?.neubewertung?.get(id) ?? null })
     if (s.zurueckgestellt || s.gesperrte_uebergaenge.length) r.push({ uebung_id: id, zurueckgestellt: s.zurueckgestellt, gesperrt: s.gesperrte_uebergaenge.length, seit: T.at(-1).tag })
@@ -174,7 +172,7 @@ export function zurueckgestellte({ einheiten = [], zustand, zone }) {
 
 /**
  * Trainingserfolge für ein Ziel (07 §3 „Das persönliche Ziel entwickelt sich anders als die Übung“): verschiedene lokale Tage
- * der letzten ZIEL_ERFOLGE_TAGE mit einer bestätigten Ausführung, die direkt zum Ziel passt (zielnutzen 2).
+ * der letzten ZIEL_ERFOLGE_TAGE mit einer bestätigten Ausführung, die direkt zum Ziel passt (zielnutzen ab 2).
  */
 export function zielErfolge(ziel, { einheiten = [], katalog = new Map(), jetzt, zone }) {
   const tage = new Set()
@@ -182,7 +180,9 @@ export function zielErfolge(ziel, { einheiten = [], katalog = new Map(), jetzt, 
     if (ms(jetzt) - ms(e.begonnen_am) > ZIEL_ERFOLGE_TAGE * 24 * STUNDE || ms(e.begonnen_am) > ms(jetzt)) continue
     for (const u of e.uebungen) {
       const k = u.uebung_id && katalog.get(u.uebung_id)
-      if (k && BESTAETIGT.includes(u.antwort) && zielnutzen(k, ziel) === 2) tage.add(lokal(e.begonnen_am, zone).datum)
+      // Mit einer Zielübung zählt nur sie selbst, in der normalen Stufe; die Schritte dorthin sind noch nicht das Ziel.
+      const passt = ziel.uebung_id ? u.uebung_id === ziel.uebung_id && (u.soll?.stufe ?? 'regulaer') !== 'leicht' : k && zielnutzen(k, ziel) >= 2
+      if (passt && BESTAETIGT.includes(u.antwort)) tage.add(lokal(e.begonnen_am, zone).datum)
     }
   }
   return tage.size

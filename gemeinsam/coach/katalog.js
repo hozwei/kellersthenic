@@ -8,7 +8,8 @@
 // Nur für Ausführungen ohne Prüfung (NICHT_BEWERTET) und eigene Übungen leitet der Coach die Bereiche weiter aus den
 // Muskeln ab (Annahme); solche Ausführungen schlägt er nie automatisch vor, sie zählen nur als frühere Belastung.
 
-const MUSKEL_BEREICH = {
+/** Muskeln je Körperbereich; ein Muskel darf zu mehreren gehören. */
+export const MUSKEL_BEREICH = {
   finger_griff: ['fingerbeuger_tief', 'fingerbeuger_oberfl', 'unterarmbeuger', 'handbeuger_ulnar', 'handbeuger_radial', 'daumenadduktor', 'daumengegensteller'],
   zug: ['latissimus', 'bizeps', 'brachialis', 'oberarmspeiche', 'rautenmuskeln', 'schulter_hinten'],
   schulter: ['schulter_vorn', 'schulter_mitte', 'schulter_hinten', 'rotatoren', 'saegemuskel', 'trapez'],
@@ -22,7 +23,12 @@ export const BEREICHE = Object.keys(MUSKEL_BEREICH)
 /** Ergebnisse der fachlichen Prüfung, die automatische Vorschläge erlauben (mit Auflage erst nach Bestätigung). */
 export const GEPRUEFT = ['GEPRUEFT', 'GEPRUEFT_MIT_AUFLAGE']
 /** Auflagen des Verfahrens (Abschnitt 2); der Text steht im Katalog (sicherheit.einsatz.auflagen[].text). */
-export const AUFLAGEN = ['A-HILFE', 'A-ANLEITUNG', 'A-VORSTUFE', 'A-FINGER', 'A-SPRUNG', 'A-SCHNELL', 'A-ABLAGE']
+export const AUFLAGEN = ['A-HILFE', 'A-ANLEITUNG', 'A-VORSTUFE', 'A-FINGER', 'A-SPRUNG', 'A-SCHNELL', 'A-ABLAGE', 'A-FIXPUNKT']
+/** Station „Geführte Stange als Fixpunkt“: Der ganze Körper hängt oder stützt an einer Stange, die nicht dafür gebaut ist. Ohne bestätigte
+ * Sicherung kein Vorschlag (02_Geraeteprofil: „Ohne belegte Eignung der Verriegelung … gesperrt“). Der Text steht hier, weil die Auflage
+ * aus der Station folgt und nicht aus der einzelnen Übung. */
+const FIXPUNKT = 'Geführte Stange als Fixpunkt'
+export const FIXPUNKT_TEXT = 'Nur, wenn deine geführte Stange unabhängig vom normalen Haken gegen Drehen, Abheben und Lösen gesichert ist.'
 /** Auflagen, die nur als Sicherheitshinweis erscheinen und keine Bestätigung verlangen (L17, Entscheidung vom 21.12.2026:
  * „Hinweis statt Pflicht“): der Coach schlägt die Übung auch allein vor und zeigt den Hinweis. */
 export const NUR_HINWEIS = ['A-HILFE']
@@ -31,10 +37,20 @@ const RANG = { leicht: 0, regulaer: 1, hoch: 2 }
 export const hoechste = (klassen) => klassen.reduce((a, k) => (RANG[k] > RANG[a] ? k : a), 'leicht')
 /** Geräte, die mit den Händen gehalten werden: belasten den Griff auch bei einer Beinübung (V16). */
 const HALTEN = new Set(['kurzhanteln', 'load', 'kettlebell', 'sz_hantel', 'langhantel_frei', 'scheiben', 'ball'])
+/** Geräte, an denen sich die Last in Stufen ändern lässt (freie Gewichte, Kabelzug mit Zusatzscheiben). Nur dort gibt es am oberen
+ * Ende einer Stufe den nächsten Lastschritt (07_Entwicklung, „Wie groß ist ein Schritt?“). */
+const LASTBAR = new Set(['kurzhanteln', 'kettlebell', 'sz_hantel', 'langhantel_frei', 'scheiben', 'load', 'maxxus_81'])
+/** Stationen der Kraftstation, an denen der eigene Körper die Last ist (Stange nur als fester Griff). */
+const KOERPERLAST = ['Fester Klimmzugrahmen', FIXPUNKT]
 /** Geräte zum Hängen oder Greifen. */
 const HAENGEN = new Set(['bar', 'lowbar', 'ringe', 'sprossenwand', 'drehboard', 'tolymp', 'grip', 'giboard_1', 'giboard_2'])
 
-/** Art der Arbeit für Klasse, Dosis und Zielbezug. */
+/** Art der Arbeit aus der Klasse der fachlichen Prüfung (Verfahren Abschnitt 5). Das freie Feld „art“ des Katalogs gilt nur ohne
+ * Prüfung: dort heißt auch Dehnen, Balance oder Bewegungskontrolle oft „Kraft“. */
+const ART_AUS_KLASSE = { kraft: 'kraft', kraft_klein: 'kraft', schnellkraft: 'kraft', halten: 'halten', finger: 'halten', kraftausdauer: 'kraftausdauer', ausdauer: 'ausdauer',
+  balance: 'balance', kontrolle: 'kontrolle', mobil: 'beweglichkeit', dehnen: 'beweglichkeit' }
+
+/** Art der Arbeit für Klasse, Dosis und Zielbezug (ohne Prüfung). */
 function artKlasse(art, geraet) {
   const a = String(art || '').toLowerCase()
   if (geraet === 'crosstrainer' || geraet === 'rudergeraet') return 'ausdauer'
@@ -77,13 +93,17 @@ export function bereicheAusMuskeln(d) {
   for (const [b, liste] of Object.entries(MUSKEL_BEREICH)) {
     if (liste.some(x => erheblich.has(x)) || (b === 'finger_griff' && (liste.some(x => stabil.has(x)) || HALTEN.has(geraet) || HAENGEN.has(geraet)))) bereiche.push(b)
   }
-  return { bereiche, griff: MUSKEL_BEREICH.finger_griff.some(x => erheblich.has(x)) || HAENGEN.has(geraet) }
+  const primaer = new Set(m.primaer || [])
+  const haupt = Object.entries(MUSKEL_BEREICH).filter(([, liste]) => liste.some(x => primaer.has(x))).map(([b]) => b)
+  return { bereiche, haupt, griff: MUSKEL_BEREICH.finger_griff.some(x => erheblich.has(x)) || HAENGEN.has(geraet) }
 }
 
 /**
  * Merkmale für den Coach aus einer Ausführung des Katalogs (ganze Ausführung oder die Felder, die bestand.js liest).
  * bereiche: alle Bereiche mit nicht nur leichter Arbeit in irgendeiner Stufe (Schutzregeln, Müdigkeit, Bouldertag);
  * last: Bereich → {Dosierstufe → Belastungsklasse} (Fristen nach der tatsächlich geplanten oder ausgeführten Stufe);
+ * haupt: Bereiche mit Hauptarbeit (belastung[].haupt), sonst Bereiche der primären Muskeln: Nebenarbeit braucht nur die halbe Frist;
+ * arbeit: Klasse der Prüfung (kraft, kraft_klein, halten, …), null ohne Prüfung; lastbar: Last in Stufen einstellbar;
  * klasse: höchste Klasse bei regulärer Dosis; dosierung: Stufen aus dem Katalog (null ohne Prüfung oder nicht freigegeben).
  */
 export function coachMerkmale(d) {
@@ -94,7 +114,7 @@ export function coachMerkmale(d) {
   const einsatz = d.sicherheit?.einsatz || {}
   const belastung = (Array.isArray(d.belastung) ? d.belastung : []).filter(b => BEREICHE.includes(b?.bereich) && b.stufe && typeof b.stufe === 'object')
   const geprueft = GEPRUEFT.includes(pruefung) || pruefung === 'NICHT_FREIGEGEBEN'
-  let bereiche, last, klasse, griffHaupt
+  let bereiche, last, klasse, griffHaupt, haupt
   if (geprueft && belastung.length) {
     last = {}
     for (const b of belastung) {
@@ -110,6 +130,7 @@ export function coachMerkmale(d) {
     const regulaer = Object.values(last).map(s => s.regulaer ?? s.leicht ?? 'leicht')
     klasse = hoechste(regulaer)
     griffHaupt = belastung.some(b => b.bereich === 'finger_griff' && b.haupt)
+    haupt = BEREICHE.filter(b => belastung.some(x => x.bereich === b && x.haupt))
   } else {
     const a = bereicheAusMuskeln(d)
     bereiche = a.bereiche
@@ -117,6 +138,7 @@ export function coachMerkmale(d) {
     // Ohne geprüfte Stufen gilt für jede Dosis die Klasse der Art (wie vor 1.33).
     last = Object.fromEntries(bereiche.map(b => [b, { leicht: klasse, regulaer: klasse, hoch: klasse === 'leicht' ? 'leicht' : 'hoch' }]))
     griffHaupt = a.griff
+    haupt = a.haupt
   }
   const dosierung = GEPRUEFT.includes(pruefung) && belastung.length ? dosierungLesen(d.dosierung) : null
   const t = d.training || {}
@@ -135,10 +157,10 @@ export function coachMerkmale(d) {
   const schritt = dosierung ? dosierung.messgroesse === 'wiederholungen' && !['dehnen', 'mobil', 'balance', 'ausdauer'].includes(pklasse ?? '') : dynAlt
   const gruppe = typeof d.vergleichsgruppe?.kennung === 'string' && d.vergleichsgruppe.kennung ? d.vergleichsgruppe.kennung : null
   return {
-    bereiche, last, klasse, art,
+    bereiche, haupt, last, klasse, art: ART_AUS_KLASSE[pklasse ?? ''] ?? art, arbeit: pklasse, lastbar: LASTBAR.has(geraet) && !KOERPERLAST.includes(d.umgebung?.kraftstation?.station), geraet: geraet ?? null,
     dynamisch, schritt, seitenweise: dosierung ? dosierung.je_seite : /je seite|wechselseitig/i.test(d.seite || ''),
     dosis, dosierung, schwerer: [...new Set(schwerer)],
-    pruefung, geprueft: GEPRUEFT.includes(pruefung), auflagen: liste((einsatz.auflagen || []).map(a => a?.kennung), /^A-[A-Z]{2,20}$/),
+    pruefung, geprueft: GEPRUEFT.includes(pruefung), auflagen: liste([...(einsatz.auflagen || []).map(a => a?.kennung), ...(d.umgebung?.kraftstation?.station === FIXPUNKT ? ['A-FIXPUNKT'] : [])], /^A-[A-Z]{2,20}$/),
     aus: liste(einsatz.ausschluss_filter, /^B-[A-Z]{1,3}$/), klaeren: liste(einsatz.vorher_klaeren_filter, /^B-[A-Z]{1,3}$/),
     grund: pruefung === 'NICHT_FREIGEGEBEN' && typeof einsatz.grund === 'string' ? einsatz.grund.slice(0, 400) : null,
     gruppe, bouldern: !!d.bouldern?.nutzen, griff_haupt: griffHaupt
