@@ -85,6 +85,10 @@ const SYMBOLE = {
   uebungen: <><path d="M5 6h14M5 12h14M5 18h9" /></>,
   geraete: <><path d="M6 5h3v14H6zM15 5h3v14h-3zM9 12h6M3 9v6M21 9v6" /></>,
   profil: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></>,
+  suche: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,
+  filter: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
+  mehr_unten: <><path d="m7 10 5 5 5-5" /></>,
+  zu: <><path d="m7 7 10 10M17 7 7 17" /></>,
   mehr: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>
 }
 export function Symbol({ name }) {

@@ -7,6 +7,7 @@ import { vorUpdateSichern, zeitplan } from './sicherung.js'
 import { sicherstellen } from './erster-admin.js'
 import { bauen, VERSION } from './app.js'
 import { importieren, KatalogFehler } from './katalog/import.js'
+import { standardbestand } from './katalog/standardgeraete.js'
 
 async function warten(pool, log) {
   for (let i = 1; ; i++) {
@@ -34,6 +35,7 @@ async function main() {
   })
   if (angewendet.length) log(`Datenbank angepasst: ${angewendet.join(', ')}`)
   await importieren(pool, e.katalogOrdner, log)
+  await standardbestand(pool, log)
   await sicherstellen(pool, e, log)
   const app = await bauen(e, pool)
   const stopp = zeitplan(e, pool, app.log)

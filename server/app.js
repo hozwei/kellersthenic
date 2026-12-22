@@ -236,8 +236,12 @@ export async function bauen(e, pool, { logger = true } = {}) {
     // App zurück. Der Service Worker der 3D-Ansicht legt './' ab; ohne Netz zeigte der Rahmen dann die App (20.12.2026).
     const index3d = readFileSync(e.modelleOrdner + '/index.html')
     app.get('/3d/', async (req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(index3d))
+    // Ohne ETag und Last-Modified: Im Modell-Paket tragen alle Dateien dasselbe Datum (modelle-paket.mjs), der ETag entstünde nur aus
+    // Datum und Größe. Eine neue index.html gleicher Größe galt so als unverändert (304), und Geräte zeigten nach einem Update
+    // dauerhaft die alte Ansicht (22.12.2026). Dateien mit Prüfsumme im Namen hält der Browser über Cache-Control.
     await app.register(statisch, {
       root: e.modelleOrdner, prefix: '/3d/', decorateReply: false, preCompressed: true, index: 'index.html', serveDotFiles: false,
+      etag: false, lastModified: false,
       setHeaders(reply, pfad) {
         if (/\.[0-9a-f]{12}\.[a-z0-9]+(\.gz)?$/.test(pfad)) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
         else reply.header('Cache-Control', 'no-cache')

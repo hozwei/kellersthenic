@@ -4,7 +4,7 @@
 
 Kellersthenic came about in a real training room: a basement with a hangboard, power station and wall bars, and a sports park in the garden. The exercise catalog, the 3D models and the coach know this equipment precisely. So that anyone can get the same, it is listed here with manufacturer, model and link.
 
-Your installation is not tied to this equipment. The admin enters what you have in the [equipment inventory](administration.md#equipment-inventory); exercises that need a general type of equipment (e.g. dumbbells, pull-up bar, gymnastic rings) work with any suitable piece. The links lead to manufacturers or retailers; the project gets nothing for them.
+Your installation is not tied to this equipment. The [equipment inventory](administration.md#equipment-inventory) offers all types of equipment from the start; exercises that need a general type of equipment (e.g. dumbbells, pull-up bar, gymnastic rings) work with any suitable piece. The links lead to manufacturers or retailers; the project gets nothing for them.
 
 ## Basement
 

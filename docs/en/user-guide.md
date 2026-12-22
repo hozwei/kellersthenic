@@ -16,13 +16,13 @@ Kellersthenic runs in the browser, on the phone as on the computer. On the phone
 
 ## Equipment
 
-Under **Geräte** are all places and equipment that the admin has entered, with manufacturer, model and link to the product. For each piece of equipment, choose the functions you want to train with (e.g. on the power station only the upper cable pull and the bench, not the guided bar). „Alle hier wählen“ ("Select all here") and „Keine hier“ ("None here") apply to a whole place.
+Under **Geräte** you find, for each place, all equipment that exercises exist for, grouped by area (weights, power station, hanging and pulling …). Tick what you can and want to train with; nothing is ticked at first. If a piece of equipment has several functions, you choose them individually (e.g. on the power station only the upper cable pull, not the guided bar). If the admin enters manufacturer, model and link, you see them next to the equipment. „Alle hier wählen“ ("Select all here") and „Keine hier“ ("None here") apply to a whole place.
 
 Without equipment: **Nur mit dem eigenen Körper und Alltagshilfen** ("Only with your own body and everyday aids") selects wall, step and a sturdy edge and nothing else.
 
-If a piece of equipment is unusable only today (in use, lent out), tap **Heute nicht verfügbar** ("Not available today") on it. This applies only to you and only until the end of the day; the coach then plans without it.
+If a piece of equipment is unusable only today (in use, lent out), open **Heute nicht verfügbar** ("Not available today") at the end of the place and tap it. This applies only to you and only until the end of the day; the coach then plans without it.
 
-Exercises and suggestions show only what works with your selection at the chosen place. Each exercise shows its status at the place, e.g. „verfügbar“ ("available"), „Aufbau prüfen“ ("check setup"; works if the setup on site fits) or „Gerät fehlt“ ("equipment missing"). A piece of equipment that the admin has blocked appears as „derzeit nicht verfügbar“ ("currently not available").
+Exercises and suggestions show only what works with your selection at the chosen place. The page of an exercise and the list **Alle Übungen** ("All exercises") show its status at the place, e.g. „verfügbar“ ("available"), „Aufbau prüfen“ ("check setup"; works if the setup on site fits) or „Gerät fehlt“ ("equipment missing"). A piece of equipment that the admin has blocked appears as „derzeit nicht verfügbar“ ("currently not available").
 
 Which equipment the project itself uses and where to get it: [Equipment](equipment.md).
 
@@ -87,7 +87,17 @@ Without a network, the app plans with the same rules on the device.
 
 ## Exercises
 
-Under **Übungen** you find the whole catalog with search and filters: place, muscle and equipment („Mit meinen Geräten“ "With my equipment", „Mit weiteren Geräten aus dem Bestand“ "With further equipment from the inventory", „Alle Übungen“ "All exercises"). Every exercise has instructions with starting position, phases of the movement including breathing and tempo, dos and don'ts, levels, signs to stop and space required.
+Under **Übungen** you find the whole catalog. At the top you search by name; next to it, **Filter** opens all options:
+
+- **Zeigen** ("Show"): „Mit meinen Geräten“ ("With my equipment"), „Mit weiteren Geräten“ ("With further equipment", i.e. from the inventory but not ticked by you) or „Alle Übungen“ ("All exercises")
+- **Schwierigkeit** ("Difficulty"): level 1 (easy) to 5 (very hard), several possible
+- **Technik** ("Technique"): 1 (simple) to 5 (demanding), several possible
+- **Animation:** only exercises with a 3D animation
+- **Bereich, Gerät, Muskel** ("Area, equipment, muscle") and, with several places, **Ort** ("Place")
+
+Below the search you see how many exercises match. To the right you choose the order: „Nach Katalog“ ("By catalog"), „Leichteste zuerst“ ("Easiest first"), „Schwerste zuerst“ ("Hardest first"), „Einfache Technik zuerst“ ("Simple technique first"), „Schwere Technik zuerst“ ("Demanding technique first"), „Name A–Z“ or „Name Z–A“. Active filters appear as tags above the list, a tap removes them; their number is shown on the „Filter“ button. Search, filters and order also work without a network.
+
+Every exercise has instructions with starting position, phases of the movement including breathing and tempo, dos and don'ts, levels, signs to stop and space required.
 
 If a single variant comes from a specific work (e.g. a learning step), the exercise page names the source with work, author and place; generally known basic exercises and mere variants have no individual source. With **Für mich ausblenden** ("Hide for me") the coach no longer suggests an exercise; the page **Ausgeblendet** under Mehr brings it back.
 

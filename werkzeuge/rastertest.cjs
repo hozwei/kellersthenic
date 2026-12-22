@@ -91,7 +91,7 @@ async function pruefeSeite(page, name) {
       await page.locator('.leer-andere button').click().catch(() => {}); await page.waitForTimeout(1200)
       const n = await page.locator('li.uebung').count()
       pruefe(name + ': Knopf zeigt die Treffer', n > 0, n)
-      await page.getByLabel('Suche').fill(''); await page.locator('label:has-text("Zeigen") select').selectOption('verfuegbar').catch(() => {})
+      await page.getByLabel('Suche').fill(''); await page.click('button.filter-knopf'); await page.locator('dialog.blatt label.chip:has-text("Mit meinen Geräten")').click(); await page.click('dialog.blatt .blatt-fuss button.los')
     }
     // Handy: die Seite steht still, nur der Inhalt scrollt; die Leiste bleibt am unteren Rand (Firefox und Safari auf dem iPhone)
     if (w < 900) {

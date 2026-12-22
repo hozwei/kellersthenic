@@ -384,7 +384,8 @@ function App() {
     <main class={'inhalt' + (einzel ? ' breit' : '')}>
       {ich.offline && <p class="meldung hinweis-admin">{t('abgleich.offline_start')}</p>}
       {!ohneTitel && <p class="kicker">{aktiv === 'start' ? new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(', ', ' · ') : t('kicker.' + ({ training: 'training', uebungen: 'uebungen', ausgeblendet: 'uebungen', auswertung: 'fortschritt', ziele: 'coach', profil: 'einstellungen', geraete: 'einstellungen', konto: 'einstellungen', lizenzen: 'einstellungen' }[aktiv] || 'verwaltung'))}</p>}
-      {!ohneTitel && <h1>{aktiv === 'start' ? t('start.gruss', { name: ich.anzeigename }) : t(seiten[aktiv])}</h1>}
+      {!ohneTitel && aktiv === 'uebungen' && <div class="titel-mit-link"><h1>{t(seiten[aktiv])}</h1><a class="textlink eigene-link" href="#eigene">{t('eigene.titel')}</a></div>}
+      {!ohneTitel && aktiv !== 'uebungen' && <h1>{aktiv === 'start' ? t('start.gruss', { name: ich.anzeigename }) : t(seiten[aktiv])}</h1>}
       <SpeicherFehler />
       {!bereit ? <p>{t('allgemein.laedt')}</p> : speicherFehlt ? <p class="meldung fehler" role="alert">{t('allgemein.speicher_fehlt')}</p> : <>
         {aktiv === 'start' && <><TestEinstieg /><Coach ich={ich} /><p class="aktionen"><a class="knopf zweit" href="#training">{t('start.zu_training')}</a><a class="knopf zweit" href="#uebungen">{t('start.zu_uebungen')}</a></p></>}
@@ -413,6 +414,10 @@ function App() {
     </main>
   </>
 }
+
+// Womit zuletzt bedient wurde: nach einem Tipp zeigt der Fokus keinen Ring um Knöpfe (stil.css, data-zeiger), mit der Tastatur schon
+addEventListener('pointerdown', () => { document.documentElement.dataset.zeiger = '' }, true)
+addEventListener('keydown', () => { delete document.documentElement.dataset.zeiger }, true)
 
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
 

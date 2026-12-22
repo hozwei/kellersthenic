@@ -46,12 +46,13 @@ const pruefe = (b, text) => { if (!b) throw Error('Prüfung: ' + text) }
     await page.goto(basis + '/#geraete')
     await page.getByRole('button', { name: 'Alle hier wählen' }).first().click()
     await page.waitForFunction(() => document.querySelectorAll('input[type=checkbox]:checked').length >= 10)
-    await page.waitForSelector('text=Heute nicht verfügbar (nur für dich)')
+    await page.locator('details.heute-nicht summary').first().click()
+    await page.locator('[data-heute-geraet]').first().waitFor({ state: 'attached' })
     await page.screenshot({ path: bild('geraete'), fullPage: true })
     await page.evaluate(() => navigator.serviceWorker.ready)
     await page.reload()
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
-    schritt('Geräte gewählt, „Heute nicht verfügbar“ je Gerät sichtbar', t0)
+    schritt('Geräte gewählt, „Heute nicht verfügbar“ mit allen Geräten des Orts', t0)
 
     // Ziel mit persönlichem Kriterium und Ausgangswert
     t0 = Date.now()

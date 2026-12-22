@@ -52,7 +52,7 @@ Kellersthenic läuft als zwei Container aus **einer** Compose-Datei: `kellersthe
 
    Antworten nicht zwischenspeichern und keine eigene Content-Security-Policy setzen; die App bringt ihre eigenen Sicherheitskopfzeilen mit. Uploads sind höchstens 4 MB groß (Abgleich der App).
 
-6. **Anmelden:** `https://sport.example.org` öffnen, mit dem ersten Admin und dem Passwort aus dem Log anmelden, ein eigenes Passwort festlegen (mindestens 10 Zeichen) und den zweiten Faktor einrichten: QR-Code mit einer Authenticator-App scannen (z. B. die Passwort-App des Handys, Aegis, 2FAS), mit einem Code bestätigen und die 10 Wiederherstellungscodes sicher aufbewahren. Danach Gerätebestand anlegen und Benutzer einrichten ([Administration](administration.md)).
+6. **Anmelden:** `https://sport.example.org` öffnen, mit dem ersten Admin und dem Passwort aus dem Log anmelden, ein eigenes Passwort festlegen (mindestens 10 Zeichen) und den zweiten Faktor einrichten: QR-Code mit einer Authenticator-App scannen (z. B. die Passwort-App des Handys, Aegis, 2FAS), mit einem Code bestätigen und die 10 Wiederherstellungscodes sicher aufbewahren. Danach unter **Geräte** ankreuzen, womit du trainierst (alle Geräte stehen schon zur Auswahl), und Benutzer einrichten ([Administration](administration.md)).
 
 Zustand prüfen: `curl https://sport.example.org/api/v1/gesundheit` antwortet mit `{"ok":true,"version":"…"}`. Der Container meldet denselben Zustand an Docker (`docker compose ps` zeigt `healthy`).
 

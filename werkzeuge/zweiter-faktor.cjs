@@ -39,11 +39,17 @@ async function code(name) {
   }
 }
 
+/** Die Prüfungen legen ihren Bestand selbst an: vor dem ersten eigenen Ort die beiden Orte des Standardbestands entfernen. */
+let bestandGeleert = false
 function huelle(api) {
   const auspacken = (r) => (r && typeof r === 'object' && 'json' in r && 'status' in r ? r.json : r)
   const neu = async (...args) => {
     const vor = typeof args[0] === 'string' ? [] : [args[0]]
     const [m, p, d] = args.slice(vor.length)
+    if (m === 'POST' && p === '/orte' && !bestandGeleert) {
+      bestandGeleert = true
+      for (const o of auspacken(await api(...vor, 'GET', '/geraete')).orte) if (['Zuhause', 'Im Freien'].includes(o.name)) await api(...vor, 'DELETE', '/orte/' + o.id, {})
+    }
     let r = await api(...args)
     if (m === 'POST' && p === '/anmeldung' && auspacken(r)?.zweiter_faktor && SCHLUESSEL.has(d.name)) {
       r = await api(...vor, 'POST', '/anmeldung/code', { code: await code(d.name) })

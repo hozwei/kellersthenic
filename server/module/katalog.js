@@ -10,9 +10,11 @@ import { SPERRE } from '../katalog/import.js'
 import { funktionenJeOrt } from './geraete.js'
 import { protokoll } from './sitzung.js'
 import { eigeneBewerten, sichtbareEigene } from './eigene.js'
+import { OHNE_GERAET, passt, RICHTUNGEN, SORTIERUNGEN, sortieren } from '../../gemeinsam/uebungsliste.js'
 
 const UEB_ID = { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: '^UEB-[0-9]{6}(-A[0-9]+)?$' } } }
 const MUSKEL = { type: 'string', pattern: '^[a-z_]{2,40}$' }
+const STUFEN_LISTE = { type: 'string', pattern: '^[1-5](,[1-5]){0,4}$', description: 'eine oder mehrere Stufen von 1 bis 5, mit Komma getrennt' }
 const TEXTLISTE = { type: 'array', maxItems: 30, items: { type: 'string', minLength: 1, maxLength: 500 } }
 const ANPASSUNG_DATEN = {
   type: 'object', additionalProperties: false, properties: {
@@ -29,7 +31,7 @@ const ZEILE = {
   type: 'object', properties: {
     id: { type: 'string' }, name: { type: 'string' }, grund_id: { type: ['string', 'null'] }, grunduebung: { type: ['string', 'null'] },
     bereich: { type: ['string', 'null'] }, variante: { type: ['string', 'null'] }, level: { type: ['integer', 'null'] }, technik: { type: ['integer', 'null'] },
-    geraet: { type: ['string', 'null'] }, seite: { type: ['string', 'null'] }, muskeln_primaer: { type: 'array', items: { type: 'string' } },
+    geraet: { type: ['string', 'null'] }, funktionen: { type: 'array', items: { type: 'string' } }, seite: { type: ['string', 'null'] }, muskeln_primaer: { type: 'array', items: { type: 'string' } },
     muskeln_sekundaer: { type: 'array', items: { type: 'string' } }, status: { type: 'string' }, aufbau: { type: 'boolean' },
     orte: { type: 'array', items: ORT_STATUS }, animation: ANIMATION,
     ausgeblendet: { type: 'boolean' }, angepasst: { type: 'boolean' }, konflikt: { type: 'boolean' },
@@ -87,13 +89,13 @@ export default async function (app) {
     schema: { response: { 200: { type: 'object', properties: {
       muskeln: { type: 'object', additionalProperties: { type: 'string' } }, muskelkarte_ohne: { type: 'array', items: { type: 'string' } },
       geraete: { type: 'object', additionalProperties: { type: 'string' } }, funktionen: { type: 'object', additionalProperties: { type: 'string' } },
-      bereiche: { type: 'array', items: { type: 'string' } },
+      bereiche: { type: 'array', items: { type: 'string' } }, funktionen_genutzt: { type: 'array', items: { type: 'string' } },
       beschwerden: { type: 'object', additionalProperties: { type: 'object', properties: { region: { type: 'string' }, beschwerde: { type: 'string' } } } },
       auflagen: { type: 'object', additionalProperties: { type: 'string' } },
       belege: { type: 'object', additionalProperties: { type: 'object', properties: { titel: { type: 'string' }, url: { type: 'string' } } } } } } } }
   }, async () => {
     const { rows } = await pool.query(`SELECT art, schluessel, wert FROM begriff WHERE art IN ('muskel', 'geraet', 'nicht_auf_muskelkarte', 'beschwerden')`)
-    const z = await bestand.liste()
+    const waehlbar = (await bestand.liste()).filter(x => x.im_image && x.liste === 'Auswahl')
     return {
       // Schritt 3e: Beschwerdebegriffe für „Das soll ich berücksichtigen“, Texte der Auflagen und Belege der fachlichen Prüfung
       beschwerden: Object.fromEntries(rows.filter(r => r.art === 'beschwerden' && /^B-[A-Z]{1,3}$/.test(r.schluessel))
@@ -104,7 +106,9 @@ export default async function (app) {
       muskelkarte_ohne: rows.filter(r => r.art === 'nicht_auf_muskelkarte').map(r => String(r.wert)),
       geraete: Object.fromEntries(rows.filter(r => r.art === 'geraet').map(r => [r.schluessel, String(r.wert?.name ?? r.schluessel)])),
       funktionen: Object.fromEntries(Object.entries(FUNKTIONEN).map(([k, v]) => [k, v.name])),
-      bereiche: [...new Set(z.map(x => x.bereich).filter(Boolean))]
+      // Nur Bereiche und Gerätefunktionen, zu denen es wählbare Übungen gibt (Filter der Übungsliste)
+      bereiche: [...new Set(waehlbar.map(x => x.bereich).filter(Boolean))],
+      funktionen_genutzt: [OHNE_GERAET, ...Object.keys(FUNKTIONEN)].filter(f => waehlbar.some(x => x.funktionen.includes(f)))
     }
   })
 
@@ -114,7 +118,8 @@ export default async function (app) {
       querystring: { type: 'object', additionalProperties: false, properties: {
         ort: { type: 'string', format: 'uuid' }, status: { enum: ['alle', ...STATUS] }, muskel: MUSKEL,
         rolle: { enum: ['primaer', 'beide'] }, bereich: { type: 'string', maxLength: 80 }, geraet: { type: 'string', pattern: '^[a-z0-9_]{1,40}$' },
-        q: { type: 'string', maxLength: 80 }, ausgeblendete: { enum: ['true', 'false'] } } },
+        funktion: { enum: [OHNE_GERAET, ...Object.keys(FUNKTIONEN)] }, stufe: STUFEN_LISTE, technik: STUFEN_LISTE, animation: { enum: ['true', 'false'] },
+        q: { type: 'string', maxLength: 80 }, sortierung: { enum: SORTIERUNGEN }, richtung: { enum: RICHTUNGEN }, ausgeblendete: { enum: ['true', 'false'] } } },
       response: { 200: { type: 'object', properties: { orte: { type: 'array', items: ORT_KURZ }, anzahl: { type: 'integer' }, uebungen: { type: 'array', items: ZEILE } } } }
     }
   }, async (req) => {
@@ -123,32 +128,27 @@ export default async function (app) {
     const { orte: alleOrte, je } = await bewertungLesen(pool, req.benutzer.id)
     let orte = alleOrte
     if (q.ort) { orte = alleOrte.filter(o => o.id === q.ort); if (!orte.length) throw new Fehler(404, 'ort.unbekannt') }
-    const suche = q.q?.trim().toLowerCase()
     const status = q.status ?? 'verfuegbar'
     const ergebnis = []
     for (const u of await bestand.liste()) {
       if (!u.im_image) continue
       if (u.ausgeblendet && !(istAdmin && q.ausgeblendete === 'true')) continue
-      if (q.muskel && !(u.muskeln_primaer.includes(q.muskel) || (q.rolle !== 'primaer' && u.muskeln_sekundaer.includes(q.muskel)))) continue
-      if (q.bereich && u.bereich !== q.bereich) continue
-      if (q.geraet && u.geraet !== q.geraet) continue
-      if (suche && !u.suche.includes(suche)) continue
+      if (!passt(u, q)) continue
       const { liste, best } = statusJeOrt(u, orte, je)
       if (status !== 'alle' && best.status !== status) continue
       ergebnis.push({ ...u, status: best.status, aufbau: best.aufbau, orte: liste })
     }
-    // Eigene Übungen (die eigenen und freigegebene) am Ende; sie haben keinen Bereich und keinen Gerätewert des Katalogs.
+    // Eigene Übungen (die eigenen und freigegebene) in der Reihenfolge des Katalogs am Ende; sie haben keinen Bereich und keinen Gerätewert des Katalogs.
     if (!q.bereich && !q.geraet) {
       for (const x of eigeneBewerten(await sichtbareEigene(pool, req.benutzer.id, { kurz: true }), req.benutzer.id, orte, je)) {
         const u = x.uebersicht
-        if (q.muskel && !(u.muskeln_primaer.includes(q.muskel) || (q.rolle !== 'primaer' && u.muskeln_sekundaer.includes(q.muskel)))) continue
-        if (suche && !(u.name + ' ' + u.id).toLowerCase().includes(suche)) continue
+        if (!passt(u, q)) continue
         if (status !== 'alle' && x.best.status !== status) continue
-        ergebnis.push({ ...u, technik: x.zeile.daten?.technik ?? null, seite: u.seite ?? null, status: x.best.status, aufbau: false, orte: x.liste,
+        ergebnis.push({ ...u, seite: u.seite ?? null, status: x.best.status, aufbau: false, orte: x.liste,
           eigene: { status: x.zeile.status, mein: u.mein } })
       }
     }
-    return { orte: alleOrte.map(o => ({ id: o.id, name: o.name })), anzahl: ergebnis.length, uebungen: ergebnis }
+    return { orte: alleOrte.map(o => ({ id: o.id, name: o.name })), anzahl: ergebnis.length, uebungen: sortieren(ergebnis, q.sortierung, q.richtung) }
   })
 
   app.get('/katalog/uebungen/:id', {

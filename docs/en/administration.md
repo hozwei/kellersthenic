@@ -27,10 +27,12 @@ Per account you can: make it an admin or a user, disable it (the person can no l
 
 ## Equipment inventory
 
-The admin maintains what exists in the installation; each person chooses from it what they train with. Exercises and suggestions show only what works with their selection at the chosen place.
+Each person chooses from the inventory what they train with; exercises and suggestions show only what works with their selection at the chosen place.
 
-1. **Create places:** e.g. "Keller" (basement, indoors) and "Garten" (garden, outdoors). A place can adopt the catalog's place status (`Keller` or `Garten`); then the catalog's statements apply as to whether an exercise is possible there in principle.
-2. **Enter equipment:** type of equipment (e.g. dumbbells, power station, wall bars, gymnastic rings, hangboard, resistance bands), name, manufacturer, model, link to the product (`https://` only) and description. Manufacturer, model and link are visible to everyone, so anyone can get the same equipment.
+**Complete from the start:** On the first start the app creates the places „Zuhause“ ("At home", indoors) and „Im Freien“ ("Outdoors") with all equipment that the catalog has exercises for. Nothing is selected. Installations coming from a version before 0.11.4 keep their places and equipment; on the first start with the new version the app once adds the equipment still missing at each place. What you delete afterwards stays deleted; **Fehlende Geräte ergänzen** ("Add missing equipment") brings it back. A tap on a piece of equipment shows edit, block and delete.
+
+1. **Create places:** e.g. "Keller" (basement, indoors) and "Garten" (garden, outdoors), if you like with all equipment to choose from right away. A place can adopt the catalog's place status (`Keller` or `Garten`); then the catalog's statements apply as to whether an exercise is possible there in principle. "Equipment missing" from the catalog does not apply to equipment that is in the place's inventory.
+2. **Enter or complete equipment:** type of equipment (e.g. dumbbells, power station, wall bars, gymnastic rings, hangboard, resistance bands), name, manufacturer, model, link to the product (`https://` only) and description. Manufacturer, model and link are visible to everyone, so anyone can get the same equipment.
 3. **Functions:** A piece of equipment has one or more functions; for example, a power station has a guided bar, butterfly, upper and lower cable pull, pull-up frame and bench. Each person selects functions individually. New equipment is deselected for everyone at first.
 4. **Blocking:** A piece of equipment or a function can be blocked for everyone (e.g. when broken), with a reason that only admins see. If a piece of equipment is unusable only today for one person, they set that themselves (**Heute nicht verfügbar**, "Not available today"; applies only to them and only until the end of the day).
 

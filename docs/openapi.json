@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kellersthenic",
-    "version": "0.11.3",
+    "version": "0.11.4",
     "description": "Schnittstelle von Kellersthenic, der offenen Plattform für den Sport zuhause. Die App benutzt sie mit einer Sitzung (Cookie). Verbundene Apps (z. B. eine Ernährungs- und Gesundheits-App) benutzen nur die Pfade unter /verbindung mit einem Token. Doku: docs/de/schnittstelle.md",
     "license": {
       "name": "MIT",
@@ -2653,6 +2653,13 @@
                       "baender",
                       "giboard",
                       "wand",
+                      "stufe",
+                      "tisch",
+                      "niedrige_stange",
+                      "medizinball",
+                      "sprungbox",
+                      "gleitscheiben",
+                      "gymnastikstab",
                       "sonstiges"
                     ]
                   },
@@ -4439,6 +4446,12 @@
                         "type": "string"
                       }
                     },
+                    "funktionen_genutzt": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "beschwerden": {
                       "type": "object",
                       "additionalProperties": {
@@ -4814,12 +4827,113 @@
             }
           },
           {
+            "name": "funktion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ohne",
+                "wand",
+                "kurzhanteln",
+                "sz_hantel",
+                "langhantel_frei",
+                "kettlebell",
+                "hantelscheiben",
+                "medizinball",
+                "gefuehrte_stange",
+                "butterfly",
+                "kabel_oben",
+                "kabel_unten",
+                "zugstange_kabel",
+                "aufnahme_langhantel",
+                "station_dipgriffe",
+                "bank",
+                "bank_curlpult",
+                "bank_beinmodul",
+                "crosstrainer",
+                "rudergeraet",
+                "klimmzugstange",
+                "niedrige_stange",
+                "reck",
+                "sprossenwand",
+                "holzgriffe",
+                "ringe",
+                "drehboard",
+                "dipbarren",
+                "parallettes",
+                "baender",
+                "giboard",
+                "giboard_duo",
+                "sprungbox",
+                "stufe",
+                "tisch_kante",
+                "gleitscheiben",
+                "gymnastikstab"
+              ]
+            }
+          },
+          {
+            "name": "stufe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-5](,[1-5]){0,4}$",
+              "description": "eine oder mehrere Stufen von 1 bis 5, mit Komma getrennt"
+            }
+          },
+          {
+            "name": "technik",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-5](,[1-5]){0,4}$",
+              "description": "eine oder mehrere Stufen von 1 bis 5, mit Komma getrennt"
+            }
+          },
+          {
+            "name": "animation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
               "maxLength": 80
+            }
+          },
+          {
+            "name": "sortierung",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "katalog",
+                "name",
+                "stufe",
+                "technik"
+              ]
+            }
+          },
+          {
+            "name": "richtung",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "auf",
+                "ab"
+              ]
             }
           },
           {
@@ -4914,6 +5028,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "funktionen": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "seite": {
                             "type": [
@@ -5655,6 +5775,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 1000
+                  },
+                  "standardgeraete": {
+                    "type": "boolean",
+                    "description": "gleich alle Geräte eintragen, zu denen der Katalog hier Übungen hat"
                   }
                 }
               }
@@ -5820,6 +5944,78 @@
         "responses": {
           "204": {
             "description": "Erfolg"
+          },
+          "400": {
+            "description": "Eingabe ungültig",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Nur für Admins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sitzung": []
+          }
+        ]
+      }
+    },
+    "/orte/{id}/standardgeraete": {
+      "post": {
+        "operationId": "postOrteIdStandardgeraete",
+        "tags": [
+          "orte"
+        ],
+        "x-recht": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "anzahl": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Eingabe ungültig",

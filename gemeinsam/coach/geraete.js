@@ -66,8 +66,53 @@ export const TYPEN = {
   baender: { name: 'Widerstandsbänder', funktionen: ['baender'] },
   giboard: { name: 'GIBOARD', funktionen: ['giboard'] },
   wand: { name: 'Freie Wand', funktionen: ['wand'] },
+  stufe: { name: 'Feste Stufe', funktionen: ['stufe'] },
+  tisch: { name: 'Stabile Kante oder Tisch', funktionen: ['tisch_kante'] },
+  niedrige_stange: { name: 'Niedrige feste Querstange', funktionen: ['niedrige_stange'] },
+  medizinball: { name: 'Trainingsball', funktionen: ['medizinball'] },
+  sprungbox: { name: 'Sprungbox', funktionen: ['sprungbox'] },
+  gleitscheiben: { name: 'Gleitscheiben', funktionen: ['gleitscheiben'] },
+  gymnastikstab: { name: 'Gymnastikstab', funktionen: ['gymnastikstab'] },
   sonstiges: { name: 'Sonstiges Gerät', funktionen: [] }
 }
+
+const UEBERALL = ['drinnen', 'draussen'], DRINNEN = ['drinnen'], DRAUSSEN = ['draussen']
+/**
+ * Standardbestand: Jeder Ort beginnt mit allen Geräten, zu denen der Katalog dort Übungen hat, damit alle ohne Vorarbeit
+ * des Admins auswählen können. Jede Funktion steht genau einmal (Bank und Klimmzugstange deshalb nicht noch einmal bei der
+ * Kraftstation). Ausgewählt ist nichts; der Admin kann löschen, sperren und ergänzen. Die Reihenfolge gilt in der App.
+ * @type {{typ: string, name: string, funktionen: string[], lage: string[]}[]}
+ */
+export const STANDARDGERAETE = [
+  { typ: 'kurzhanteln', name: 'Kurzhanteln', funktionen: ['kurzhanteln'], lage: UEBERALL },
+  { typ: 'kettlebell', name: 'Kettlebell', funktionen: ['kettlebell'], lage: DRINNEN },
+  { typ: 'sz_hantel', name: 'SZ-Hantel', funktionen: ['sz_hantel'], lage: UEBERALL },
+  { typ: 'langhantel_frei', name: 'Freie Langhantel', funktionen: ['langhantel_frei'], lage: DRAUSSEN },
+  { typ: 'scheiben', name: 'Hantelscheiben als eigenes Gerät', funktionen: ['hantelscheiben'], lage: DRINNEN },
+  { typ: 'medizinball', name: 'Trainingsball', funktionen: ['medizinball'], lage: UEBERALL },
+  { typ: 'bank', name: 'Trainingsbank', funktionen: ['bank', 'bank_curlpult', 'bank_beinmodul'], lage: DRINNEN },
+  { typ: 'bank', name: 'Trainingsbank', funktionen: ['bank'], lage: DRAUSSEN },
+  { typ: 'maxxus_81', name: 'Kraftstation', funktionen: ['gefuehrte_stange', 'butterfly', 'kabel_oben', 'kabel_unten', 'zugstange_kabel'], lage: DRINNEN },
+  { typ: 'klimmzugstange', name: 'Klimmzugstange', funktionen: ['klimmzugstange'], lage: UEBERALL },
+  { typ: 'niedrige_stange', name: 'Niedrige feste Querstange', funktionen: ['niedrige_stange'], lage: UEBERALL },
+  { typ: 'tolymp', name: 'Reck einer Outdoor-Anlage', funktionen: ['reck'], lage: DRAUSSEN },
+  { typ: 'sprossenwand', name: 'Sprossenwand', funktionen: ['sprossenwand', 'holzgriffe'], lage: DRINNEN },
+  { typ: 'sprossenwand', name: 'Sprossenwand', funktionen: ['sprossenwand'], lage: DRAUSSEN },
+  { typ: 'ringe', name: 'Turnringe', funktionen: ['ringe'], lage: DRINNEN },
+  { typ: 'drehboard', name: 'Griffbrett', funktionen: ['drehboard'], lage: DRINNEN },
+  { typ: 'dipbarren', name: 'Dip-Barren', funktionen: ['dipbarren'], lage: UEBERALL },
+  { typ: 'parallettes', name: 'Parallettes', funktionen: ['parallettes'], lage: UEBERALL },
+  { typ: 'crosstrainer', name: 'Crosstrainer', funktionen: ['crosstrainer'], lage: DRINNEN },
+  { typ: 'rudergeraet', name: 'Rudergerät', funktionen: ['rudergeraet'], lage: DRINNEN },
+  { typ: 'baender', name: 'Widerstandsbänder', funktionen: ['baender'], lage: UEBERALL },
+  { typ: 'giboard', name: 'GIBOARD', funktionen: ['giboard'], lage: UEBERALL },
+  { typ: 'sprungbox', name: 'Sprungbox', funktionen: ['sprungbox'], lage: UEBERALL },
+  { typ: 'gleitscheiben', name: 'Gleitscheiben', funktionen: ['gleitscheiben'], lage: UEBERALL },
+  { typ: 'gymnastikstab', name: 'Gymnastikstab', funktionen: ['gymnastikstab'], lage: UEBERALL },
+  { typ: 'wand', name: 'Freie Wand', funktionen: ['wand'], lage: UEBERALL },
+  { typ: 'stufe', name: 'Feste Stufe', funktionen: ['stufe'], lage: UEBERALL },
+  { typ: 'tisch', name: 'Stabile Kante oder Tisch', funktionen: ['tisch_kante'], lage: UEBERALL }
+]
 
 const STATION = {
   'Geführte Langhantel': ['gefuehrte_stange'],
@@ -156,6 +201,13 @@ const ORTSSTATUS = {
   'Gerät fehlt': 'nicht_verfuegbar', 'Zwei Bänder fehlen': 'nicht_verfuegbar',
   'Grundsätzlich möglich': 'weiter', 'Aufbau prüfen': 'aufbau'
 }
+/** Was am beschriebenen Keller und Garten des Katalogs nicht steht. Ihr „Gerät fehlt“ heißt bei diesen Geräten nur das; hat der Ort
+ * der Installation das Gerät im Bestand, entscheiden Bestand und Auswahl. Bei allen anderen Geräten bleibt die Angabe bestehen
+ * (dort fehlt z. B. eine Ablage mit Sicherung). */
+const NICHT_AM_KATALOGORT = {
+  keller: ['tisch_kante', 'stufe', 'sprungbox', 'medizinball', 'gleitscheiben', 'gymnastikstab', 'niedrige_stange', 'zugstange_kabel'],
+  garten: ['tisch_kante', 'stufe', 'sprungbox', 'medizinball', 'gymnastikstab', 'bank', 'parallettes']
+}
 /** Ergebnisse vom günstigsten zum ungünstigsten. Unter mehreren Aufbauten und mehreren Orten gilt das günstigste.
  * Geprüft wird in der Reihenfolge von `vorrang` der Katalogregeln (Liste, Ort, Bestand, Zuordnung, Auswahl). */
 export const STATUS = ['verfuegbar', 'nicht_gewaehlt', 'nicht_verfuegbar', 'gesperrt_am_ort', 'zuordnung_offen', 'nicht_in_auswahl']
@@ -173,7 +225,8 @@ export function bewerten(u, ort, funktionen) {
   if (ort.katalog_ort) {
     const s = ORTSSTATUS[u[ort.katalog_ort]]
     if (!s) return { status: 'zuordnung_offen', aufbau: false }
-    if (s !== 'weiter' && s !== 'aufbau') return { status: s, aufbau: false }
+    const nurGeraet = s === 'nicht_verfuegbar' && u.alternativen?.some(a => a.some(f => NICHT_AM_KATALOGORT[ort.katalog_ort].includes(f)))
+    if (s !== 'weiter' && s !== 'aufbau' && !nurGeraet) return { status: s, aufbau: false }
     aufbau = s === 'aufbau'
   } else if (u.ort_moeglich?.length) {
     const passt = u.ort_moeglich.some(o => ort.art === 'drinnen' ? o === 'drinnen' : o.startsWith('draußen'))

@@ -63,7 +63,7 @@ export function eigeneFuerApp(e) {
 export function eigeneUebersicht(e) {
   return {
     id: e.id, name: e.name, eigene: true, status: e.status, grund_id: null, grunduebung: null, variante: null, bereich: null,
-    level: e.daten?.level ?? null, geraet: null, muskeln_primaer: e.muskeln_primaer || [], muskeln_sekundaer: e.muskeln_sekundaer || [],
+    level: e.daten?.level ?? null, technik: e.daten?.technik ?? null, geraet: null, funktionen: e.funktionen?.length ? e.funktionen : ['ohne'], muskeln_primaer: e.muskeln_primaer || [], muskeln_sekundaer: e.muskeln_sekundaer || [],
     animation: null, liste: 'Auswahl', coach: eigeneMerkmale(e)
   }
 }

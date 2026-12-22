@@ -16,13 +16,13 @@ Kellersthenic läuft im Browser, am Handy wie am Computer. Am Handy lässt sich 
 
 ## Geräte
 
-Unter **Geräte** stehen alle Orte und Geräte, die der Admin eingetragen hat, mit Hersteller, Modell und Link zum Produkt. Wähle je Gerät die Funktionen, mit denen du trainieren willst (z. B. an der Kraftstation nur den oberen Kabelzug und die Bank, nicht die geführte Stange). „Alle hier wählen“ und „Keine hier“ gelten für einen ganzen Ort.
+Unter **Geräte** stehen je Ort alle Geräte, zu denen es Übungen gibt, nach Bereichen geordnet (Gewichte, Kraftstation, Hängen und Ziehen …). Kreuze an, womit du trainieren kannst und willst; am Anfang ist nichts angekreuzt. Hat ein Gerät mehrere Funktionen, wählst du sie einzeln (z. B. an der Kraftstation nur den oberen Kabelzug, nicht die geführte Stange). Trägt der Admin Hersteller, Modell und Link ein, siehst du sie beim Gerät. „Alle hier wählen“ und „Keine hier“ gelten für einen ganzen Ort.
 
 Ohne Geräte: **Nur mit dem eigenen Körper und Alltagshilfen** wählt Wand, Stufe und eine stabile Kante und sonst nichts.
 
-Ist ein Gerät nur heute nicht nutzbar (belegt, ausgeliehen), tippe bei ihm auf **Heute nicht verfügbar**. Das gilt nur für dich und nur bis zum Ende des Tages; der Coach plant dann ohne dieses Gerät.
+Ist ein Gerät nur heute nicht nutzbar (belegt, ausgeliehen), öffne am Ende des Orts **Heute nicht verfügbar** und tippe es an. Das gilt nur für dich und nur bis zum Ende des Tages; der Coach plant dann ohne dieses Gerät.
 
-Übungen und Vorschläge zeigen nur, was mit deiner Auswahl am gewählten Ort geht. Bei jeder Übung steht ihr Status am Ort, z. B. „verfügbar“, „Aufbau prüfen“ (geht, wenn der Aufbau vor Ort passt) oder „Gerät fehlt“. Ein Gerät, das der Admin gesperrt hat, erscheint als „derzeit nicht verfügbar“.
+Übungen und Vorschläge zeigen nur, was mit deiner Auswahl am gewählten Ort geht. Auf der Seite einer Übung und in der Liste **Alle Übungen** steht ihr Status am Ort, z. B. „verfügbar“, „Aufbau prüfen“ (geht, wenn der Aufbau vor Ort passt) oder „Gerät fehlt“. Ein Gerät, das der Admin gesperrt hat, erscheint als „derzeit nicht verfügbar“.
 
 Welche Geräte das Projekt selbst nutzt und wo man sie bekommt: [Geräte](geraete.md).
 
@@ -87,7 +87,17 @@ Ohne Netz plant die App mit demselben Regelwerk auf dem Gerät.
 
 ## Übungen
 
-Unter **Übungen** findest du den ganzen Katalog mit Suche und Filtern: Ort, Muskel und Geräte („Mit meinen Geräten“, „Mit weiteren Geräten aus dem Bestand“, „Alle Übungen“). Jede Übung hat eine Anleitung mit Ausgangsposition, Phasen der Bewegung samt Atmung und Tempo, Dos und Don'ts, Stufen, Abbruchzeichen und Platzbedarf.
+Unter **Übungen** findest du den ganzen Katalog. Oben suchst du nach Namen, daneben öffnet **Filter** alle Auswahlmöglichkeiten:
+
+- **Zeigen:** „Mit meinen Geräten“, „Mit weiteren Geräten“ (Geräte aus dem Bestand, die du nicht angekreuzt hast) oder „Alle Übungen“
+- **Schwierigkeit:** Stufe 1 (leicht) bis 5 (sehr schwer), auch mehrere
+- **Technik:** 1 (einfach) bis 5 (anspruchsvoll), auch mehrere
+- **Animation:** nur Übungen mit 3D-Animation
+- **Bereich, Gerät, Muskel** und, bei mehreren Orten, **Ort**
+
+Unter der Suche steht, wie viele Übungen passen. Rechts davon wählst du die Reihenfolge: „Nach Katalog“, „Leichteste zuerst“, „Schwerste zuerst“, „Einfache Technik zuerst“, „Schwere Technik zuerst“, „Name A–Z“ oder „Name Z–A“. Gesetzte Filter stehen als Marken über der Liste, ein Tipp entfernt sie; ihre Zahl steht am Knopf „Filter“. Suche, Filter und Reihenfolge gehen auch ohne Netz.
+
+Jede Übung hat eine Anleitung mit Ausgangsposition, Phasen der Bewegung samt Atmung und Tempo, Dos und Don'ts, Stufen, Abbruchzeichen und Platzbedarf.
 
 Stammt eine einzelne Ausführung aus einem bestimmten Werk (z. B. ein Lernschritt), nennt die Übungsseite die Quelle mit Werk, Urheber und Stelle; allgemein bekannte Grundübungen und bloße Varianten stehen ohne Einzelquelle. Mit **Für mich ausblenden** schlägt der Coach eine Übung nicht mehr vor; die Seite **Ausgeblendet** unter Mehr holt sie zurück.
 

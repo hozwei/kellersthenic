@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, writeFile, mkdir, utimes } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -248,6 +248,19 @@ test('Katalog, Geräte, Auswahl, Anpassungen und Konflikte', async (t) => {
   assert.equal(wurzel.status, 200)
   assert.equal(wurzel.body, '<!doctype html><title>3D</title>')
   assert.match(wurzel.headers['content-security-policy'], /wasm-unsafe-eval/)
+  // Update des Modell-Pakets: index.html mit gleicher Größe und gleichem Datum (so packt modelle-paket.mjs) kommt trotzdem neu an
+  const datum = new Date('2026-01-01T00:00:00Z')
+  await utimes(join(modelle, 'index.html'), datum, datum)
+  const vorher = await anfrage(app, 'GET', '/3d/index.html')
+  await writeFile(join(modelle, 'index.html'), '<!doctype html><title>3E</title>')
+  await utimes(join(modelle, 'index.html'), datum, datum)
+  const altEtag = `W/"${Buffer.byteLength(vorher.body).toString(16)}-${datum.getTime().toString(16)}"`
+  for (const kopf of [{ 'if-none-match': altEtag, 'if-modified-since': datum.toUTCString() }, { 'if-modified-since': datum.toUTCString() }]) {
+    const nachher = await anfrage(app, 'GET', '/3d/index.html', { kopf })
+    assert.equal(nachher.status, 200, 'nie „unverändert“ für die Seite der 3D-Ansicht')
+    assert.equal(nachher.body, '<!doctype html><title>3E</title>')
+    assert.equal(nachher.headers.etag ?? nachher.headers['last-modified'], undefined)
+  }
   const reise = await anfrage(app, 'GET', '/3d/..%2f..%2f..%2fetc%2fpasswd')
   assert.ok(!/root:/.test(reise.body), 'kein Pfad aus der Anfrage')
   const api = await anfrage(app, 'GET', '/api/v1/gesundheit')

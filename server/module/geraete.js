@@ -4,6 +4,7 @@ import { Fehler } from '../hilfen.js'
 import { FUNKTIONEN, TYPEN } from '../katalog/regeln.js'
 import { protokoll } from './sitzung.js'
 import { alleBenutzerSperren, benutzerSperre } from './abgleich.js'
+import { standardErgaenzen } from '../katalog/standardgeraete.js'
 
 const ID = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } }
 const TEXT = (max) => ({ type: ['string', 'null'], maxLength: max })
@@ -89,14 +90,20 @@ export default async function (app) {
 
   app.post('/orte', {
     config: admin,
-    schema: { body: { type: 'object', required: ['name'], additionalProperties: false, properties: ORT_FELDER } }
+    schema: { body: { type: 'object', required: ['name'], additionalProperties: false, properties: {
+      ...ORT_FELDER, standardgeraete: { type: 'boolean', description: 'gleich alle Geräte eintragen, zu denen der Katalog hier Übungen hat' } } } }
   }, async (req, reply) => {
-    const { name, art = 'drinnen', katalog_ort = null, reihenfolge = 0 } = req.body
+    const { name, art = 'drinnen', katalog_ort = null, reihenfolge = 0, standardgeraete = false } = req.body
     try {
-      const { rows } = await pool.query('INSERT INTO ort (name, art, katalog_ort, reihenfolge) VALUES ($1, $2, $3, $4) RETURNING id', [name.trim(), art, katalog_ort, reihenfolge])
-      await protokoll(pool, req.benutzer.id, 'ort.angelegt', rows[0].id, { name: name.trim() })
+      const id = await transaktion(pool, async (c) => {
+        const { rows } = await c.query('INSERT INTO ort (name, art, katalog_ort, reihenfolge) VALUES ($1, $2, $3, $4) RETURNING id', [name.trim(), art, katalog_ort, reihenfolge])
+        const geraete = standardgeraete ? await standardErgaenzen(c, { id: rows[0].id, art }) : 0
+        await protokoll(c, req.benutzer.id, 'ort.angelegt', rows[0].id, { name: name.trim(), ...(standardgeraete ? { geraete } : {}) })
+        return rows[0].id
+      })
+      if (standardgeraete) geaendert()
       reply.code(201)
-      return { id: rows[0].id }
+      return { id }
     } catch (err) { if (err.code === '23505') throw new Fehler(409, 'ort.name_vergeben'); throw err }
   })
 
@@ -113,6 +120,21 @@ export default async function (app) {
     } catch (err) { if (err.code === '23505') throw new Fehler(409, 'ort.name_vergeben'); throw err }
     geaendert()
     return { ok: true }
+  })
+
+  // Fehlende Geräte des Standardbestands an einem Ort ergänzen (Vorhandenes bleibt, ausgewählt wird nichts).
+  app.post('/orte/:id/standardgeraete', {
+    config: admin, schema: { params: ID, response: { 200: { type: 'object', properties: { anzahl: { type: 'integer' } } } } }
+  }, async (req) => {
+    const anzahl = await transaktion(pool, async (c) => {
+      const { rows: [o] } = await c.query('SELECT id, art FROM ort WHERE id = $1 FOR UPDATE', [req.params.id])
+      if (!o) throw new Fehler(404, 'ort.unbekannt')
+      const n = await standardErgaenzen(c, o)
+      if (n) await protokoll(c, req.benutzer.id, 'ort.geraete_ergaenzt', o.id, { geraete: n })
+      return n
+    })
+    if (anzahl) geaendert()
+    return { anzahl }
   })
 
   // Löschen ändert über Fremdschlüssel Zeilen der Benutzer (ort_id wird leer): unter der Sperre aller Benutzer,

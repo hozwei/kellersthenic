@@ -1,4 +1,4 @@
-// Übungsliste mit Filtern (eigene Geräte, Ort, Muskel, Suche) und Einzelansicht mit 3D-Ansicht.
+// Übungsliste (Suche, Filter und Sortierung in uebungsfilter.jsx) und Einzelansicht mit 3D-Ansicht.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
@@ -10,6 +10,8 @@ import { einzelquelle } from '../../gemeinsam/quelle.js'
 import { eigeneUebersicht } from '../../gemeinsam/coach/eigene.js'
 import { Pruefangaben } from './fachpruefung.jsx'
 import { FuerMichAusblenden } from './ausgeblendet.jsx'
+import { abfrage, filterLesen, filterMerken, gesetzt, Listenkopf, OHNE_FILTER, suche } from './uebungsfilter.jsx'
+import { passt, sortieren } from '../../gemeinsam/uebungsliste.js'
 
 let begriffeCache = null
 export const begriffe = () => (begriffeCache ??= api('/katalog/begriffe').catch(async e => {
@@ -23,75 +25,69 @@ export const begriffe = () => (begriffeCache ??= api('/katalog/begriffe').catch(
 async function offlineListe(filter) {
   const [u, ix] = await Promise.all([uebersichtLesen(), indexLesen()])
   if (!u || !ix) return null
-  const verf = new Set(ix.verfuegbar), nicht = new Set(ix.nicht_gewaehlt)
-  const s = filter.q?.trim().toLowerCase()
+  // Mit Ort: dort verfügbar oder nicht; anderswo Verfügbares zählt als „mit weiteren Geräten“
+  const bewertung = (x) => {
+    const hier = new Set(filter.ort ? x?.verfuegbar_je_ort?.[filter.ort] || [] : x?.verfuegbar || [])
+    const weitere = new Set([...(x?.nicht_gewaehlt || []), ...(x?.verfuegbar || [])])
+    return (id) => (hier.has(id) ? 'verfuegbar' : weitere.has(id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar')
+  }
+  const katalog = bewertung(ix), selbst = bewertung(ix.eigene)
   // Eigene Übungen: die eigenen vom Gerät, freigegebene aus dem Index (Bewertung des Servers; neue ohne Bewertung gelten als verfügbar).
   const meine = (await alle('eigene_uebung').catch(() => [])).map(z => ({ id: z.id, mein: true, ...z.daten }))
-  const ids = new Set(meine.map(x => x.id))
-  const ev = new Set(ix.eigene?.verfuegbar || []), en = new Set(ix.eigene?.nicht_gewaehlt || []), bekannt = new Set((ix.eigene?.uebungen || []).map(x => x.id))
+  const ids = new Set(meine.map(x => x.id)), bekannt = new Set((ix.eigene?.uebungen || []).map(x => x.id))
   const eigene = [...meine, ...(ix.eigene?.uebungen || []).filter(x => !ids.has(x.id) && x.status === 'freigegeben').map(x => ({ ...x, mein: false }))]
-    .map(x => ({ ...eigeneUebersicht(x), eigene: { status: x.status, mein: x.mein }, status: ev.has(x.id) || !bekannt.has(x.id) ? 'verfuegbar' : en.has(x.id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar', aufbau: false, orte: [] }))
-  const zeilen = [...u.uebungen.map(x => ({ ...x, status: verf.has(x.id) ? 'verfuegbar' : nicht.has(x.id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar', aufbau: false, orte: [] })), ...eigene]
-    .filter(x => (filter.status === 'alle' || x.status === filter.status) &&
-      (!filter.muskel || x.muskeln_primaer.includes(filter.muskel) || x.muskeln_sekundaer.includes(filter.muskel)) &&
-      (!s || s.length < 2 || (x.name + ' ' + (x.grunduebung || '') + ' ' + (x.variante || '') + ' ' + x.id).toLowerCase().includes(s)))
-  return { orte: [], anzahl: zeilen.length, uebungen: zeilen, offline: true }
+    .map(x => ({ ...eigeneUebersicht(x), eigene: { status: x.status, mein: x.mein }, status: bekannt.has(x.id) ? selbst(x.id) : 'verfuegbar', aufbau: false, orte: [] }))
+  const f = { ...filter, q: suche(filter) }
+  const zeilen = [...u.uebungen.map(x => ({ ...x, status: katalog(x.id), aufbau: false, orte: [] })), ...eigene]
+    .filter(x => (filter.status === 'alle' || x.status === filter.status) && passt(x, f))
+  return { orte: ix.orte || [], anzahl: zeilen.length, uebungen: sortieren(zeilen, filter.sortierung, filter.richtung), offline: true }
 }
 
-const MERKEN = 'ks.filter'
-function gemerkt() { try { return JSON.parse(sessionStorage.getItem(MERKEN)) || {} } catch { return {} } }
-
 export function Uebungen() {
-  const [filter, setFilter] = useState({ ort: '', muskel: '', status: 'verfuegbar', q: '', ...gemerkt() })
+  const [filter, setFilter] = useState(filterLesen)
+  const [offen, setOffen] = useState(false)
   const [daten, setDaten] = useState(null)
   const [b, setB] = useState(null)
   const [fehler, setFehler] = useState(null)
   const [anzahl, setAnzahl] = useState(60)
   useEffect(() => { begriffe().then(setB).catch(setFehler) }, [])
   useEffect(() => {
-    sessionStorage.setItem(MERKEN, JSON.stringify(filter))
-    const p = new URLSearchParams()
-    for (const [k, v] of Object.entries(filter)) if (v && !(k === 'q' && v.trim().length < 2)) p.set(k, v.trim?.() ?? v)
+    filterMerken(filter)
+    let aktuell = true // eine spätere Antwort auf einen älteren Filter zählt nicht mehr
     const zeit = setTimeout(() => {
       setFehler(null)
-      api('/katalog/uebungen?' + p).then(d => { setDaten(d); setAnzahl(60) }).catch(async e => {
+      api('/katalog/uebungen?' + abfrage(filter)).catch(async e => {
         const d = e.status === 0 ? await offlineListe(filter).catch(() => null) : null
-        if (d) { setDaten(d); setAnzahl(60) } else setFehler(e)
-      })
+        if (d) return d
+        // Ein gemerkter Ort kann inzwischen gelöscht sein: ohne ihn weiter statt mit einer Fehlermeldung
+        if (e.status === 404 && filter.ort) { if (aktuell) setFilter({ ...filter, ort: '' }); return null }
+        throw e
+      }).then(d => { if (aktuell && d) { setDaten(d); setAnzahl(60) } }).catch(e => { if (aktuell) setFehler(e) })
     }, filter.q ? 250 : 0)
-    return () => clearTimeout(zeit)
+    return () => { aktuell = false; clearTimeout(zeit) }
   }, [filter])
-  const setze = (k) => (v) => setFilter({ ...filter, [k]: v })
   // Keine Treffer mit den eigenen Geräten: zählen, wie viele es mit weiteren Geräten gäbe (Befund 5, „Suche gibt 0 treffer“)
   const [andere, setAndere] = useState(null)
   useEffect(() => {
     setAndere(null)
     if (!daten || daten.anzahl || daten.offline || filter.status === 'alle') return
-    const p = new URLSearchParams()
-    for (const [k, v] of Object.entries({ ...filter, status: 'alle' })) if (v && !(k === 'q' && v.trim().length < 2)) p.set(k, v.trim?.() ?? v)
-    api('/katalog/uebungen?' + p).then(d => setAndere(d.anzahl || null)).catch(() => {})
+    let aktuell = true
+    api('/katalog/uebungen?' + abfrage({ ...filter, status: 'alle' })).then(d => { if (aktuell) setAndere(d.anzahl || null) }).catch(() => {})
+    return () => { aktuell = false }
   }, [daten])
-  const muskeln = useMemo(() => b ? Object.entries(b.muskeln).sort((x, y) => x[1].localeCompare(y[1], 'de')) : [], [b])
-  const orteNamen = useMemo(() => new Map((daten?.orte || []).map(o => [o.id, o.name])), [daten])
+  const orte = useMemo(() => (daten?.orte || []).filter(o => o.id), [daten])
+  const orteNamen = useMemo(() => new Map(orte.map(o => [o.id, o.name])), [orte])
+  const mitTechnik = filter.sortierung === 'technik' || filter.technik.length > 0
+  const gefiltert = suche(filter) || gesetzt(filter, b, orte).length > 0
   return <>
-    <form class="karte filter" onSubmit={e => e.preventDefault()} role="search">
-      <label class="feld"><span>{t('uebungen.suche')}</span>
-        <input type="search" value={filter.q} maxLength={80} onInput={e => setze('q')(e.currentTarget.value)} placeholder={t('uebungen.suche_platz')} /></label>
-      <div class="raster">
-        <Auswahl label={t('uebungen.ort')} wert={filter.ort} setzen={setze('ort')}
-          optionen={[['', t('uebungen.alle_orte')], ...(daten?.orte || []).filter(o => o.id).map(o => [o.id, o.name])]} />
-        <Auswahl label={t('uebungen.muskel')} wert={filter.muskel} setzen={setze('muskel')} optionen={[['', t('uebungen.alle_muskeln')], ...muskeln]} />
-        <Auswahl label={t('uebungen.zeigen')} wert={filter.status} setzen={setze('status')}
-          optionen={[['verfuegbar', t('uebungen.nur_meine')], ['nicht_gewaehlt', t('uebungen.nicht_gewaehlt')], ['alle', t('uebungen.alle')]]} />
-      </div>
-    </form>
-    <a class="karte eigene-link" href="#eigene"><strong>{t('eigene.titel')}</strong><span class="leise"> · {t('eigene.link_text')}</span></a>
+    <Listenkopf filter={filter} setFilter={setFilter} b={b} orte={orte} anzahl={daten ? daten.anzahl : null} offen={offen} setOffen={setOffen} />
     <Meldung fehler={fehler} />
     {daten?.offline && <p class="meldung hinweis-admin">{t('uebungen.offline')}</p>}
-    {daten && <p class="kicker anzahl" aria-live="polite">{t('uebungen.anzahl', { n: daten.anzahl })}</p>}
-    {daten && !daten.anzahl && filter.status !== 'alle' && andere > 0 && <div class="karte panel leer-andere"><p>{t(filter.q?.trim().length >= 2 ? 'uebungen.leer_andere_suche' : 'uebungen.leer_andere', { n: andere, q: filter.q?.trim() })}</p>
-      <div class="aktionen"><button class="los" onClick={() => setze('status')('alle')}>{t('uebungen.alle_zeigen', { n: andere })}</button><a class="knopf zweit" href="#geraete">{t('nav.geraete')}</a></div></div>}
-    {daten && !daten.anzahl && filter.status === 'verfuegbar' && !andere && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>}
+    {daten && !daten.anzahl && filter.status !== 'alle' && andere > 0 && <div class="karte panel leer-andere"><p>{t(suche(filter) ? 'uebungen.leer_andere_suche' : 'uebungen.leer_andere', { n: andere, q: suche(filter) })}</p>
+      <div class="aktionen"><button class="los" onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.alle_zeigen', { n: andere })}</button><a class="knopf zweit" href="#geraete">{t('nav.geraete')}</a></div></div>}
+    {daten && !daten.anzahl && !andere && (gefiltert
+      ? <div class="karte panel leer-filter"><p>{t('uebungen.leer_filter')}</p><div class="aktionen"><button class="zweit" onClick={() => setFilter({ ...filter, ...OHNE_FILTER, q: '' })}>{t('uebungen.filter_zuruecksetzen')}</button></div></div>
+      : filter.status === 'verfuegbar' && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>)}
     <ul class="liste">{daten?.uebungen.slice(0, anzahl).map(u => <li key={u.id} class="karte uebung">
       {/* Stufe als farbige Plakette (1 Mint bis 5 Pink); der Text darunter nennt sie für Vorleseprogramme */}
       <span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span>
@@ -100,8 +96,10 @@ export function Uebungen() {
       <div class="leise">{u.eigene ? t(u.eigene.mein ? 'eigene.marke_meine' : 'eigene.marke_installation') : u.grunduebung}{u.variante ? ' · ' + u.variante : ''}<span class="nur-vorleser"> · {t('uebungen.stufe', { n: u.level ?? '–' })}</span></div>
       <div class="marken">
         {u.orte.length > 1 ? u.orte.filter(o => o.status === u.status).map(o => <span key={o.ort_id} class="marke-klein">{orteNamen.get(o.ort_id)}</span>) : null}
-        <StatusMarke status={u.status} aufbau={u.aufbau} />
+        {/* Der Umfang steht schon über der Liste; an der Übung nur, wenn er sich unterscheiden kann oder ein Aufbau nötig ist */}
+        {(filter.status === 'alle' || u.aufbau) && <StatusMarke status={u.status} aufbau={u.aufbau} />}
         {u.animation && <span class="marke-klein drei-marke">{t('uebungen.3d')}</span>}
+        {mitTechnik && <span class="marke-klein">{t('uebung.technik')} {u.technik ?? '–'}</span>}
         {u.eigene && <span class="marke-klein eigene-marke">{t('eigene.marke')}{u.eigene.mein && u.eigene.status !== 'freigegeben' ? ' · ' + t('eigene.status.' + u.eigene.status) : ''}</span>}
         {u.ausgeblendet && <span class="marke-klein warn">{t('katalog.ausgeblendet')}</span>}
         {u.angepasst && <span class="marke-klein">{t('katalog.angepasst')}</span>}
@@ -110,6 +108,8 @@ export function Uebungen() {
       </div>
     </li>)}</ul>
     {daten && daten.uebungen.length > anzahl && <button class="zweit breit" onClick={() => setAnzahl(anzahl + 100)}>{t('uebungen.mehr')}</button>}
+    {/* Am Ende der Liste statt im Kopf: gezeigt wird, was mit den eigenen Geräten geht */}
+    {daten?.anzahl > 0 && daten.anzahl <= anzahl && filter.status === 'verfuegbar' && <p class="leise listenende">{t('uebungen.ende')} <button type="button" class="textlink" onClick={() => setFilter({ ...filter, status: 'alle' })}>{t('uebungen.ende_alle')}</button></p>}
   </>
 }
 

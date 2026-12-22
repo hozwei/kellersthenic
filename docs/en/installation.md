@@ -52,7 +52,7 @@ Kellersthenic runs as two containers from **one** Compose file: `kellersthenic` 
 
    Do not cache responses and do not set a Content-Security-Policy of your own; the app brings its own security headers. Uploads are at most 4 MB (the app's sync).
 
-6. **Sign in:** open `https://sport.example.org`, sign in with the first admin and the password from the log, set a password of your own (at least 10 characters) and set up the second factor: scan the QR code with an authenticator app (e.g. the phone's password app, Aegis, 2FAS), confirm with a code and keep the 10 recovery codes in a safe place. Then set up the equipment inventory and users ([Administration](administration.md)).
+6. **Sign in:** open `https://sport.example.org`, sign in with the first admin and the password from the log, set a password of your own (at least 10 characters) and set up the second factor: scan the QR code with an authenticator app (e.g. the phone's password app, Aegis, 2FAS), confirm with a code and keep the 10 recovery codes in a safe place. Then tick under **Geräte** what you train with (all equipment is already there to choose from) and set up users ([Administration](administration.md)).
 
 Check the state: `curl https://sport.example.org/api/v1/gesundheit` answers `{"ok":true,"version":"…"}`. The container reports the same state to Docker (`docker compose ps` shows `healthy`).
 

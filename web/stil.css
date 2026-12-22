@@ -49,13 +49,15 @@ body { margin: 0; font-family: Manrope, Arial, sans-serif; background: var(--gru
 h1 { font-size: 1.6rem; letter-spacing: -.02em; line-height: 1.2; margin: var(--a2) 0 var(--a5); } h2 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 var(--a3); } h3 { font-size: 1.02rem; line-height: 1.3; margin: var(--a5) 0 var(--a2); } h4 { font-size: .95rem; margin: var(--a4) 0 var(--a1); }
 a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+/* Nach einem Tipp oder Klick kein Ring um Knöpfe, die ein Blatt beim Öffnen und Schließen selbst fokussiert (WebKit zeigt ihn sonst); mit der Tastatur bleibt er (main.jsx, data-zeiger) */
+:root[data-zeiger] :is(a, button, summary, [tabindex]):focus-visible { outline: none; }
 
 /* Kopf und Navigation */
 .kopf { display: flex; align-items: center; gap: 1.25rem; padding: 0 1.25rem; height: 60px; background: var(--kopf); border-bottom: 1px solid var(--kopf-rand); color: var(--text); }
 .kopf .marke { color: var(--text); text-decoration: none; font-size: 1.1rem; }
 .hauptnav { display: flex; align-items: center; gap: .25rem; flex: 1; }
 .hauptnav > a, .menue summary { display: inline-flex; align-items: center; gap: .45rem; color: var(--kopf-text); text-decoration: none; padding: .45rem .85rem; border-radius: 999px; font-weight: 600; font-size: .95rem; min-height: 40px; }
-.hauptnav > a:hover, .menue summary:hover { background: var(--feld); }
+@media (hover: hover) { .hauptnav > a:hover, .menue summary:hover { background: var(--feld); } }
 .hauptnav > a[aria-current], .menue summary[aria-current] { background: var(--marke); color: var(--auf-akzent); font-weight: 750; }
 .symbol { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .hauptnav > a .symbol { display: none; }
@@ -65,7 +67,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .menue summary .symbol { width: 18px; height: 18px; }
 .menue-liste { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 30; display: flex; flex-direction: column; gap: .15rem; min-width: 14rem; padding: .5rem; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 16px; box-shadow: 0 12px 32px rgba(10,4,30,.35); }
 .menue-liste a { color: var(--text); text-decoration: none; padding: .6rem .8rem; border-radius: 10px; min-height: 44px; display: flex; align-items: center; }
-.menue-liste a:hover { background: var(--feld); }
+@media (hover: hover) { .menue-liste a:hover { background: var(--feld); } }
 .menue-liste a[aria-current] { background: var(--marke); color: var(--auf-akzent); font-weight: 700; }
 .menue-liste .zweit { color: var(--text); margin-top: .3rem; }
 .nur-schmal { display: none !important; }
@@ -78,7 +80,7 @@ a { color: inherit; text-underline-offset: 3px; }
   .kopf .marke { font-size: 1rem; }
   .hauptnav { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; gap: 0; justify-content: space-around; background: var(--flaeche); border-top: 1px solid var(--rand); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
   .hauptnav > a, .menue summary { flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 0 2px; min-height: 54px; border-radius: 12px; font-size: .72rem; color: var(--leise); justify-content: center; }
-  .hauptnav > a:hover, .menue summary:hover { background: var(--feld); }
+  @media (hover: hover) { .hauptnav > a:hover, .menue summary:hover { background: var(--feld); } }
   .menue { flex: 1; display: flex; }
   .hauptnav > a .symbol, .menue summary .symbol { display: block; width: 44px; height: 28px; padding: 4px 12px; border-radius: 14px; }
   .hauptnav > a[aria-current], .menue summary[aria-current] { background: none; color: var(--text); font-weight: 750; }
@@ -99,9 +101,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--fokus); }
 select { -webkit-appearance: none; appearance: none; padding-right: 2.6rem; cursor: pointer; background-repeat: no-repeat; background-position: right 12px center; background-size: 18px; background-image: var(--pfeil-runter); }
 button, .knopf { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: .6rem 1.1rem; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
 .los { background: var(--akzent); color: var(--auf-akzent); width: 100%; }
-.los:hover { filter: brightness(1.15); }
+@media (hover: hover) { .los:hover { filter: brightness(1.15); } }
 .zweit { background: transparent; color: inherit; border: 1px solid var(--rand-stark); }
-.zweit:hover { background: var(--feld); }
+@media (hover: hover) { .zweit:hover { background: var(--feld); } }
 .entfernen { background: transparent; color: var(--fehler); border: 1px solid var(--fehler); }
 .knopf.zweit { width: 100%; }
 .oder { text-align: center; color: var(--leise); }
@@ -119,10 +121,12 @@ textarea { min-height: auto; }
 .raster:has(> .feld, > button, > .knopf) { row-gap: var(--a4); }
 form.raster > p, .raster > .bereiche-wahl { grid-column: 1 / -1; margin: 0; }
 .bereiche-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 .8rem; } .bereiche-wahl > p { grid-column: 1 / -1; }
-.uebung a { color: inherit; text-decoration: none; } .uebung a:hover strong { text-decoration: underline; } .uebung strong { font-size: 1.05rem; }
+.uebung a { color: inherit; text-decoration: none; }
+@media (hover: hover) { .uebung a:hover strong { text-decoration: underline; } }
+.uebung strong { font-size: 1.05rem; }
 .breit { width: 100%; }
 .marke-klein.status-verfuegbar { background: var(--ok-hg); color: var(--ok-text); font-weight: 600; }
-.marke-klein.status-verfuegbar::before { content: "✓ "; }
+.marke-klein.status-verfuegbar::before { content: "✓"; margin-right: .4em; }
 .marke-klein.status-nicht_verfuegbar, .marke-klein.status-gesperrt_am_ort { color: var(--leise); }
 /* Schalter: Kästchen an der ersten Textzeile, mehrzeilige Texte mit Abstand zum nächsten Schalter */
 .schalter { display: flex; align-items: flex-start; gap: .6rem; min-height: 44px; padding: .6rem 0; }
@@ -141,7 +145,7 @@ details:not(.menue) > summary { padding-right: 2rem; background: var(--pfeil-run
 .klein { font-size: .9rem; } button.klein, .knopf.klein { min-height: 44px; padding: .45rem .9rem; } .knopf.zweit.klein { width: auto; } .los.klein { width: auto; }
 .raster.klein { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
 .zeile-knopf { width: 100%; justify-content: flex-start; text-align: left; background: transparent; color: inherit; border: 1px solid var(--rand); border-radius: 12px; margin-bottom: .3rem; font-weight: 400; gap: .4rem; flex-wrap: wrap; }
-.zeile-knopf:hover { background: var(--feld); }
+@media (hover: hover) { .zeile-knopf:hover { background: var(--feld); } }
 .liste.kurz { max-height: 50vh; overflow-y: auto; }
 .einheit-uebung .tabelle { overflow-x: visible; } .einheit-uebung table { table-layout: fixed; } .einheit-uebung th, .einheit-uebung td { padding: .3rem .2rem; }
 .einheit-uebung th:first-child, .einheit-uebung td:first-child { width: 2.4rem; font-weight: 700; } .einheit-uebung th:last-child, .einheit-uebung td:last-child { width: 2.9rem; text-align: right; }
@@ -152,7 +156,7 @@ details:not(.menue) > summary { padding-right: 2rem; background: var(--pfeil-run
 
 /* Übung: 3D-Ansicht im Rahmen (so hoch wie ihr Inhalt), darunter Ablauf und Angaben, ab 900 px in zwei Spalten */
 .zurueck { display: inline-flex; align-items: center; min-height: 40px; color: var(--leise); text-decoration: none; font-weight: 600; }
-.zurueck:hover { color: var(--text); }
+@media (hover: hover) { .zurueck:hover { color: var(--text); } }
 .uebung-seite > .marken { margin-bottom: .9rem; }
 .drei { margin: 0 0 1rem; }
 .drei iframe { display: block; width: 100%; height: 70vh; border: 0; background: transparent; } /* ohne color-scheme: der Rahmen nimmt hell oder dunkel der App an (Befund 4) */
@@ -163,7 +167,7 @@ details:not(.menue) > summary { padding-right: 2rem; background: var(--pfeil-run
 .ablauf ul, .ablauf > ol:not(.schritte) { padding-left: 1.2rem; }
 .schritte { list-style: none; padding: 0; margin: .3rem 0 .6rem; display: grid; gap: .2rem; }
 .schritt { display: flex; gap: .7rem; width: 100%; text-align: left; align-items: flex-start; padding: .55rem .6rem; border-radius: 12px; background: transparent; color: inherit; font-weight: 400; line-height: 1.45; min-height: 44px; }
-button.schritt:hover { background: var(--feld); }
+@media (hover: hover) { button.schritt:hover { background: var(--feld); } }
 .schritt .nr { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--feld); display: grid; place-items: center; font-size: .8rem; font-weight: 800; margin-top: .05rem; }
 .schritt .text small { display: block; color: var(--leise); font-size: .85rem; margin-top: .1rem; }
 /* Laufende Phase: Fläche und Nummer in der Farbe der Atmung (wie der Hinweis in der 3D-Ansicht) */
@@ -177,7 +181,7 @@ button.schritt:hover { background: var(--feld); }
 :root { --reihe0: #6D4ED8; --reihe1: #C2410C; }
 @media (prefers-color-scheme: dark) { :root { --reihe0: #9575F5; --reihe1: #E07A3A; } }
 .eigene-link { display: block; color: inherit; text-decoration: none; }
-.eigene-link:hover { border-color: var(--fokus); }
+@media (hover: hover) { .eigene-link:hover { border-color: var(--fokus); } }
 .marke-klein.eigene-marke { background: var(--lila2); }
 .marke-klein.eigene-eingereicht { border-color: var(--fokus); }
 .marke-klein.eigene-freigegeben { background: var(--lila2); }
@@ -302,7 +306,7 @@ div.unterkarte { border: 0; background: var(--sek); border-radius: 16px; padding
 li.unterkarte, .liste > li.unterkarte { border: 0; border-bottom: 1px solid var(--rand); border-radius: 0; background: none; padding: 14px 2px; margin: 0; }
 .liste > li.unterkarte:last-child { border-bottom: 0; }
 .zeile-knopf { border: 0; border-bottom: 1px solid var(--rand); border-radius: 0; padding: 14px 4px; margin: 0; min-height: 56px; }
-.zeile-knopf:hover { background: var(--soft); }
+@media (hover: hover) { .zeile-knopf:hover { background: var(--soft); } }
 
 /* Tageskarte (Training vorschlagen auf „Heute“): satter Verlauf, Berge, heller Text; die Variablen gelten für alles darin */
 .karte.coach { position: relative; isolation: isolate; overflow: hidden; border-radius: 26px; padding: 26px 22px 132px;
@@ -324,9 +328,9 @@ li.unterkarte, .liste > li.unterkarte { border: 0; border-bottom: 1px solid var(
 button, .knopf { font-weight: 750; min-height: 46px; padding: 10px 16px; }
 .los { background-color: var(--akzent); background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); min-height: 52px; padding: 14px 22px;
   box-shadow: 0 8px 22px -12px var(--akzent); }
-.los:hover { filter: brightness(1.07); }
+@media (hover: hover) { .los:hover { filter: brightness(1.07); } }
 .zweit, .knopf.zweit { background: var(--sek); border: 0; color: var(--text); }
-.zweit:hover { background: var(--soft); color: var(--text); }
+@media (hover: hover) { .zweit:hover { background: var(--soft); color: var(--text); } }
 .entfernen { background: transparent; }
 
 /* Felder wie im Konzept: Fläche der Seite, gerundet, 48 px hoch; Rand mit mindestens 3:1 */
@@ -460,3 +464,92 @@ input[type=checkbox]:checked::before, input[type=radio]:checked::before { backgr
 /* Animierte Übungen fallen auf: Marke in der Gegenfarbe */
 .marke-klein.drei-marke { background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); font-weight: 800; }
 
+/* Kopf der Übungsliste (22.12.2026, Befund 7: „Die suche braucht zu viel platz“): eine Zeile Suche mit Filterknopf, eine Zeile Anzahl
+   und Reihenfolge, darunter nur gesetzte Filter; alle Filter in einem Blatt (Handy von unten, sonst in der Mitte). Nur Suchfeld und
+   Filterknopf sind Kästen und bleiben immer gleich breit; alles andere ist Text an der linken oder rechten Kante. */
+.textlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--akzent); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .textlink:hover { text-decoration: underline; } }
+.titel-mit-link { display: flex; align-items: baseline; justify-content: space-between; gap: var(--a3); margin: var(--a1) 0 var(--a4); }
+.titel-mit-link h1 { margin: 0; }
+.titel-mit-link .textlink { flex: none; font-size: 15px; }
+.suchleiste { display: flex; gap: var(--a2); margin: 0; }
+.suchfeld { position: relative; flex: 1; min-width: 0; }
+.suchfeld .symbol { position: absolute; left: 14px; top: 14px; color: var(--leise); pointer-events: none; }
+.suchfeld input[type=search] { -webkit-appearance: none; appearance: none; padding-left: 44px; }
+.filter-knopf { position: relative; flex: none; width: 104px; min-height: 48px; padding: 0; gap: 6px; }
+/* Zahl der gesetzten Filter an der Ecke, damit der Knopf seine Breite behält */
+.filter-knopf .zahl { position: absolute; top: -7px; right: -5px; box-shadow: 0 0 0 3px var(--grund); }
+.zahl { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 13px; font-weight: 800; line-height: 1;
+  background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); }
+.rund { flex: none; width: 48px; min-height: 48px; padding: 0; }
+.listenkopf { display: flex; align-items: center; justify-content: space-between; gap: var(--a4); min-height: 48px; margin: var(--a1) 0 0; font-size: 15px; }
+.listenkopf .anzahl { flex: none; margin: 0; font-weight: 800; }
+.sortierung { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; height: 48px; margin: 0; border-radius: 8px; }
+.sortierung .wahl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; color: var(--leise); }
+.sortierung .symbol { flex: none; width: 20px; height: 20px; margin-right: -5px; color: var(--leise); }
+.sortierung select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.sortierung:has(select:focus-visible) { outline: 3px solid var(--fokus); outline-offset: 2px; }
+/* Gesetzte Filter: kleine Marken wie in der Liste, die Tippfläche reicht darüber hinaus */
+.filter-aktiv { display: flex; flex-wrap: wrap; gap: var(--a2); margin: 0 0 var(--a2); }
+.gesetzt { position: relative; display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 32px; height: 32px; padding: 0 8px 0 12px; border: 0; border-radius: 16px; background: var(--soft); box-shadow: none; color: var(--akzent); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.gesetzt::after { content: ""; position: absolute; inset: -6px -2px; }
+.gesetzt .symbol { width: 16px; height: 16px; }
+.listenende { margin: var(--a4) 0 0; }
+.listenkopf + .liste, .filter-aktiv + .liste { margin-top: 0; }
+/* Sehr schmale Fenster: Kopfzeile kleiner, damit der Abgleich hineinpasst, und Platz für „Übung suchen“ */
+@media (max-width: 359px) {
+  .suchfeld .symbol { left: 12px; }
+  .suchfeld input[type=search] { padding-left: 38px; padding-right: 6px; }
+  .filter-knopf { width: 92px; }
+  .kopf .marke { font-size: 15px; gap: 8px; }
+  .kopf .abgleich { font-size: 12px; gap: 6px; }
+}
+.chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer;
+  background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--rand-stark); }
+.chip:has(input:checked) { background-color: var(--akzent); background-image: linear-gradient(135deg, var(--akzent), var(--akzent2)); color: var(--auf-akzent); box-shadow: none; }
+.chip:has(input:checked) span::before { content: "✓"; margin-right: .4em; }
+.chip:has(input:focus-visible) { outline: 3px solid var(--fokus); outline-offset: 2px; }
+/* Gewählte Schwierigkeit in der Farbe der Plakette in der Liste */
+.chip[data-stufe]:has(input:checked) { color: #12151C; }
+.chip[data-stufe="1"]:has(input:checked) { background-color: #7CF2B0; background-image: linear-gradient(160deg, #A6F7C9, #4FDE93); }
+.chip[data-stufe="2"]:has(input:checked) { background-color: #6FD8FF; background-image: linear-gradient(160deg, #9BE6FF, #45BEF5); }
+.chip[data-stufe="3"]:has(input:checked) { background-color: #FFD84D; background-image: linear-gradient(160deg, #FFE98A, #FFC21F); }
+.chip[data-stufe="4"]:has(input:checked) { background-color: #FFAA5C; background-image: linear-gradient(160deg, #FFC48F, #FF8A3D); }
+.chip[data-stufe="5"]:has(input:checked) { background-color: #FF8FA6; background-image: linear-gradient(160deg, #FFB1C1, #FF6585); }
+.chip-reihe { display: flex; flex-wrap: wrap; gap: var(--a2); }
+.chip-reihe.gleich { display: grid; grid-template-columns: repeat(5, 1fr); }
+.chip-reihe.gleich .chip { padding: 0; }
+fieldset.chips { border: 0; padding: 0; margin: 0 0 var(--a5); min-width: 0; position: relative; }
+fieldset.chips legend { padding: 0; margin-bottom: var(--a2); font-size: 14px; font-weight: 750; }
+fieldset.chips legend small { font-size: 13px; font-weight: 550; margin-left: 4px; }
+dialog.blatt { border: 0; padding: 0; color: var(--text); background: var(--flaeche); width: min(38rem, calc(100vw - 2rem)); max-width: none; max-height: min(46rem, calc(100dvh - 3rem)); border-radius: 24px;
+  box-shadow: 0 24px 64px rgba(6, 8, 20, .45); overflow: hidden; }
+dialog.blatt[open] { display: flex; flex-direction: column; }
+dialog.blatt::backdrop { background: rgba(6, 8, 20, .55); }
+.blatt-kopf { display: flex; align-items: center; justify-content: space-between; padding: var(--a4) var(--a5) var(--a3); }
+.blatt-kopf h2 { margin: 0; }
+.blatt-inhalt { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--a5) var(--a5); }
+.blatt-inhalt input, .blatt-inhalt select { background-color: var(--flaeche); }
+.blatt-fuss { display: flex; gap: var(--a2); padding: var(--a3) var(--a5) max(var(--a4), env(safe-area-inset-bottom)); border-top: 1px solid var(--rand); }
+.blatt-fuss .zweit { flex: none; min-height: 52px; }
+.blatt-fuss .los { flex: 1; min-width: 0; padding-left: 12px; padding-right: 12px; }
+@media (max-width: 899px) {
+  dialog.blatt { width: 100vw; margin: auto 0 0; max-height: calc(100dvh - 2.5rem); border-radius: 24px 24px 0 0; }
+}
+
+/* Meine Geräte und Bestand (22.12.2026, Befund 8): alle Geräte stehen zur Auswahl, deshalb je Bereich eine kompakte Liste, auf breiten
+   Fenstern zweispaltig; im Bestand klappt jedes Gerät seine Knöpfe auf */
+.gewaehlt-zahl { margin: 0 0 var(--a2); }
+.geraete-gruppe h3 { margin: var(--a5) 0 var(--a1); font-size: 15px; color: var(--leise); }
+.liste.geraete { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--a6); margin: 0; }
+.liste.geraete .geraet { padding: 0; }
+.liste.geraete .geraet > div { padding-top: var(--a3); }
+.liste.geraete .schalter { padding: 11px 0; cursor: pointer; }
+details.heute-nicht { margin-top: var(--a4); border-top: 1px solid var(--rand); }
+details.heute-nicht > summary { gap: var(--a2); min-height: 52px; }
+details.heute-nicht > p { margin: 0 0 var(--a3); }
+li.geraet:has(> .geraet-mehr) { padding: 0; }
+details.geraet-mehr { margin: 0; }
+details.geraet-mehr > summary { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 56px; padding-top: var(--a2); padding-bottom: var(--a2); font-weight: inherit; }
+details.geraet-mehr > .aktionen { margin: 0 0 var(--a4); }
+details.geraet-mehr > summary p { margin: 2px 0 0; font-size: 14px; }

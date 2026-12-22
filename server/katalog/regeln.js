@@ -1,7 +1,7 @@
 // Katalogregeln des Servers: die Gerätezuordnung liegt in gemeinsam/coach/geraete.js (Server und Browser),
 // hier nur die Prüfsumme über das kanonische JSON (node:crypto).
 import { createHash } from 'node:crypto'
-export { FUNKTIONEN, TYPEN, anforderungen, STATUS, bewerten } from '../../gemeinsam/coach/geraete.js'
+export { FUNKTIONEN, TYPEN, STANDARDGERAETE, anforderungen, STATUS, bewerten } from '../../gemeinsam/coach/geraete.js'
 
 /** JSON mit sortierten Schlüsseln, damit die Prüfsumme nicht von der Reihenfolge abhängt. */
 export function kanonisch(w) {

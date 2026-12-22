@@ -27,10 +27,12 @@ Je Konto gibt es: zum Admin bzw. zum Benutzer machen, abschalten (die Person kom
 
 ## Gerätebestand
 
-Der Admin pflegt, was es in der Installation gibt; jede Person wählt daraus, womit sie trainiert. Übungen und Vorschläge zeigen nur, was mit ihrer Auswahl am gewählten Ort geht.
+Jede Person wählt aus dem Bestand, womit sie trainiert; Übungen und Vorschläge zeigen nur, was mit ihrer Auswahl am gewählten Ort geht.
 
-1. **Orte anlegen:** z. B. „Keller“ (drinnen) und „Garten“ (draußen). Ein Ort kann den Ortsstatus des Katalogs übernehmen (`Keller` oder `Garten`); dann gelten die Angaben des Katalogs, ob eine Übung dort grundsätzlich möglich ist.
-2. **Geräte eintragen:** Art des Geräts (z. B. Kurzhanteln, Kraftstation, Sprossenwand, Turnringe, Griffbrett, Widerstandsbänder), Name, Hersteller, Modell, Link zum Produkt (nur `https://`) und Beschreibung. Hersteller, Modell und Link sehen alle; so kann sich jemand dasselbe Gerät besorgen.
+**Von Anfang an vollständig:** Beim ersten Start legt die App die Orte „Zuhause“ (drinnen) und „Im Freien“ (draußen) mit allen Geräten an, zu denen der Katalog Übungen hat. Ausgewählt ist nichts. Installationen, die von einer Version vor 0.11.4 kommen, behalten ihre Orte und Geräte; dort trägt die App beim ersten Start mit der neuen Version einmal die Geräte nach, die an einem Ort noch fehlen. Was du danach löschst, bleibt gelöscht; **Fehlende Geräte ergänzen** holt es zurück. Ein Tipp auf ein Gerät zeigt Bearbeiten, Sperren und Löschen.
+
+1. **Orte anlegen:** z. B. „Keller“ (drinnen) und „Garten“ (draußen), auf Wunsch gleich mit allen Geräten zur Auswahl. Ein Ort kann den Ortsstatus des Katalogs übernehmen (`Keller` oder `Garten`); dann gelten die Angaben des Katalogs, ob eine Übung dort grundsätzlich möglich ist. „Gerät fehlt“ aus dem Katalog gilt nicht für Geräte, die im Bestand des Orts stehen.
+2. **Geräte eintragen oder ergänzen:** Art des Geräts (z. B. Kurzhanteln, Kraftstation, Sprossenwand, Turnringe, Griffbrett, Widerstandsbänder), Name, Hersteller, Modell, Link zum Produkt (nur `https://`) und Beschreibung. Hersteller, Modell und Link sehen alle; so kann sich jemand dasselbe Gerät besorgen.
 3. **Funktionen:** Ein Gerät hat eine oder mehrere Funktionen, z. B. hat eine Kraftstation geführte Stange, Butterfly, oberen und unteren Kabelzug, Klimmzugrahmen und Bank. Jede Person wählt Funktionen einzeln. Neue Geräte sind für alle zuerst abgewählt.
 4. **Sperren:** Ein Gerät oder eine Funktion lässt sich für alle sperren (z. B. defekt), mit einem Grund, den nur Admins sehen. Ist ein Gerät nur heute für eine Person nicht nutzbar, stellt sie das selbst ein (**Heute nicht verfügbar**, gilt nur für sie und nur bis Tagesende).
 

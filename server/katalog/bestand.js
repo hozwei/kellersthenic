@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises'
 import { anforderungen } from './regeln.js'
 import { coachMerkmale, leichtereStufen } from '../../gemeinsam/coach/katalog.js'
+import { geraeteMerkmale, suchtext } from '../../gemeinsam/uebungsliste.js'
 
 /** Felder, die ein Admin anpassen darf (oberste Ebene der Ausführung). */
 export const ANPASSBAR = ['name', 'aliase', 'voraussetzung', 'start', 'dos', 'donts', 'wechselkriterium', 'stufen', 'level', 'technik', 'training']
@@ -86,7 +87,7 @@ export class Bestand {
           umgebung: { geraet: r.geraet }, training: r.training, verbindungen: r.verbindungen, sicherheit: { pruefung: r.pruefung, einsatz: r.einsatz },
           belastung: r.belastung, dosierung: r.dosierung, vergleichsgruppe: r.vergleichsgruppe, bouldern: { nutzen: r.bouldern_nutzen }
         }),
-        suche: (r.name + ' ' + (r.grunduebung || '') + ' ' + (r.variante || '') + ' ' + r.id).toLowerCase()
+        funktionen: geraeteMerkmale(alternativen, bankZusatz), suche: suchtext(r)
       }
     })
     // Leichtere Stufen (Umkehrung der Lernschritte) für die Fortsetzung nach „Zu schwer“.

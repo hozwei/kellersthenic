@@ -75,7 +75,7 @@ class Dateien {
     }
     const uebersicht = sichtbar.map((z, i) => ({
       id: z.id, name: z.name, grund_id: z.grund_id, grunduebung: z.grunduebung, variante: z.variante, bereich: z.bereich,
-      level: z.level, geraet: z.geraet, muskeln_primaer: z.muskeln_primaer, muskeln_sekundaer: z.muskeln_sekundaer,
+      level: z.level, technik: z.technik, geraet: z.geraet, funktionen: z.funktionen, muskeln_primaer: z.muskeln_primaer, muskeln_sekundaer: z.muskeln_sekundaer,
       animation: z.animation, version: z.version, block: Math.floor(i / BLOCK), varianten_id: z.varianten_id, liste: z.liste,
       // Merkmale des Coachs seit Schritt 3e unter neuem Namen: ein alter App-Stand im Cache kennt Prüfung, Auflagen und Filter
       // nicht und würde ohne Netz sonst nicht freigegebene Ausführungen vorschlagen; so plant er gar nicht auf dem Gerät.
