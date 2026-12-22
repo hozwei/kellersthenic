@@ -4,7 +4,7 @@ import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { api, ApiFehler } from './api.js'
 import { t } from './sprache.js'
-import { Feld, Meldung, Symbol } from './teile.jsx'
+import { Feld, Meldung, Symbol, rollbereich } from './teile.jsx'
 import { Uebung, Uebungen } from './uebungen.jsx'
 import { Bestand, MeineGeraete } from './geraete.jsx'
 import { KatalogVerwaltung } from './katalog.jsx'
@@ -298,7 +298,7 @@ function App() {
       abgemeldet()
     })
   }
-  useEffect(() => { laden(); const f = () => { setHash(location.hash.slice(1) || 'start'); if (!history.state?.ohneScroll) scrollTo(0, 0) }; addEventListener('hashchange', f); setHash(location.hash.slice(1) || 'start'); return () => removeEventListener('hashchange', f) }, []) // Hash nach dem Start abgleichen: ein Wechsel während des Ladens geht sonst verloren
+  useEffect(() => { laden(); const f = () => { setHash(location.hash.slice(1) || 'start'); if (!history.state?.ohneScroll) rollbereich().scrollTo(0, 0) }; addEventListener('hashchange', f); setHash(location.hash.slice(1) || 'start'); return () => removeEventListener('hashchange', f) }, []) // Hash nach dem Start abgleichen: ein Wechsel während des Ladens geht sonst verloren
   useEffect(() => {
     if (!ich || ich.passwort_aendern || ich.totp_einrichten) return
     let aktiv = true

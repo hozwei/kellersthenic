@@ -84,9 +84,10 @@ function messen() {
       pruefe(`${name} #${s}: Text mindestens 4,5:1 (groß 3:1)`, t.length === 0, { geprueft: m.texte.length, zu_wenig: t.slice(0, 8) })
       pruefe(`${name} #${s}: Eingaben und Auswahlen mit Rand oder Fläche mindestens 3:1`, b.length === 0, { geprueft: m.teile.length, zu_wenig: b.slice(0, 8) })
       erg.pruefungen.push({ name: `${name} #${s}: Karten gegen die Seite (nur Angabe)`, ok: true, wert: m.karten.slice(0, 3) })
-      await page.evaluate(() => { const n = document.querySelector('.hauptnav'); if (n && innerWidth < 900) n.style.visibility = 'hidden' }) // ganze Seite ohne die feste Leiste
+      // ganze Seite ohne die feste Leiste; auf dem Handy scrollt nur der Inhalt, für das Bild wieder die Seite
+      await page.evaluate(() => { if (innerWidth >= 900) return; document.querySelector('.hauptnav').style.visibility = 'hidden'; for (const e of [document.documentElement, document.body]) { e.style.overflow = 'visible'; e.style.height = 'auto' } document.querySelector('main.inhalt').style.position = 'static' })
       await page.screenshot({ path: `${aus}/${s.replace('/', '-')}-${name}.png`, fullPage: true })
-      await page.evaluate(() => { const n = document.querySelector('.hauptnav'); if (n) n.style.visibility = '' })
+      await page.evaluate(() => { document.querySelector('.hauptnav').style.visibility = ''; for (const e of [document.documentElement, document.body]) { e.style.overflow = ''; e.style.height = '' } document.querySelector('main.inhalt').style.position = '' })
     }
     await ctx.close(); console.log(name, 'fertig')
   }

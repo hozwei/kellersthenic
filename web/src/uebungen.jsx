@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { Auswahl, Meldung, StatusMarke, muskelGruppe, MuskelMarken } from './teile.jsx'
+import { Auswahl, Meldung, StatusMarke, muskelGruppe, MuskelMarken, rollbereich, rollOben } from './teile.jsx'
 import { begriffeLesen, indexLesen, uebersichtLesen, uebungDaten } from './offline.js'
 import { alle } from './speicher.js'
 import { MeinVerlauf } from './auswertung.jsx'
@@ -62,6 +62,15 @@ export function Uebungen() {
     return () => clearTimeout(zeit)
   }, [filter])
   const setze = (k) => (v) => setFilter({ ...filter, [k]: v })
+  // Keine Treffer mit den eigenen Geräten: zählen, wie viele es mit weiteren Geräten gäbe (Befund 5, „Suche gibt 0 treffer“)
+  const [andere, setAndere] = useState(null)
+  useEffect(() => {
+    setAndere(null)
+    if (!daten || daten.anzahl || daten.offline || filter.status === 'alle') return
+    const p = new URLSearchParams()
+    for (const [k, v] of Object.entries({ ...filter, status: 'alle' })) if (v && !(k === 'q' && v.trim().length < 2)) p.set(k, v.trim?.() ?? v)
+    api('/katalog/uebungen?' + p).then(d => setAndere(d.anzahl || null)).catch(() => {})
+  }, [daten])
   const muskeln = useMemo(() => b ? Object.entries(b.muskeln).sort((x, y) => x[1].localeCompare(y[1], 'de')) : [], [b])
   const orteNamen = useMemo(() => new Map((daten?.orte || []).map(o => [o.id, o.name])), [daten])
   return <>
@@ -80,7 +89,9 @@ export function Uebungen() {
     <Meldung fehler={fehler} />
     {daten?.offline && <p class="meldung hinweis-admin">{t('uebungen.offline')}</p>}
     {daten && <p class="kicker anzahl" aria-live="polite">{t('uebungen.anzahl', { n: daten.anzahl })}</p>}
-    {daten && !daten.anzahl && filter.status === 'verfuegbar' && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>}
+    {daten && !daten.anzahl && filter.status !== 'alle' && andere > 0 && <div class="karte panel leer-andere"><p>{t(filter.q?.trim().length >= 2 ? 'uebungen.leer_andere_suche' : 'uebungen.leer_andere', { n: andere, q: filter.q?.trim() })}</p>
+      <div class="aktionen"><button class="los" onClick={() => setze('status')('alle')}>{t('uebungen.alle_zeigen', { n: andere })}</button><a class="knopf zweit" href="#geraete">{t('nav.geraete')}</a></div></div>}
+    {daten && !daten.anzahl && filter.status === 'verfuegbar' && !andere && <p class="karte">{t('uebungen.leer')} <a href="#geraete">{t('nav.geraete')}</a></p>}
     <ul class="liste">{daten?.uebungen.slice(0, anzahl).map(u => <li key={u.id} class="karte uebung">
       {/* Stufe als farbige Plakette (1 Mint bis 5 Pink); der Text darunter nennt sie für Vorleseprogramme */}
       <span class="stufe" data-stufe={u.level ?? ''} aria-hidden="true"><small>{t('uebungen.stufe_kurz')}</small>{u.level ?? '–'}</span>
@@ -133,8 +144,8 @@ function Drei({ animation, id, phasen, beiPhase, steuerung, folgt }) {
         dispatchEvent(new HashChangeEvent('hashchange'))
       }
       else if (d.art === 'ks-zeigen' && Number.isFinite(d.y)) {
-        const oben = rahmen.current.getBoundingClientRect().top + scrollY + d.y - 12
-        scrollTo({ top: Math.max(0, oben), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        const oben = rollOben(rahmen.current) + d.y - 12
+        rollbereich().scrollTo({ top: Math.max(0, oben), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       } else if (d.art === 'ks-bereit' && quelle && d.katalog === quelle) senden()
     }
     addEventListener('message', hoeren)
@@ -151,7 +162,7 @@ function Drei({ animation, id, phasen, beiPhase, steuerung, folgt }) {
         if (!w || !quelle) return
         w.postMessage({ art: 'ks-springen', katalog: quelle, nr }, location.origin)
         const r = rahmen.current.getBoundingClientRect()
-        if (r.top < 0 || r.top > innerHeight * 0.5) scrollTo({ top: Math.max(0, r.top + scrollY - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        if (r.top < 0 || r.top > innerHeight * 0.5) rollbereich().scrollTo({ top: Math.max(0, rollOben(rahmen.current) - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       }
     }
     if (quelle) {

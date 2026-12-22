@@ -56,6 +56,11 @@ const MUSKELGRUPPEN = {
 }
 const GRUPPE_VON = Object.fromEntries(Object.entries(MUSKELGRUPPEN).flatMap(([g, l]) => l.map(m => [m, g])))
 export const muskelGruppe = (m) => GRUPPE_VON[m] || 'andere'
+/** Was scrollt: auf dem Handy (unter 900 px) nur der Inhaltsbereich, damit die Leiste unten auch in Firefox und Safari auf dem iPhone
+ *  am Rand bleibt (die Seite selbst steht still, die Adressleiste des Browsers verkleinert sich nicht); sonst die Seite. */
+export const rollbereich = () => (matchMedia('(max-width: 899px)').matches && document.querySelector('main.inhalt')) || document.scrollingElement || document.documentElement
+/** Abstand eines Elements vom Anfang des scrollenden Bereichs. */
+export const rollOben = (el) => { const s = rollbereich(); const basis = s === document.scrollingElement || s === document.documentElement ? 0 : s.getBoundingClientRect().top; return el.getBoundingClientRect().top - basis + s.scrollTop }
 /** Körperbereiche des Coachs (finger_griff, zug, …) in derselben Farbgruppe wie ihre Muskeln. */
 export const bereichGruppe = (b) => (b === 'finger_griff' ? 'griff' : b)
 /** Muskeln als Marken in der Farbe ihrer Körpergruppe (überall gleich: Liste, Übung, eigene Übung, Ziel). */

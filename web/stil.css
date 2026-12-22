@@ -449,4 +449,14 @@ input[type=checkbox]:checked::before, input[type=radio]:checked::before { backgr
 .vorschlag ol.liste > li:first-child::before { background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); }
 .kachel:nth-child(2n) strong { color: var(--kontrast-text); }
 .karte.coach { --kontrast-text: #FFC29A; }
+/* Handy (unter 900 px, 21.12.2026, Befund 3 in Firefox auf dem iPhone): Die Seite steht still, nur der Inhalt scrollt. Sonst verkleinert der
+   Browser beim Scrollen seine Adressleiste, die feste Leiste unten bleibt stehen, und darunter scrollt Inhalt durch (WebKit zeichnet feste
+   Elemente unterhalb der Browserleiste nicht, eine Abdeckung ist dort nicht möglich). */
+@media (max-width: 899px) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  main.inhalt { position: fixed; top: 52px; left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
+    max-width: none; margin: 0; padding-left: max(1rem, env(safe-area-inset-left), calc((100% - 46rem) / 2)); padding-right: max(1rem, env(safe-area-inset-right), calc((100% - 46rem) / 2)); }
+}
+/* Animierte Übungen fallen auf: Marke in der Gegenfarbe */
+.marke-klein.drei-marke { background-color: var(--kontrast); background-image: linear-gradient(135deg, var(--kontrast), var(--kontrast2)); color: var(--auf-kontrast); font-weight: 800; }
 

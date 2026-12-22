@@ -1,7 +1,7 @@
 // Browserprüfung der Formularraster (.raster, 21.12.2026, Befund aus dem Test der Seite „Ziele“: Felder nicht auf einer Höhe,
 // Knöpfe über die ganze Zeilenhöhe gezogen). Prüft auf allen Seiten in vier Fenstergrößen: Eingaben und Knöpfe einer Rasterzeile
 // enden auf derselben Linie, Felder einer Zeile sind gleich hoch (auch Datum und Uhrzeit), ein Knopf ist so hoch wie die Eingaben seiner Zeile, kein Knopf im Raster ist höher als 56 px.
-// Auf „Ziele“ zusätzlich mit „Andere Sportart“ (Bereiche über die ganze Breite). Schreibt Bilder der beiden Formulare auf „Ziele“.
+// Auf „Ziele“ zusätzlich mit „Andere Sportart“ (Bereiche über die ganze Breite). Auf dem Handy: nur der Inhalt scrollt, die Leiste bleibt unten. Schreibt Bilder der beiden Formulare auf „Ziele“.
 // Aufruf: node rastertest.cjs http://127.0.0.1:18080 <ordner>   (frischer Server; SKALA=2 für Bilder in doppelter Auflösung)
 const { chromium } = require('playwright')
 const { huelle } = require('./zweiter-faktor.cjs')
@@ -82,6 +82,27 @@ async function pruefeSeite(page, name) {
     pruefe(name + ': Bereiche der anderen Sportart über die ganze Breite', fb && Math.abs(fb.feld - fb.raster) <= 2, fb)
     await sport.screenshot({ path: `${aus}/sporttage-andere-${name}.png` })
     pruefe(name + ': Raster gemessen', gemessen > 5, gemessen)
+    // Suche ohne Treffer mit den eigenen Geräten (nur Kurzhanteln): Hinweis mit Anzahl und Knopf zu allen Treffern (Befund 5)
+    if (name === 'handy') {
+      await page.goto(basis + '/#uebungen'); await page.waitForTimeout(1000)
+      await page.getByLabel('Suche').fill('Latzug'); await page.waitForSelector('.leer-andere', { timeout: 8000 }).catch(() => {})
+      const text = await page.locator('.leer-andere').innerText().catch(() => '')
+      pruefe(name + ': Suche „Latzug“ ohne eigene Treffer nennt die Treffer mit weiteren Geräten', /Latzug.*mit weiteren Geräten \d+/s.test(text), text)
+      await page.locator('.leer-andere button').click().catch(() => {}); await page.waitForTimeout(1200)
+      const n = await page.locator('li.uebung').count()
+      pruefe(name + ': Knopf zeigt die Treffer', n > 0, n)
+      await page.getByLabel('Suche').fill(''); await page.locator('label:has-text("Zeigen") select').selectOption('verfuegbar').catch(() => {})
+    }
+    // Handy: die Seite steht still, nur der Inhalt scrollt; die Leiste bleibt am unteren Rand (Firefox und Safari auf dem iPhone)
+    if (w < 900) {
+      await page.goto(basis + '/#uebungen'); await page.waitForTimeout(1500)
+      const r = await page.evaluate(async () => {
+        const m = document.querySelector('main.inhalt'); m.scrollTo(0, 3000); await new Promise(f => setTimeout(f, 300))
+        const n = document.querySelector('.hauptnav').getBoundingClientRect()
+        return { seite: document.scrollingElement.scrollHeight - innerHeight, inhalt: m.scrollTop, leisteUnten: Math.round(n.bottom), hoehe: innerHeight }
+      })
+      pruefe(name + ': Seite scrollt nicht, Inhalt scrollt, Leiste am unteren Rand', r.seite <= 1 && r.inhalt > 1000 && Math.abs(r.leisteUnten - r.hoehe) <= 1, r)
+    }
     await ctx.close(); console.log(name, 'fertig, Rasterzeilen', gemessen)
   }
   await browser.close()
