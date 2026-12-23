@@ -154,10 +154,11 @@ let knipst = 0
     await klick('[data-timer]')
     pruefe((await text('dialog.timer')).includes(AUFBAU), 'Aufbau im Timer beim Vorbereiten')
     await klick('dialog.timer header button')
-    await tipp('.posten [data-beenden]')
-    // Ohne eine Eintragung bleibt nichts zurück
-    pruefe(await text('[data-ende] h1') === 'Keine Übung eingetragen', 'leere Einheit: ' + await text('[data-ende] h1'))
-    await klick('[data-verwerfen]')
+    // Ohne eine Eintragung bleibt nichts zurück: Das Menü oben nennt es „abbrechen“
+    await klick('[data-mehr]')
+    pruefe(/^Einheit abbrechen/.test(await text('dialog[open] [data-einheit-beenden]')) && !await page.locator('dialog[open] [data-einheit-loeschen]').count(), 'leere Einheit abbrechen: ' + await text('dialog[open] [data-einheit-beenden]'))
+    await bild('menue-abbrechen')
+    await klick('dialog[open] [data-einheit-beenden]')
     await page.waitForFunction(() => location.hash === '#training')
     await bis(async () => !(await zeilen('einheit')).some(z => z.id === gid), 'verworfene Einheit ist weg')
     schritt('Grifftraining mit Seite, Griff und Neigung')
@@ -171,7 +172,7 @@ let knipst = 0
       await klick('.daumen .stillknopf:last-child')
     }
     await page.waitForSelector('input[name=wdh]')
-    await tipp('.posten [data-beenden]'); await klick('[data-verwerfen]')
+    await tipp('.posten [data-beenden]')
     await page.waitForFunction(() => location.hash === '#training')
     schritt('Freie Übung: Wiederholungen oder Zeit')
 
@@ -292,7 +293,11 @@ let knipst = 0
     await gehe(2)
     await page.locator('input[name=wdh]').fill(String(zahl + 2))
     await tipp('[data-satz-ok]'); await tipp('[data-antwort=erledigt]')
-    await tipp('.posten [data-beenden]')
+    // Beenden geht auch von „Heute“ und aus dem Menü oben, dort steht dann auch das Löschen
+    const laufend = await page.evaluate(() => location.hash)
+    await zu('#start'); pruefe(await text('.daumen [data-einheit-beenden]') === 'Einheit beenden', '„Heute“ bietet das Beenden an: ' + await text('.daumen [data-einheit-beenden]')); await bild('heute-laufend')
+    await zu(laufend); await klick('[data-mehr]'); pruefe(await page.locator('dialog[open] [data-einheit-loeschen]').count() === 1, 'mit Einträgen auch „Einheit löschen“'); await bild('menue-beenden')
+    await klick('dialog[open] [data-einheit-beenden]')
     const erfolg = await text('[data-erfolg]')
     pruefe(erfolg.startsWith(neuerName + ': 2 Wiederholungen mehr als am '), 'Erfolgssatz: ' + erfolg)
     schritt('Änderungen übernommen, Erfolgssatz', { fassung: v.daten.fassung, uebungen: ids, erfolg })

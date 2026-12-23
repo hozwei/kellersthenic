@@ -5,7 +5,7 @@ import { Hinweis, Symbol } from './teile.jsx'
 import { Blatt, Buehne, Halt, Posten, Seite, ansage, fest, fragen, useEinmal } from './seite.jsx'
 import { aendern, speichern, uuid7 } from './speicher.js'
 import { useVerlauf, useZeilen } from './bestand.js'
-import { antwortSetzen, einheitBeenden, einheitLoeschen, laufendeEinheit, uebungDazu } from './einheit-daten.js'
+import { antwortSetzen, einheitBeenden, einheitLoeschen, eintraege, laufendeEinheit, uebungDazu } from './einheit-daten.js'
 import { NotizBlatt, SaetzeBlatt } from './einheit-blaetter.jsx'
 import { UebungWaehlen } from './waehlen.jsx'
 import { laeuftNoch } from './einheit-stand.jsx'
@@ -20,8 +20,6 @@ const ZEICHEN = { erledigt: 'haken', zu_einfach: 'hoch', zu_schwer: 'tief' }
 const gemachtVon = (x, u) => umfang(u.daten.soll, x.saetze.get(u.id).map(z => z.daten), x.werte.get(u.id))
 /** Höchstens eine Stunde her, auch über Mitternacht. Nur dann lässt sie sich wieder öffnen: Später zählte die Zeit dazwischen als Training mit. */
 const geradeBeendet = (d) => Date.now() - new Date(d.beendet_am) < 3_600_000
-/** Zeiten der Einträge einer Einheit: ihre Sätze und Antworten. */
-export const eintraege = ({ saetze, antworten }) => [...[...saetze.values()].flat().map(z => z.daten.erledigt_am), ...[...antworten.values()].map(r => r.geaendert_geraet)].filter(Boolean)
 
 /** Beendete Einheit: gleich danach mit „Fertig“, später aus dem Verlauf mit „Noch einmal trainieren“. */
 export function Ende({ x }) {

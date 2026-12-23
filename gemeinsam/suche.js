@@ -16,7 +16,8 @@ const GLEICH = {
   po: ['gesass'], hintern: ['gesass'], wade: ['waden'], oberschenkel: ['oberschenkel', 'quadrizeps', 'beinbeuger', 'adduktoren'], rucken: ['rucken', 'latissimus', 'rautenmuskeln', 'trapez'],
   beine: ['bein', 'quadrizeps', 'waden', 'gesass'], arme: ['arm', 'bizeps', 'trizeps'], rumpf: ['rumpf', 'bauch'], core: ['rumpf', 'bauch'], unterarm: ['unterarm', 'fingerbeuger'],
   gummiband: ['band'], theraband: ['band'], fitnessband: ['band'], hantel: ['hantel', 'kurzhanteln', 'kurzhantel'], hangboard: ['drehboard'], fingerboard: ['drehboard'],
-  griffbrett: ['drehboard'], trainingsboard: ['drehboard'], slackline: ['giboard', 'line'], stepper: ['crosstrainer'], ellipsentrainer: ['crosstrainer'], rudermaschine: ['rudermaschine', 'rudergerat']
+  griffbrett: ['drehboard'], trainingsboard: ['drehboard'], board: ['board', 'giboard', 'drehboard'], fingertraining: ['drehboard'], fingerkraft: ['fingerkraft', 'drehboard'], fingerhang: ['drehboard'],
+  grifftraining: ['griffkraft', 'drehboard'], griffkraft: ['griffkraft', 'drehboard'], slackline: ['giboard', 'line'], stepper: ['crosstrainer'], ellipsentrainer: ['crosstrainer'], rudermaschine: ['rudermaschine', 'rudergerat']
 }
 
 /** @type {WeakMap<object, any>} */

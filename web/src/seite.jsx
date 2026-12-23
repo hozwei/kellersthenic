@@ -163,7 +163,7 @@ export function Tagesband({ tage }) {
     <span class="tag-marken" aria-hidden="true">{x.bouldern && <i class="tm tm-bouldern" />}{x.training && <i class="tm tm-training" />}{!x.bouldern && !x.training && x.stand !== 'kommt' && <i class={'tm ' + (x.stand === 'heute' ? 'tm-heute' : 'tm-frei')} />}</span>
     <span aria-hidden="true">{x.kurz}</span></li>)}</ul>
 }
-const ZEICHEN = { trainiert: 'training', gebouldert: 'bouldern', termin: 'termin', geplant: 'termin', frei: 'frei', heute: 'heute' }
+const ZEICHEN = { trainiert: 'training', gebouldert: 'bouldern', termin: 'termin', geplant: 'geplant', frei: 'frei', heute: 'heute' }
 export const Zeichen = ({ namen }) => <p class="zeichen" aria-hidden="true">{namen.map(n => <span key={n}><i class={'tm tm-' + ZEICHEN[n]} />{t('tage.' + n)}</span>)}</p>
 export const Stufenpunkte = ({ n }) => <span class="stufe-punkte" role="img" aria-label={t('uebung.stufe_von', { n })}>{[1, 2, 3, 4, 5].map(i => <i key={i} class={i <= n ? 'an' : undefined} />)}</span>
 

@@ -9,9 +9,9 @@ import { abgleichen, zustand as abgleich } from './abgleich.js'
 import { begriffeLesen, uebungDaten } from './offline.js'
 import { merkmaleVon, useKatalog, useWert, useZeilen, useZeilenMap } from './bestand.js'
 import { laeuftNoch, seitText, useEinheit, useMinute } from './einheit-stand.jsx'
-import { antwortSetzen, auslassen, einheitBeenden, einheitLoeschen, satzBestaetigen, uebungDazu, uebungTauschen } from './einheit-daten.js'
+import { antwortSetzen, auslassen, einheitLoeschen, einheitSchliessen, nochLeer, satzBestaetigen, uebungDazu, uebungTauschen } from './einheit-daten.js'
 import { AlleBlatt, AusblendenBlatt, MehrBlatt, NotizBlatt, SaetzeBlatt, StoppBlatt } from './einheit-blaetter.jsx'
-import { Ende, Vergessen, eintraege } from './einheit-ende.jsx'
+import { Ende, Vergessen } from './einheit-ende.jsx'
 import { NochEinmal } from './vorlage.jsx'
 import { TauschBlatt, UebungWaehlen, useZuletzt } from './waehlen.jsx'
 import { AnleitungBlatt, UebungNotizBlatt, aufbauKurz, aufbauVon } from './uebung-teile.jsx'
@@ -21,10 +21,12 @@ import { useNotiz } from './zustand.js'
 import { Timer, gemerkterTimer } from './timer.jsx'
 import { pausenton, useTon, useWach, useWachImTraining } from './signale.js'
 import { useTermineVon } from './tage.js'
+import { boardAus } from '../../gemeinsam/board.js'
+import { BoardZeichnung } from './board.jsx'
 import { boardText, eignungText, gemachtText, heuteDatum, satzText, sekunden, sollText, tagKurz, uhrLauf, werteText, zahlText } from './worte.js'
 import { datumPlus } from '../../gemeinsam/coach/zeit.js'
 import { widersprueche, zuSchwerBetroffen } from '../../gemeinsam/einheiten.js'
-import { passendesEnde, pauseVon, satzVorgabe, zeitInMinuten } from '../../gemeinsam/ablauf.js'
+import { pauseVon, satzVorgabe, zeitInMinuten } from '../../gemeinsam/ablauf.js'
 import * as T from '../../gemeinsam/timer.js'
 
 /**
@@ -150,12 +152,7 @@ function Laufend({ x, mehr, setMehr }) {
     const auch = zuSchwerBetroffen(u, uebungen.filter(y => offen.has(y.id) && y.id !== u.id && !saetze.get(y.id).length), m).map(id => uebungen.find(y => y.id === id))
     if (auch.length && await fragen({ titel: t('einheit.auch_auslassen'), text: t(auch.length === 1 ? 'einheit.auch_auslassen_1' : 'einheit.auch_auslassen_n', { namen: auch.map(y => y.daten.name).join(', ') }), ja: t('einheiten.auslassen'), nein: t('einheit.beibehalten') })) for (const y of auch) await auslassen(y)
   }
-  // Liegt der letzte Eintrag lange zurück, war die Einheit vorher zu Ende: Dann fragt die App nach der Zeit, statt Stunden mitzuzählen.
-  const beenden = tipp(async () => {
-    const jetzt = Date.now()
-    if (passendesEnde(e.daten.begonnen_am, eintraege(x), jetzt) < jetzt) location.hash = '#einheit/' + e.id + '/ende'
-    else await einheitBeenden(e.id)
-  })
+  const beenden = tipp(() => einheitSchliessen(e.id)), leer = nochLeer(x)
   const katalogAndere = (ohne) => uebungen.filter(y => y.id !== ohne && y.daten.uebung_quelle === 'katalog' && !y.daten.heute?.ausgelassen).map(y => y.daten.uebung_id)
   const dazu = async (w) => {
     const p = await wahlPruefen(w, { einheit: e, andere: katalogAndere() })
@@ -184,7 +181,7 @@ function Laufend({ x, mehr, setMehr }) {
         <Posten tun={() => setBlatt({ art: 'alle' })} titel={t('einheit.alle_uebungen')} angabe={t('einheit.fertig_von', { nr: stand.fertig.length, n })} data-alle />
         <Posten tun={() => setBlatt({ art: 'dazu' })} titel={t('training.uebung_hinzu')} symbol="plus" data-dazu />
         <Posten tun={() => setBlatt({ art: 'notiz' })} titel={t('einheit.notiz')} symbol="stift" data-notiz />
-        {art !== 'fertig' && <Posten tun={beenden} titel={t('einheit.beenden')} data-beenden />}
+        {art !== 'fertig' && <Posten tun={beenden} titel={t(leer ? 'einheit.abbrechen' : 'einheit.beenden')} zusatz={t(leer ? 'einheit.abbrechen_text' : 'einheit.beenden_text')} symbol={null} data-beenden />}
       </ul>
     </div>}
     {blatt?.art === 'mehr' && y && <MehrBlatt x={x} u={y} zeile={zeilen?.get(y.daten.uebung_id)} offen={offen} zu={() => setBlatt(b => (b?.art === 'mehr' ? null : b))} oeffnen={art => setBlatt({ art, id: y.id })} />}
@@ -263,7 +260,7 @@ const mitGewicht = (u, katalog) => { const s = u.daten.soll || {}; return s.last
 function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, anleitung }) {
   const soll = u.daten.soll || {}, zeilen = x.saetze.get(u.id), katalog = useKatalog(), { letztes, geschafft } = useLetztes(u, x.e.id), texte = useWert(begriffeLesen)?.auflagen
   // Was vor dem Satz zu richten ist: Gerät laut Katalog und der geplante Aufbau am Drehboard (Seite, Griff, Neigung)
-  const richten = [aufbauKurz(aufbauVon(useAnleitung(u.daten.uebung_id))), boardText(soll)].filter(Boolean).join(' · '), notiz = useNotiz(u.daten.uebung_id)
+  const richten = [aufbauKurz(aufbauVon(useAnleitung(u.daten.uebung_id))), boardText(soll)].filter(Boolean).join(' · '), notiz = useNotiz(u.daten.uebung_id), board = boardAus(u.daten.uebung_id, soll)
   const frei = soll.wiederholungen == null && !soll.wdh_saetze?.length && soll.dauer_s == null, beide = st.seiten.length === 2
   const v = satzVorgabe(soll, zeilen, st.nr, st.seiten[0])
   // Ohne geplantes Gewicht steht das zuletzt geschaffte da, höchstens zwei Wochen alt; ohne jeden Plan auch dessen Zahl.
@@ -309,6 +306,7 @@ function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, 
       <h1 class={ansage(name)} tabIndex={-1}>{name}</h1>
       <p class="zuletzt"><span>{letztes ? fest((letztes.frisch ? t('einheit.zuletzt', { was: gemachtText(letztes.umfang, letztes.soll) }) : t('einheit.zuletzt_am', { was: gemachtText(letztes.umfang, letztes.soll), tag: tagKurz(letztes.tag) }))) : t(u.daten.uebung_id ? 'einheit.zum_ersten_mal' : 'einheit.freie_uebung')}{richten && <><br />{fest(richten)}</>}</span>{u.daten.uebung_quelle === 'katalog' ? <button type="button" class="nebenknopf" data-anleitung onClick={anleitung}>{t('einheit.anleitung')}</button>
         : u.daten.uebung_quelle === 'eigene' && <a class="nebenknopf" href={'#eigene/' + u.daten.uebung_id}>{t('einheit.anleitung')}</a>}</p>
+      {board && <BoardZeichnung {...board} nur={st.seiten.length === 1 ? st.seiten[0] : null} />}
       <h2 class="satz-titel"><b>{soll.saetze ? t('einheit.satz_von', { nr: st.nr, n: Math.max(soll.saetze, st.nr) }) : t('einheit.satz_nr', { nr: st.nr })}</b>{nebenbei && <> <span class="leise">· {fest(nebenbei)}</span></>}</h2>
       {!intervall && <div class="stellwerte">
         {zahl && <Stellwert name="wdh" label={t('einheit.wiederholungen')} einheit={t('einheit.wdh') + jeSeite} max={1000} start={8} wert={text(wdh, vor.wiederholungen)} setzen={setWdh} />}
@@ -446,7 +444,7 @@ function Leer({ x, dazu, waehlen, tipp }) {
     <div class="daumen daumen-frei">{fehler && <Hinweis art="fehler">{fehler}</Hinweis>}<button type="button" class="hauptknopf" data-dazu onClick={waehlen}>{t('training.uebung_waehlen')}</button></div>
     <div class="weiteres">
       {vorschlaege.length > 0 && <Abschnitt titel={t('einheit.zuletzt_trainiert')}><ul class="posten">{vorschlaege.map(z => <Posten key={z.id} titel={z.name} symbol="plus" tun={tipp(async () => setFehler(await dazu({ uebung_quelle: 'katalog', uebung_id: z.id, name: z.name }) || null))} />)}</ul></Abschnitt>}
-      <ul class="posten"><Posten titel={t('einheit.verwerfen')} tun={async () => { await einheitLoeschen(x.e.id); location.replace('#training') }} data-verwerfen /></ul>
+      <ul class="posten"><Posten titel={t('einheit.abbrechen')} symbol={null} tun={async () => { await einheitLoeschen(x.e.id); location.replace('#training') }} data-verwerfen /></ul>
     </div>
   </>
 }

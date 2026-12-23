@@ -233,7 +233,7 @@ const bis = async (fn, was, ms = 30000) => {
     erwarteFehler = false
     await p.locator('.streifen[role=alert] button').click()
     await p.waitForSelector('.streifen[role=alert]', { state: 'detached' })
-    await beenden(p); await p.locator('[data-verwerfen]').click()
+    await tipp(p, '[data-beenden]'); await p.waitForFunction(() => location.hash === '#training')
   })
 
   await lauf(['A10'], 'Änderung während eines laufenden Abgleichs', async () => {

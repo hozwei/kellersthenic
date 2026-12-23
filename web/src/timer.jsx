@@ -8,6 +8,8 @@ import { Hinweis, Symbol } from './teile.jsx'
 import { Buehne, fest, fragen, zahlAus } from './seite.jsx'
 import { TEST_FOLGE, useTon, useWach } from './signale.js'
 import { holen, speichernAlle, uuid7 } from './speicher.js'
+import { BoardZeichnung } from './board.jsx'
+import { boardAus } from '../../gemeinsam/board.js'
 import { boardText, dauerText, kilo, uhrLauf } from './worte.js'
 import { satzId } from '../../gemeinsam/einheiten.js'
 import { SATZ_MAX } from '../../gemeinsam/ablauf.js'
@@ -56,7 +58,7 @@ const BEREIT = ['vorlauf', 'wechsel', 'unterbrochen'], RUHE = ['entlasten', 'sat
  * Über der ganzen Seite: Bühne mit Name, Wort der Phase und Uhr, darunter Inhalt und Knöpfe. fokus: bei jedem Wechsel geht der Fokus
  * auf das große Wort; ansage: für Vorleser; signale: gespielte Töne (für die Browserprüfung). zu: Schließen erlaubt.
  */
-function Rahmen({ phase, name, signale = [], wach, fokus, ansage = '', rest = 0, zu, wort, uhr, stand, texte = [], children, daumen, paar }) {
+function Rahmen({ phase, name, signale = [], wach, fokus, ansage = '', rest = 0, zu, wort, uhr, stand, texte = [], bild, children, daumen, paar }) {
   const ref = useRef(null), weg = useRef(false)
   useLayoutEffect(() => { const d = ref.current; weg.current = false; if (!d.open) d.showModal(); return () => { weg.current = true; if (d.open) d.close() } }, [])
   useEffect(() => { ref.current?.querySelector('.timer-wort')?.focus({ preventScroll: true }) }, [fokus])
@@ -71,7 +73,7 @@ function Rahmen({ phase, name, signale = [], wach, fokus, ansage = '', rest = 0,
         <h1 class="ansage timer-wort" tabIndex={-1}>{wort}</h1>
         {uhr && <p class="uhr" aria-hidden="true">{uhr}</p>}
         {stand && <p class="timer-stand">{fest(stand)}</p>}
-        {texte.filter(Boolean).map((x, i) => <p key={i} class="uhr-danach">{x}</p>)}</Buehne>
+        {texte.filter(Boolean).map((x, i) => <p key={i} class="uhr-danach">{x}</p>)}{bild}</Buehne>
       {children && <div class="weiteres">{children}</div>}
       <div class={'daumen daumen-frei' + (paar ? ' daumen-paar' : '')}>{wach && ['fehlt', 'abgelehnt'].includes(wach) && <p class="leise klein">{t('timer.wach_' + wach)}</p>}{daumen}</div>
     </div>
@@ -171,7 +173,8 @@ export function Timer({ eu, last = eu.daten.soll?.last_kg ?? null, saetze, rueck
     const d = T.dauer(soll), n = d.halten_n / soll.intervall.haenge / (soll.seitenweise ? 2 : 1), tt = tonTest(los, t('timer.starten'), { 'data-los': '' })
     const folge = [t('timer.folge', { s: n, n: soll.intervall.haenge, h: soll.dauer_s }), soll.intervall.haenge > 1 && t('timer.entlastung_n', { e: soll.intervall.entlastung_s }), soll.pause_s != null && d.satzpausen_n > 0 && t('timer.pause_n', { p: soll.pause_s }), soll.seitenweise && t('training.seitenweise'), last !== null && kilo(last), dauerText(d)].filter(Boolean).join(' · ')
     const aufbau = [boardText(soll), eu.daten.notiz].filter(Boolean).join(' · ')
-    return <Rahmen phase="vorbereiten" name={name} signale={signale} fokus={'vorbereiten:' + (test === 'frage')} zu={() => ende(false)} paar={test === 'frage'} ansage={test === 'laeuft' ? t('timer.test_laeuft') : ''}
+    const board = boardAus(eu.daten.uebung_id, soll)
+    return <Rahmen phase="vorbereiten" name={name} bild={board && <BoardZeichnung {...board} />} signale={signale} fokus={'vorbereiten:' + (test === 'frage')} zu={() => ende(false)} paar={test === 'frage'} ansage={test === 'laeuft' ? t('timer.test_laeuft') : ''}
       wort={t(test === 'ja' ? 'timer.bereit_frage' : test === 'frage' ? 'timer.test_frage' : 'timer.vorbereiten')} stand={folge}
       texte={[aufbau, test === 'laeuft' ? t('timer.test_laeuft') : test === 'ja' ? t('timer.test_ja') : test === 'frage' ? '' : t('timer.test_text')]} daumen={<>{tt.meldung}{tt.knoepfe}</>}>
       <ul class="punkte"><li>{t('timer.hinweis_entlasten')}</li><li>{t('timer.hinweis_beenden')}</li><li>{t('timer.hinweis_hintergrund')}</li></ul></Rahmen>

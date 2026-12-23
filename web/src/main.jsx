@@ -15,6 +15,7 @@ import { Einheit } from './einheit.jsx'
 import { FassungStreifen, LaufStreifen } from './einheit-stand.jsx'
 import { fassungSuchen, fassungVeraltet, neueFassung } from './fassung.js'
 import { Training } from './training.jsx'
+import { Hangboard } from './hangboard.jsx'
 import { VorlageBearbeiten } from './vorlage.jsx'
 import { Ausgeblendet } from './ausgeblendet.jsx'
 import { Profil } from './profil.jsx'
@@ -139,6 +140,7 @@ function seiteZu(hash, ich, neuLaden) {
     case 'training': return ['training', 'training', 'training', <Training />]
     case 'einheit': if (UUID.test(arg || '')) return ['einheit', 'training', 'training', <Einheit key={arg} id={arg} teil={teile[2]} />]; break
     case 'vorlage': if (arg === 'neu' || UUID.test(arg || '')) return ['vorlage', 'training', 'training', <VorlageBearbeiten key={arg} id={arg} starten={teile[2] === 'starten'} />]; break
+    case 'hangboard': return ['hangboard', 'training', 'training', <Hangboard />]
     case 'uebungen': return ['uebungen', 'uebungen', 'uebungen', <Uebungen />]
     case 'uebung': if (/^UEB-\d{6}(-A\d+)?$/.test(arg || '')) return ['uebung', 'uebungen', 'uebungen', <Uebung id={arg} ich={ich} />]; break
     // Eigene Übungen: #eigene (Liste), #eigene/neu, #eigene/<id> (Ansicht), #eigene/<id>/bearbeiten

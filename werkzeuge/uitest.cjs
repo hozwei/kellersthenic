@@ -150,7 +150,7 @@ const api = huelle(async (sitzung, methode, pfad, daten) => {
       if (imBlatt) await page.click('dialog[open] .blatt-kopf button'); else await page.goto(basis + '/' + einheit)
       pruefe(name + ': ein anderer Griff im Blatt zeigt seine Anleitung, die Einheit bleibt, wie sie ist', imBlatt && await page.evaluate(() => location.hash) === einheit && await eintritt(() => /mittel/.test(document.querySelector('[data-stufe=satz] h1')?.textContent)), [imBlatt, await page.innerText('main h1')])
       // Für die nächste Größe: Die leere Einheit bleibt nicht liegen
-      await page.click('[data-beenden]'); await page.waitForSelector('[data-ende]'); await page.click('[data-verwerfen]')
+      await page.click('[data-mehr]'); await page.click('dialog[open] [data-einheit-beenden]')
       await page.waitForFunction(() => location.hash === '#training' && document.documentElement.dataset.offen === '0')
 
       // ---- Hell oder dunkel fest wählen; das Gerät steht hier auf hell ----

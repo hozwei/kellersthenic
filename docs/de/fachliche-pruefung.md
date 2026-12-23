@@ -47,7 +47,7 @@ Jede Ausführung im mitgelieferten Katalog ist nach demselben festen Verfahren g
 Bestätigen kannst du eine Auflage beim Vorschlag unter **Mehr Übungen mit Auflage**; im Profil stehen die bestätigten, und dort nimmst du sie zurück. Drei Auflagen behandelt der Coach besonders:
 
 - **Vorstufe:** Deine Bestätigung allein genügt nicht. Im Verlauf muss eine leichtere Ausführung oder der Schritt davor auf dem Weg zu deiner Zielübung bestätigt sein.
-- **Finger:** gilt nur, wenn im Profil steht, dass du boulderst. Übungen am Griffbrett gibt es erst für Erwachsene.
+- **Finger:** gilt nur, wenn im Profil steht, dass du boulderst. Übungen am Hangboard gibt es erst für Erwachsene.
 - **Hilfe:** ist ein Sicherheitshinweis. Der Coach schlägt solche Übungen auch vor, wenn du allein trainierst, und zeigt den Hinweis dazu.
 
 ## Was die Prüfung nicht ist

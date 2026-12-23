@@ -123,6 +123,9 @@ const api = huelle(async (ctx, methode, pfad, daten) => {
       const vorher = await lage()
       const daneben = vorher[2][0] >= vorher[0][1] // zwei Spalten: links die Bühne, rechts die Liste
       pruefe(id + ': Kopf an einer rechten Kante' + (daneben ? '' : ' mit der Liste'), Math.abs(vorher[0][1] - vorher[1][1]) <= 1 && (daneben || Math.abs(vorher[0][1] - vorher[2][1]) <= 1), vorher)
+      // Darunter scrollt die Liste durch: Das Feld darf nicht an der Unterkante der Kopfzeile kleben. Der Streifen am oberen Rand färbt die Statusleiste.
+      const luft = await page.evaluate(() => { const k = document.querySelector('.kopfzeile'), a = k.getBoundingClientRect(), b = k.querySelector('.sucher').getBoundingClientRect(), s = getComputedStyle(k, '::before'); return { oben: b.top - a.top, unten: a.bottom - b.bottom, streifen: [s.position, s.top, s.backgroundColor === getComputedStyle(k).backgroundColor] } })
+      if (!daneben) pruefe(id + ': unter dem Suchfeld so viel Luft wie darüber', luft.unten >= 8 && Math.abs(luft.oben - luft.unten) <= 1 && luft.streifen.join() === 'fixed,0px,true', luft)
       // Der Ring um das Suchfeld ragt in die Bühne: Der Streifen darunter muss mit ihm anders aussehen als ohne
       const unten = await page.evaluate(() => { const r = document.querySelector('.sucher').getBoundingClientRect(); return { x: r.left + 24, y: r.bottom + 2, width: r.width - 48, height: 3 } })
       const ohneRing = await page.screenshot({ clip: unten })

@@ -221,6 +221,7 @@ button { cursor: pointer; }
 .tm-frei { width: .3125rem; height: .3125rem; margin: .28125rem 0; border-radius: 50%; background: var(--rand-stark); }
 .tm-termin { background: var(--kontrast-marke); clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 34%, 20% 86%, 80% 86%, 50% 34%); }
 .tm-heute { border-radius: 50%; border: 2px solid var(--rand-stark); }
+.tm-geplant { border-radius: 50%; border: 2px solid var(--akzent); }
 .tagesband [aria-current] { color: var(--text); font-weight: 800; }
 .zeichen { display: flex; flex-wrap: wrap; gap: var(--a1) var(--a4); font-size: .8125rem; color: var(--leise); }
 .zeichen span { display: inline-flex; align-items: center; gap: var(--a2); }
@@ -288,12 +289,21 @@ body:has(.buehne-bereit) .kopfzeile { background: var(--kontrast); }
 .monat-tage { --kreis: 2.125rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; margin-inline: calc((7 * var(--kreis) - 100%) / 12); text-align: center; font-size: .9375rem; }
 .monat-wochentag { color: var(--leise); font-size: .8125rem; padding-bottom: var(--a1); }
 .monat-tage li:not(.monat-wochentag) { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: calc(var(--kreis) + .75rem); color: var(--leise); }
+.monat-tage button { display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; min-height: calc(var(--kreis) + .75rem); padding: 0; border: 0; border-radius: .75rem; background: none; color: inherit; font-weight: inherit; }
+.monat-tage button:active { background: var(--sanft); }
 .monat-tage span { display: grid; place-items: center; width: min(var(--kreis), 100%); aspect-ratio: 1; border-radius: 50%; }
 :is(.mt-t, .mt-tb) span { background: var(--akzent); color: var(--auf-akzent); font-weight: 800; }
 .mt-heute span { border: 2px solid var(--text); color: var(--text); font-weight: 800; }
 .mt-heute:is(.mt-t, .mt-tb) span { color: var(--auf-akzent); }
 :is(.mt-b, .mt-termin) span { color: var(--text); font-weight: 800; }
 .monat-tage .tm { width: .75rem; height: .625rem; }
+.monat-tage .tm-geplant { width: .625rem; }
+/* Schnelleintrag an einem Tag: je Möglichkeit eine Kachel mit dem Zeichen aus dem Kalender. */
+.schnelleintrag { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); gap: var(--a2); }
+.schnelleintrag button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 5.75rem; padding: var(--a3) var(--a1); border: 1.5px solid var(--rand-stark); border-radius: 1rem; background: var(--flaeche); color: var(--text); text-align: center; }
+.schnelleintrag .tm { --marke: 1.25rem; margin-bottom: var(--a1); }
+.schnelleintrag b { font-size: min(.9375rem, 3.7vw); font-weight: 750; letter-spacing: -.01em; }
+.schnelleintrag small { color: var(--leise); font-size: .8125rem; font-weight: 600; }
 .tagblatt { flex: none; width: 2.25rem; font-size: .8125rem; font-weight: 550; color: var(--leise); line-height: 1.2; }
 .tagblatt b { display: block; margin-left: -.04em; font-size: 1.375rem; font-weight: 800; letter-spacing: -.04em; color: var(--text); line-height: 1.1; }
 .verlauf-liste { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; --luecke: 0px; }
@@ -341,6 +351,33 @@ body:has(.buehne-bereit) .kopfzeile { background: var(--kontrast); }
 .uebung-zeile { display: flex; align-items: center; }
 .uebung-zeile > :is(a, button):not(.stern) { flex: 1; min-width: 0; }
 .uebung-kurz { margin-top: var(--a2); }
+/* Hangboard von vorn (board.jsx): immer auf dem dunklen Grund der Bühne, außerhalb bringt .board-kasten ihn mit. Der gewählte Griff steht in
+   der Gegenfarbe; beim Wählen bekommen alle Griffe einen Rand mit mindestens 3:1. */
+.board { display: block; width: 100%; max-width: 32rem; height: auto; margin: var(--a3) auto 0; }
+.board-kasten { padding: 0 var(--a3) var(--a3); border-radius: 1rem; background: linear-gradient(var(--held1), var(--held2)); }
+.b-brett { fill: color-mix(in srgb, var(--held-text) 10%, transparent); }
+.b-teil { fill: color-mix(in srgb, var(--held-text) 12%, transparent); }
+.b-griff { fill: color-mix(in srgb, var(--held-text) 26%, transparent); }
+.b-loch { fill: color-mix(in srgb, var(--held2) 88%, transparent); }
+.board text { fill: var(--held-text); font-size: 22px; font-weight: 800; text-anchor: middle; }
+.b-an > g > [data-platz] { fill: var(--kontrast); stroke: var(--kontrast); stroke-width: 5; }
+.b-an text { fill: var(--auf-kontrast); }
+.b-rand { fill: var(--held2); stroke: var(--held2); stroke-width: 6; stroke-linejoin: round; }
+.b-finger { fill: #F1F3F9; stroke: #8E94AD; stroke-width: 1.4; }
+.b-locker { fill: #C3C8DA; }
+.b-hand { fill: #E3E6F0; }
+.board mask, .board g[mask] { pointer-events: none; }
+.board-waehlen { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.board-waehlen g:not(.b-an) > g > [data-platz] { stroke: color-mix(in srgb, var(--held-text) 62%, transparent); stroke-width: 2.5; }
+.board-waehlen [data-griff]:focus { outline: none; }
+.board-waehlen [data-griff]:focus-visible > g > [data-platz] { stroke: var(--held-text); stroke-width: 7; }
+.buehne-board > .umschalter { margin-top: var(--a3); display: grid; grid-template-columns: repeat(4, auto); }
+.buehne-board > .umschalter span { padding-inline: var(--a1); font-size: min(1rem, 4vw); }
+@media (max-width: 22.5rem) { .buehne-board > .umschalter { grid-template-columns: repeat(2, 1fr); } .buehne-board > .umschalter span { font-size: 1rem; } }
+.board-kasten + .felder { grid-template-columns: minmax(0, 1fr); margin-top: var(--a3); }
+.buehne-board > .feld { margin-top: var(--a2); }
+/* Auf der Bühne ist der Pfeil der Auswahl in beiden Modi weiß. */
+.buehne .feld select { --pfeil-runter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .stufe-punkte { display: inline-flex; gap: 3px; margin-right: var(--a2); vertical-align: .0625em; }
 .stufe-punkte i { width: .4375rem; height: .4375rem; border-radius: 50%; border: 1px solid var(--rand-stark); }
 .stufe-punkte .an { background: var(--akzent); border-color: var(--akzent); }
@@ -671,7 +708,15 @@ dialog.timer::backdrop { background: var(--grund); }
   .kopfzeile, .buehne, .eingabe, .daumen, .streifen { padding-left: max(var(--seitenrand), env(safe-area-inset-left)); }
   .weiteres, .streifen { padding-right: max(var(--seitenrand), env(safe-area-inset-right)); }
 }
-@media (max-width: 799.98px), (max-width: 899.98px) and (min-height: 480.02px) { .nur-breit, .buehne:has(> .drei) > .huegel { display: none; } }
+@media (max-width: 799.98px), (max-width: 899.98px) and (min-height: 480.02px) {
+  .nur-breit, .buehne:has(> .drei) > .huegel { display: none; }
+  /* Unter der Kopfzeile scrollt die Liste durch: unter dem Suchfeld so viel Luft wie darüber, sonst klebt es an der Kante. Die Bühne gibt dafür etwas ab. */
+  .kopfzeile:has(> .sucher) { padding-bottom: var(--a2); }
+  .kopfzeile:has(> .sucher) + .seite > .buehne:first-child { padding-top: var(--a1); }
+  /* iPhone ab iOS 26: Die Statusleiste nimmt nicht mehr theme-color, sondern die Farbe des Hintergrunds oder eines fest stehenden Streifens am
+     oberen Rand (WebKit-Fehler 301756, 305546). Der Streifen liegt unsichtbar auf der gleichfarbigen Kopfzeile. */
+  .kopfzeile::before { content: ''; position: fixed; inset: 0 0 auto; height: 6px; background: inherit; pointer-events: none; }
+}
 /* Handy quer: Große Geräte bekommen die zwei Spalten mit flacher Kopfzeile, kleine flache Leisten und einen flachen Hauptknopf. */
 @media (min-width: 800px) and (max-height: 480px) {
   body { grid-template-rows: 3.25rem minmax(0, 1fr); }
@@ -684,6 +729,7 @@ dialog.timer::backdrop { background: var(--grund); }
   /* Satz: Die Etappen nennt schon die Kopfzeile, Zahl und Tasten stehen in einer Zeile; so passt der Satz samt Hauptknopf auf den Bildschirm. */
   .seite:has(> .buehne-uhr) { grid-template-rows: minmax(min-content, 1fr) auto auto 0; }
   .buehne-uhr > .etappen { display: none; }
+  .board { max-width: 20rem; margin-top: var(--a2); }
   .buehne-uhr .stellwerte { gap: var(--a2); }
   .buehne-uhr .stellwert { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) 8.5rem; align-items: center; }
   .buehne-uhr .stellwert input { height: 3rem; font-size: 3rem; }
@@ -693,8 +739,8 @@ dialog.timer::backdrop { background: var(--grund); }
   .buehne-antwort + .eingabe { padding-top: var(--a2); }
   .antworten button { min-height: 3.75rem; padding-block: 0; }
   /* Ist die linke Spalte höher als der Bildschirm, bleibt der Hauptknopf unten stehen. */
-  .seite:has(> .daumen > .hauptknopf) > .eingabe, .buehne[data-stufe="satz"] { padding-bottom: 5rem; }
-  .seite:has(> .eingabe, > [data-stufe="satz"]) > .daumen:has(> .hauptknopf) { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a4); background: linear-gradient(transparent, var(--held2) 1.25rem); }
+  .seite:has(> .daumen > .hauptknopf) > .eingabe, .buehne:is([data-stufe="satz"], .buehne-board) { padding-bottom: 5rem; }
+  .seite:has(> .eingabe, > [data-stufe="satz"], > .buehne-board) > .daumen:has(> .hauptknopf) { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a4); background: linear-gradient(transparent, var(--held2) 1.25rem); }
 }
 @media (max-width: 799.98px) and (max-height: 480px) {
   .kopfzeile { min-height: calc(2.75rem + env(safe-area-inset-top)); }

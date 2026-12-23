@@ -15,6 +15,8 @@ import { wahlPruefen } from './tagespruefung.js'
 import { favoritSetzen, notizSetzen, useNotiz } from './zustand.js'
 import { eignungText } from './worte.js'
 import { farbenAnwenden } from './farben.js'
+import { BoardKasten } from './board.jsx'
+import { boardAus } from '../../gemeinsam/board.js'
 import { AUFBAU_KURZ, aufbauAus } from '../../gemeinsam/aufbau.js'
 
 const KATALOG_ID = /^UEB-\d{6}(-A\d{2})?$/
@@ -198,6 +200,7 @@ export function AnleitungBlatt({ id: geplant, name, zu }) {
     {u && <>
       {d.animation && (drei ? <Drei animation={d.animation} id={u.id ?? id} phasen={u.phasen} beiPhase={setPhase} beiWechsel={setId} steuerung={steuerung} folgt={folgt} />
         : <button type="button" class="nebenknopf" data-drei onClick={() => setDrei(true)}>{t('uebung.3d_zeigen')}</button>)}
+      {boardAus(id) && <BoardKasten {...boardAus(id)} />}
       <Abschnitt titel={t('uebung.ablauf')}><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} /></Abschnitt>
       <Aufbau u={u} /><Achten u={u} />
       {u.sicherheit?.abbruch && <Abschnitt titel={t('uebung.sicherheit')}><p>{u.sicherheit.abbruch}</p></Abschnitt>}

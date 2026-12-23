@@ -118,6 +118,7 @@ async function rechnen({ png, liste, skala }) {
   /** Name, Adresse, woran die Stelle zu erkennen ist (null: ein offenes Blatt) und was dafür angetippt wird. */
   const SEITEN = [
     ['start', 'start/neu', '[data-vorschlagen]'], ['anders', 'start/neu', null, '[data-anders]'], ['vorschlag', 'start/neu', '[data-starten]', '[data-vorschlagen]'], ['warum', 'start', null, '[data-warum]'],
+    ['hangboard', 'hangboard', 'svg.board'],
     ['training', 'training', '[data-vorlage]'], ['nachtrag', 'training', null, '[data-nachtrag]'], ['vorlage', `vorlage/${vorlage}/starten`, '[data-pruefung=PRUEFUNG]'], ['block', 'vorlage/' + vorlage, null, '[data-block]'],
     ['uebungen', 'uebungen', '[data-uebung]'], ['filter', 'uebungen', null, '[data-filter]'], ['uebung', 'uebung/UEB-000429', '[data-uebung-seite]'],
     ['fortschritt', 'fortschritt', '[data-gewicht]'], ['verlauf', 'fortschritt', null, '.entwicklung [data-reihe]'], ['export', 'fortschritt', 'input[name=von]', '[data-export=pdf]', 'input[name=raum][value=eigener]'], ['jahr', 'fortschritt/jahr', '[data-kachel]'], ['koerper', 'fortschritt/koerper', '[data-reihe]'], ['messwert', 'fortschritt/koerper', 'input[name=messseite]', '.daumen [data-messwert-neu]', 'input[name=messart][value=umfang]'],

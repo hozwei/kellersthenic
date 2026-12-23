@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { t } from './sprache.js'
 import { useZeilen } from './bestand.js'
 import { useVeraltet } from './fassung.js'
-import { Buehne, Etappen, ansage } from './seite.jsx'
+import { Buehne, Etappen, ansage, useEinmal } from './seite.jsx'
+import { einheitSchliessen, nochLeer } from './einheit-daten.js'
 import { minutenZwischen, zone } from './worte.js'
 import { einheitStand } from '../../gemeinsam/ablauf.js'
 import { laeuft } from '../../gemeinsam/coach/aktionen.js'
@@ -40,8 +41,8 @@ const naechstes = (s) => (s?.art === 'satz' ? t('einheit.satz_nr', { nr: s.nr })
 
 /** Die laufende Einheit als Bühne mit „Weiter trainieren“ (Startseiten „Heute“ und „Training“). */
 export function LaufendeEinheit({ einheit }) {
-  const x = useEinheit(einheit.id)
-  if (!x) return null
+  const x = useEinheit(einheit.id), [tun, wartet] = useEinmal()
+  if (!x?.e) return null
   const n = x.uebungen.length, i = x.stand.jetzt, u = x.uebungen[i]
   const name = u ? u.daten.name : n ? t('einheit.alle_fertig') : einheit.daten.name || t('training.frei_name')
   return <>
@@ -51,7 +52,7 @@ export function LaufendeEinheit({ einheit }) {
       <Etappen n={n} jetzt={i + 1} fertig={x.stand.fertig} />
       <p class="leise klein">{u ? t('einheit.stand', { nr: i + 1, n, was: naechstes(x.stand.staende.get(u.id)) }) : n ? t('einheit.stand_fertig') : t('einheit.stand_leer')}</p>
     </Buehne>
-    <div class="daumen"><a class="hauptknopf" href={'#einheit/' + einheit.id}>{t('einheit.weiter')}</a></div>
+    <div class="daumen"><button type="button" class="stillknopf" data-einheit-beenden aria-busy={wartet || undefined} onClick={() => tun(() => einheitSchliessen(einheit.id))}>{t(nochLeer(x) ? 'einheit.abbrechen' : 'einheit.beenden')}</button><a class="hauptknopf" href={'#einheit/' + einheit.id}>{t('einheit.weiter')}</a></div>
   </>
 }
 

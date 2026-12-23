@@ -111,7 +111,7 @@ Weiter unten auf der Seite:
 
 - **Alle Übungen:** eine andere Übung vorziehen, eine fertige ändern, eine ausgelassene wieder aufnehmen. In einer eigenen Einheit steht hier nach einer Änderung auch **Änderungen in „…“ übernehmen**; damit gilt, was du heute getauscht, ausgelassen oder hinzugefügt hast, auch beim nächsten Mal.
 - **Übung hinzufügen** und **Notiz**.
-- **Einheit beenden** geht jederzeit. Was du bestätigt hast, bleibt. Liegt dein letzter Eintrag länger zurück, fragt die App, wann du fertig warst.
+- **Einheit beenden** geht jederzeit, auch oben unter **⋯ → Ganze Einheit** und auf der Seite **Heute**. Was du bestätigt hast, bleibt. Hast du noch nichts eingetragen, heißt der Knopf **Einheit abbrechen**, und die Einheit verschwindet. **⋯ → Einheit löschen** verwirft auch schon Eingetragenes. Liegt dein letzter Eintrag länger zurück, fragt die App, wann du fertig warst.
 
 Nach **Zu schwer** fragt die App **Auch auslassen?**, wenn eine spätere Übung denselben Bereich belastet.
 
@@ -135,13 +135,13 @@ Am Ende steht, wie lange du trainiert hast, was du bestätigt hast und, wenn es 
 Der Coach plant immer nur die nächste Einheit, dann, wenn du Zeit hast. Es gibt keinen Wochenplan und nichts nachzuholen. Er berücksichtigt deine Ziele, die Geräte am Ort, deinen Verlauf und deine Termine. Von sich aus nimmt er nur Übungen, die fachlich geprüft sind ([Wie die Übungen geprüft sind](fachliche-pruefung.md)).
 
 - **Neu heißt leicht:** Eine neue Übung beginnt mit einem lockeren Satz. Danach gilt, was du zuletzt wirklich geschafft hast: Trägst du 6 statt 8 ein, plant der Coach beim nächsten Mal mit 6.
-- **Übungen bleiben eine Weile:** Die wichtigsten Übungen kehren wieder, damit du dich steigern kannst. Nach 8 bestätigten Terminen, mit mehr Erfahrung nach 12, wechselt der Coach sie. Übungen am Griffbrett wechselt er nie von sich aus.
+- **Übungen bleiben eine Weile:** Die wichtigsten Übungen kehren wieder, damit du dich steigern kannst. Nach 8 bestätigten Terminen, mit mehr Erfahrung nach 12, wechselt der Coach sie. Übungen am Hangboard wechselt er nie von sich aus.
 - **Mehr ist freiwillig:** Einen nächsten Schritt bietet er an, wenn dir eine Übung an zwei Tagen zu einfach war oder du sie an vier Tagen gleich geschafft hast. Je Einheit gibt es höchstens einen freiwilligen Schritt, ab 45 Minuten zwei.
 - **Zu schwer heißt zurück:** Die Übung kommt leichter wieder, ein neuer Versuch erst nach zwei bestätigten Tagen. War sie zweimal hintereinander zu schwer, stellt der Coach sie zurück, bis du sie unter **Mehr → Ziele → Zurückgestellte Übungen** mit **Neu bewerten** freigibst.
 - **Nach einer Pause leichter:** Hast du eine Übung länger als zwei Wochen nicht gemacht, beginnt sie wieder leicht. Hast du die Bewegung mit anderen Übungen weiter trainiert, gilt das erst nach vier Wochen.
 - **Erholung:** Ein geforderter Bereich bekommt rund 48 Stunden Pause, nach hoher Belastung 72, ein nur beteiligter die Hälfte. Reicht dir das bei einer Übung nicht, verlängerst du es unter **Mehr → Ziele → Persönliche Abstände**.
 - **Ruhige Woche:** War in sieben Tagen dreimal etwas zu schwer, gibt es keine Steigerung und nichts Neues.
-- **Griff:** Griffbrett und andere fordernde Griffarbeit, etwa der Latzug, stehen nie in derselben Einheit; sie wechseln sich ab.
+- **Griff:** Hangboard und andere fordernde Griffarbeit, etwa der Latzug, stehen nie in derselben Einheit; sie wechseln sich ab.
 
 ## Selbst wählen
 
@@ -159,7 +159,9 @@ Der Coach plant immer nur die nächste Einheit, dann, wenn du Zeit hast. Es gibt
 
 ## Grifftraining mit Timer
 
-Für Halte- und Intervallfolgen am Griffbrett legst du eine eigene Einheit mit der Art **Grifftraining** an. Trag nur Zeiten ein, die du von diesem Griff sicher kennst; die App gibt keine Haltezeit vor. Für das drehbare Griffbrett des Projekts, den MonkeyTail, stellst du unter **Griff und Halterung** Seite, Griff und Neigung ein.
+Unter **Training → Fingertraining am Hangboard** siehst du das Board von vorn: Wähle die Seite und tippe auf einen Griff. Er leuchtet, und die Hände zeigen, wo und mit wie vielen Fingern du greifst. Darunter stehen die Übungen an diesem Griff. **Grifftraining anlegen** übernimmt den Griff in eine eigene Einheit. Dieselbe Zeichnung steht beim Training am Satz, im Timer beim Vorbereiten und auf den Seiten der Übungen am Hangboard. Sie ist vereinfacht; der Zangengriff ist ohne Hand gezeichnet.
+
+Für Halte- und Intervallfolgen am Hangboard legst du eine eigene Einheit mit der Art **Grifftraining** an. Trag nur Zeiten ein, die du von diesem Griff sicher kennst; die App gibt keine Haltezeit vor. Für das drehbare Hangboard des Projekts, den MonkeyTail, stellst du unter **Griff und Halterung** Seite, Griff und Neigung ein.
 
 In der Einheit öffnet **Timer** eine große Anzeige:
 
@@ -214,7 +216,9 @@ Der Coach plant kein Bouldern und bewertet es nicht. Er hält nur frei, was du d
 
 **Heute schon gebouldert:** Tippe unter **Heute** auf **Heute gebouldert**. Ein zweiter Tipp öffnet den Eintrag: Trag ein, wie anstrengend es war und wann du fertig warst, oder nimm ihn mit **Doch nicht gebouldert** zurück.
 
-**Einen Termin eintragen:**
+**Schnell im Kalender:** Tippe unter **Training** auf einen Tag. Heute und an kommenden Tagen trägt **Bouldertermin** mit einem Tipp einen Termin ein, heute und an vergangenen Tagen **Bouldern** den Bouldertag. **Training** trägt an einem vergangenen oder am heutigen Tag eine Einheit nach; an einem kommenden Tag merkt es sie nur im Kalender vor, der Coach plant damit nicht. **Rückgängig** nimmt den Eintrag zurück, ein Tipp auf den Eintrag ergänzt Uhrzeit und Anstrengung.
+
+**Einen Termin mit allen Angaben eintragen:**
 
 1. **Mehr → Bouldern und Termine → Termin hinzufügen**.
 2. **Bouldern** oder **Andere Aktivität** wählen (zum Beispiel Laufen oder eine Radtour), dazu den Tag und, wenn du magst, Beginn und Anstrengung.
@@ -244,7 +248,7 @@ Kellersthenic ersetzt keine ärztliche, physiotherapeutische oder trainerische B
 
 Musst du das Training wegen einer Herz-Kreislauf-Erkrankung, Ohnmachten oder in der Schwangerschaft erst ärztlich klären, schalte unter **Gesundheit** **Das trifft auf mich zu, ich kläre es noch** ein. Bis du es ausschaltest, macht der Coach keinen Vorschlag.
 
-Alles im Profil ist freiwillig. Das Geburtsjahr nutzt der Coach für zwei Dinge: Übungen am Griffbrett gibt es erst für Erwachsene, und ab 65 bietet er Gleichgewicht als Nebenziel an.
+Alles im Profil ist freiwillig. Das Geburtsjahr nutzt der Coach für zwei Dinge: Übungen am Hangboard gibt es erst für Erwachsene, und ab 65 bietet er Gleichgewicht als Nebenziel an.
 
 ## Tests
 

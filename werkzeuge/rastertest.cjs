@@ -81,6 +81,7 @@ function messen() {
   /** Name, Adresse, woran die Stelle zu erkennen ist (null: ein offenes Blatt) und was dafür angetippt wird. */
   const SEITEN = [
     ['start', 'start/neu', '[data-vorschlagen]'], ['zeit', 'start/neu', null, '.schnellwahl label:last-child input'], ['anders', 'start/neu', null, '[data-anders]'],
+    ['hangboard', 'hangboard', 'svg.board'],
     ['training', 'training', '[data-vorlage]'], ['nachtrag', 'training', null, '[data-nachtrag]'], ['vorlage', `vorlage/${vorlage}/starten`, '[data-pruefung=PRUEFUNG]'], ['vorlage-neu', 'vorlage/neu', '[data-dazu]'], ['vorlage-bearbeiten', 'vorlage/' + vorlage, '[data-block]'], ['block', 'vorlage/' + vorlage, null, '[data-block]'],
     ['einheit', 'einheit/' + einheit, '[data-ende]'], ['einheit-zeiten', 'einheit/' + einheit, 'dialog[open] input[type=time]', '[data-aendern]', '[data-zeiten]'],
     ['uebungen', 'uebungen', '[data-uebung]'], ['filter', 'uebungen', null, '[data-filter]'], ['uebung', 'uebung/UEB-000429', '[data-uebung-seite]'], ['anpassen', 'uebung/UEB-000429', null, '[data-anpassen]'],

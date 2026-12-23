@@ -8,6 +8,7 @@ import { Feld, Hinweis } from './teile.jsx'
 import { endeAus } from './zustand.js'
 import { useBouldern } from './tage.js'
 import { datumText, heuteDatum, jetztIso, tagLang, uhrText } from './worte.js'
+import { istTrainingstermin } from './tag-blatt.jsx'
 import { BEREICHE } from '../../gemeinsam/coach/index.js'
 
 const nameVon = (d) => d.name || t('sporttage.art.' + d.art)
@@ -50,10 +51,10 @@ export function SporttagBlatt({ zeile, zu }) {
   </Blatt>
 }
 
-/** Termin anlegen oder ändern. Ein vergangener Tag wird als stattgefunden eingetragen. */
-function TerminBlatt({ zeile, zeilen, bouldert, zu }) {
+/** Termin anlegen oder ändern. Ein vergangener Tag wird als stattgefunden eingetragen. vorgabe: {art, datum} für einen neuen. */
+export function TerminBlatt({ zeile, zeilen, bouldert, vorgabe, zu }) {
   const d = zeile?.daten, heute = heuteDatum()
-  const [w, setW] = useState({ art: d?.art ?? (bouldert ? 'bouldern' : 'andere'), name: d?.name ?? '', datum: d?.datum ?? '', uhr: uhrText(d?.beginn), intensitaet: d?.intensitaet ?? null, bereiche: d?.bereiche ?? [], erledigt: false })
+  const [w, setW] = useState({ art: d?.art ?? vorgabe?.art ?? (bouldert ? 'bouldern' : 'andere'), name: d?.name ?? '', datum: d?.datum ?? vorgabe?.datum ?? '', uhr: uhrText(d?.beginn), intensitaet: d?.intensitaet ?? null, bereiche: d?.bereiche ?? [], erledigt: false })
   const [fehler, setFehler] = useState(null)
   const [tun, laeuft] = useEinmal()
   const andere = w.art === 'andere', vorbei = !!w.datum && w.datum < heute
@@ -93,7 +94,8 @@ export function Sporttage() {
   if (!zeilen) return <Seite {...kopf}><p class="laden" role="status">{t('allgemein.laedt')}</p></Seite>
   const heute = heuteDatum(), meine = zeilen.filter(s => bouldert || s.daten.art === 'andere')
   const kommend = meine.filter(s => s.daten.datum >= heute && s.daten.status === 'geplant').sort((a, b) => (a.daten.datum + (a.daten.beginn || '') < b.daten.datum + (b.daten.beginn || '') ? -1 : 1))
-  const war = meine.filter(s => s.daten.status === 'stattgefunden' || (s.daten.status === 'geplant' && s.daten.datum < heute)).sort((a, b) => (a.daten.datum < b.daten.datum ? 1 : -1))
+  // Ein geplantes Training von gestern ist keine offene Frage: Trainiert wurde, was als Einheit dasteht.
+  const war = meine.filter(s => s.daten.status === 'stattgefunden' || (s.daten.status === 'geplant' && s.daten.datum < heute && !istTrainingstermin(s.daten))).sort((a, b) => (a.daten.datum < b.daten.datum ? 1 : -1))
   const next = kommend[0]?.daten, text = next ? t('sporttage.am', { was: nameVon(next), tag: tagLang(next.datum) }) : t('sporttage.keine')
   const angaben = (d) => fest([nameVon(d), d.beginn && d.status === 'geplant' && uhrText(d.beginn), d.intensitaet && t('sporttage.int.' + d.intensitaet), d.ende && t('sporttage.bis', { zeit: uhrText(d.ende) })].filter(Boolean).join(' · '))
   return <Seite {...kopf}>

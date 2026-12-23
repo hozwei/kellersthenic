@@ -2,11 +2,11 @@
 import { useState } from 'preact/hooks'
 import { t } from './sprache.js'
 import { Eingabe, Symbol } from './teile.jsx'
-import { Abschnitt, Blatt, Posten, fest, melden, useEinmal, zahlAus } from './seite.jsx'
+import { Abschnitt, Blatt, Posten, fest, fragen, melden, useEinmal, zahlAus } from './seite.jsx'
 import { aendern, speichern, standVon } from './speicher.js'
 import { useEigene, useKatalog, useZeilen } from './bestand.js'
 import { ausblendenSetzen, istAusgeblendet, useAusgeblendet, useNotiz } from './zustand.js'
-import { antwortNotiz, antwortSetzen, auslassen, begrenzt, einheitBeenden, nachHinten, satzAendern, satzLoeschen, satzNeu, uebungWeg, wegenBeschwerdenBeenden } from './einheit-daten.js'
+import { antwortNotiz, antwortSetzen, auslassen, begrenzt, einheitBeenden, einheitLoeschen, einheitSchliessen, nachHinten, nochLeer, satzAendern, satzLoeschen, satzNeu, uebungWeg, wegenBeschwerdenBeenden } from './einheit-daten.js'
 import { gemachtText, jetztIso, sollText, zahlText } from './worte.js'
 import { satzVorgabe, saetzeListe, seitenVon, zeitInMinuten, SATZ_MAX } from '../../gemeinsam/ablauf.js'
 import { neueFassungBloecke } from '../../gemeinsam/einheiten.js'
@@ -22,7 +22,12 @@ export function MehrBlatt({ x, u, zeile, offen, zu, oeffnen }) {
   // Entfernen lässt sich nur, was die Person selbst dazugenommen und noch nicht angefangen hat; Geplantes wird ausgelassen.
   const dazugenommen = x.e.daten.quelle === 'frei' || (heute && !('ausgelassen' in heute) && heute.block == null && !heute.verworfen?.length)
   const aus = istAusgeblendet(useAusgeblendet(), u.daten.uebung_id, zeile?.grund_id), katalog = u.daten.uebung_quelle === 'katalog', notiz = useNotiz(u.daten.uebung_id)
-  return <Blatt titel={u.daten.name} zu={zu}>{(schliessen) => <ul class="posten">
+  const nichts = nochLeer(x)
+  const loeschen = async (schliessen) => {
+    if (!await fragen({ titel: t('einheit.loeschen_titel'), text: t('einheit.loeschen_text'), ja: t('einheit.loeschen'), gefahr: true })) return
+    schliessen(); await einheitLoeschen(x.e.id); location.replace('#training')
+  }
+  return <Blatt titel={u.daten.name} zu={zu}>{(schliessen) => <><ul class="posten">
     <Posten titel={t('einheiten.tauschen')} zusatz={t('einheit.mehr.tauschen')} tun={() => oeffnen('tauschen')} data-tauschen />
     <Posten titel={t('einheiten.auslassen')} zusatz={t('einheit.mehr.auslassen')} data-auslassen tun={async () => { schliessen(); await auslassen(u); melden(t('einheit.ausgelassen_ok', { name: u.daten.name }), () => auslassen(u, false)) }} />
     {danach.length > 0 && <Posten titel={t('einheit.mehr.nach_hinten')} zusatz={t(danach.length === 1 ? 'einheit.mehr.erst_1' : 'einheit.mehr.erst_n', { n: aufzaehlen(danach) })} data-nach-hinten tun={async () => { schliessen(); await nachHinten(x.uebungen, u, offen) }} />}
@@ -30,8 +35,13 @@ export function MehrBlatt({ x, u, zeile, offen, zu, oeffnen }) {
     {katalog && aus && <Posten titel={t('einheiten.einblenden')} zusatz={t('einheiten.uebung_ausgeblendet')} symbol={null} tun={async () => { await ausblendenSetzen(u.daten.uebung_id, false); if (zeile?.grund_id) await ausblendenSetzen(zeile.grund_id, false) }} />}
     <Posten titel={t('einheit.notiz_uebung')} zusatz={(u.daten.uebung_id ? notiz : u.daten.notiz) || undefined} symbol="stift" tun={() => oeffnen('notiz-uebung')} data-notiz-uebung />
     {leer && dazugenommen && <Posten titel={t('einheit.mehr.entfernen')} zusatz={t('einheit.mehr.entfernen_text')} symbol={null} tun={async () => { schliessen(); await uebungWeg(u.id) }} data-entfernen />}
+  </ul>
+  {/* Hier sucht man das Beenden zuerst; die Zeile ganz unten auf der Seite findet nur, wer weit genug scrollt. */}
+  <Abschnitt titel={t('einheit.ganze')}><ul class="posten">
+    <Posten titel={t(nichts ? 'einheit.abbrechen' : 'einheit.beenden')} zusatz={t(nichts ? 'einheit.abbrechen_text' : 'einheit.beenden_text')} symbol={null} tun={async () => { schliessen(); await einheitSchliessen(x.e.id) }} data-einheit-beenden />
     <Posten titel={t('einheit.stopp.knopf')} zusatz={t('einheit.stopp.kurz')} klasse="gefahr" symbol="stopp" tun={() => oeffnen('stopp')} data-stopp />
-  </ul>}</Blatt>
+    {!nichts && <Posten titel={t('einheit.loeschen')} klasse="gefahr" symbol={null} tun={() => loeschen(schliessen)} data-einheit-loeschen />}
+  </ul></Abschnitt></>}</Blatt>
 }
 
 /** Alle Übungen der Einheit: eine offene wählen, eine fertige ändern, eine ausgelassene wieder aufnehmen. */

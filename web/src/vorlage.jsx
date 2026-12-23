@@ -16,6 +16,8 @@ import { bereicheText } from './tage.js'
 import { anzahl, datumText, dauerText, eignungText, grundText, heuteDatum, sekunden, sollText, tagVon, zahlText, zielName } from './worte.js'
 import { RUECKKEHR_TAGE, datumPlus } from '../../gemeinsam/coach/index.js'
 import { vorlagePruefen } from '../../gemeinsam/coach/aktionen.js'
+import { boardAus } from '../../gemeinsam/board.js'
+import { BoardKasten } from './board.jsx'
 import { GRIFFE, artAus, bloeckeAusEinheit, kurzeVersion, vorlageDauer, vorlageSoll, wdhLesen, widersprueche, wiederholenPlan } from '../../gemeinsam/einheiten.js'
 import { dauer as timerDauer, timerfaehig } from '../../gemeinsam/timer.js'
 
@@ -181,6 +183,11 @@ function artWechseln(w, art) {
   const weg = art === 'grifftraining' ? ['wiederholungen', 'wdh_saetze'] : ['intervall', 'board_seite', 'griff', 'neigung_grad']
   return { ...w, art, bloecke: w.bloecke.map(b => (istUebung(b) && b.soll ? { ...b, soll: Object.fromEntries(Object.entries(b.soll).filter(([k]) => !weg.includes(k))) } : b)) }
 }
+/** Neues Grifftraining mit diesem Griff als Entwurf anlegen; der Editor öffnet dann gleich dessen Blatt. */
+export function griffTraining(board_seite, griff) {
+  const block = { art: 'uebung', uebung_quelle: 'frei', name: t('hangboard.haengen'), soll: { board_seite, griff } }
+  entwurfSetzen('vorlage', 'neu', { w: { ...LEER, art: 'grifftraining', name: t('hangboard.name'), bloecke: [block] }, basis: null, alt: LEER, blatt: { art: 'block', i: 0 } })
+}
 /**
  * Eigene Einheit anlegen und ändern: oben der Name, darunter die Übungen als Liste; jede Zeile öffnet ein Blatt. Ungesichertes bleibt
  * als Entwurf auf dem Gerät, auch über „Zurück“ und einen Neustart hinweg.
@@ -192,7 +199,7 @@ function Editor({ id, v }) {
   // Stand, auf dem das Formular aufbaut: Ändert ein anderes Gerät die Einheit inzwischen, legt der Server dessen Fassung als Konflikt ab.
   const [basis, setBasis] = useState(() => entwurfLesen('vorlage', id)?.basis || (v ? standVon(v) : null))
   const [alt, setAlt] = useState(() => JSON.stringify(entwurfLesen('vorlage', id)?.alt || gesichert()))
-  const [blatt, setBlatt] = useState(null), [tun, laeuft] = useEinmal(), [fehler, setFehler] = useState(null)
+  const [blatt, setBlatt] = useState(() => entwurfLesen('vorlage', id)?.blatt || null), [tun, laeuft] = useEinmal(), [fehler, setFehler] = useState(null)
   const offen = JSON.stringify(w) !== alt
   useEffect(() => { entwurfSetzen('vorlage', id, offen ? { w, basis, alt: JSON.parse(alt) } : null) }, [w, offen])
   const setze = (felder) => { setFehler(null); setW(x => ({ ...x, ...felder })) }
@@ -213,7 +220,9 @@ function Editor({ id, v }) {
     if (danach || neu) { melden(t('vorlage.gespeichert')); location.replace('#vorlage/' + vid + '/starten') } else melden(t('vorlage.gespeichert'))
   })
   const dazu = (b) => setBloecke([...bloecke, b])
-  const alsBlock = (x) => ({ art: 'uebung', ...(x.uebung_id ? { uebung_id: x.uebung_id } : {}), uebung_quelle: x.uebung_quelle, name: x.name, soll: vorlageSoll(zeilen?.get(x.uebung_id), griff) })
+  // Im Grifftraining steht der Griff der Katalogübung gleich mit da, wenn sie genau einen hat.
+  const amBoard = (id) => { const b = griff && boardAus(id); return b && b.griffe.length === 1 ? { board_seite: b.seite, griff: b.griffe[0] } : {} }
+  const alsBlock = (x) => ({ art: 'uebung', ...(x.uebung_id ? { uebung_id: x.uebung_id } : {}), uebung_quelle: x.uebung_quelle, name: x.name, soll: { ...vorlageSoll(zeilen?.get(x.uebung_id), griff), ...amBoard(x.uebung_id) } })
   const text = (b) => (istUebung(b) ? sollText(b.soll || {}) || t('einheit.frei_erfassen') : b.art === 'pause' ? sekunden(b.dauer_s || 0) : b.text?.trim() || t('vorlage.hinweis_leer'))
   const warnung = (b, i) => {
     if (!istUebung(b)) return null
@@ -282,7 +291,7 @@ function BlockBlatt({ b, i, n, griff, zu, setzen, schieben, weg }) {
           s(neu); return l.join(', ') }} />{feld('dauer_s', t('training.dauer'), { einheit: 's' })}</>}
       {feld('last_kg', t('training.last'), { dezimal: true, einheit: 'kg' })}{feld('pause_s', t(griff ? 'vorlage.satzpause' : 'training.pause'), griff ? {} : { einheit: 's' })}</div>
       <label class="schalter"><input type="checkbox" checked={!!soll.seitenweise} onChange={e => { const neu = { ...soll }; if (e.currentTarget.checked) neu.seitenweise = true; else delete neu.seitenweise; s(neu) }} /><span>{t('training.seitenweise')}</span></label>
-      {griff && <Abschnitt titel={t('einheiten.board.titel')}><div class="felder">
+      {griff && <Abschnitt titel={t('einheiten.board.titel')}>{soll.board_seite && <BoardKasten {...boardAus(b.uebung_id, soll)} griffe={soll.griff ? [soll.griff] : []} waehlen={g => s({ ...soll, griff: g })} />}<div class="felder">
         <Auswahl label={t('einheiten.board.seite')} wert={String(soll.board_seite || '')} optionen={[['', t('einheiten.board.keine_seite')], ...[1, 2, 3, 4].map(x => [String(x), t('einheiten.board.seite_' + x)])]}
           setzen={x => { const seite = Number(x) || null, neu = { ...soll }; if (seite) neu.board_seite = seite; else delete neu.board_seite; if (!seite || !GRIFFE[seite]?.includes(neu.griff)) delete neu.griff; s(neu) }} />
         {soll.board_seite && <Auswahl label={t('einheiten.board.griff')} wert={soll.griff || ''} optionen={[['', t('einheiten.board.kein_griff')], ...(GRIFFE[soll.board_seite] || []).map(g => [g, t('einheiten.griff.' + g)])]}

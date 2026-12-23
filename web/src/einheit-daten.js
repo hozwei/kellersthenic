@@ -5,7 +5,7 @@ import { indexLesen, vorabLaden } from './offline.js'
 import { heuteMerken } from './tagespruefung.js'
 import { beschwerdenMelden } from './zustand.js'
 import { laeuftNoch } from './einheit-stand.jsx'
-import { fragen } from './seite.jsx'
+import { fragen, melden } from './seite.jsx'
 import { jetztIso, sekunden } from './worte.js'
 import { satzId, uebungenAusBloecken } from '../../gemeinsam/einheiten.js'
 import { SATZ_MAX, passendesEnde } from '../../gemeinsam/ablauf.js'
@@ -25,6 +25,12 @@ const laden = (ids) => { const l = ids.filter(Boolean); if (l.length && online()
 export async function laufendeEinheit() {
   return (await alle('einheit')).filter(laeuftNoch).sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? 1 : -1))[0] || null
 }
+/** Was in einer Einheit auf dem Gerät steht, frisch gelesen: Zeiten ihrer Sätze und Antworten; leer heißt auch ohne Notiz. */
+async function eingetragen(id) {
+  const e = await holen('einheit', id), uebungen = (await alle('einheit_uebung')).filter(u => u.daten.einheit_id === id), eus = new Set(uebungen.map(u => u.id))
+  const zeiten = [...(await alle('satz')).filter(s => eus.has(s.daten.einheit_uebung_id)).map(s => s.daten.erledigt_am), ...(await alle('rueckmeldung')).filter(r => eus.has(r.id)).map(r => r.geaendert_geraet)].filter(Boolean)
+  return { e, zeiten, leer: !zeiten.length && !e?.daten.notiz && !uebungen.some(u => u.daten.notiz) }
+}
 /** Läuft schon eine Einheit, entscheidet die Person: weitertrainieren (dorthin), beenden oder nichts. Ergebnis: Darf eine neue beginnen? */
 async function platzFuerNeue() {
   const e = await laufendeEinheit()
@@ -33,9 +39,8 @@ async function platzFuerNeue() {
   if (w === true) location.hash = '#einheit/' + e.id
   if (w !== 'neu') return false
   // Ohne einen Eintrag bleibt von ihr nichts übrig, sonst endet sie mit dem, was bestätigt ist; eine liegen gebliebene mit ihrem letzten Eintrag.
-  const eus = new Set((await alle('einheit_uebung')).filter(u => u.daten.einheit_id === e.id).map(u => u.id))
-  const zeiten = [...(await alle('satz')).filter(s => eus.has(s.daten.einheit_uebung_id)).map(s => s.daten.erledigt_am), ...(await alle('rueckmeldung')).filter(r => eus.has(r.id)).map(r => r.geaendert_geraet)]
-  await (zeiten.length ? einheitBeenden(e.id, new Date(passendesEnde(e.daten.begonnen_am, zeiten, Date.now())).toISOString()) : einheitLoeschen(e.id))
+  const { zeiten, leer } = await eingetragen(e.id)
+  await (!leer ? einheitBeenden(e.id, new Date(passendesEnde(e.daten.begonnen_am, zeiten, Date.now())).toISOString()) : einheitLoeschen(e.id))
   return true
 }
 /**
@@ -139,3 +144,19 @@ export const einheitBeenden = (id, zeit = jetztIso()) => aendern('einheit', id, 
 /** Beschwerden im Training: Die Einheit endet, und der Coach plant erst wieder, wenn die Person sie als geklärt meldet. */
 export async function wegenBeschwerdenBeenden(id) { await beschwerdenMelden('training'); await einheitBeenden(id) }
 export const einheitLoeschen = (id) => speichern('einheit', id, null, { loeschen: true })
+/** Zeiten der Einträge einer Einheit (useEinheit): ihre Sätze und Antworten. */
+export const eintraege = ({ saetze, antworten }) => [...[...saetze.values()].flat().map(z => z.daten.erledigt_am), ...[...antworten.values()].map(r => r.geaendert_geraet)].filter(Boolean)
+/** Noch nichts eingetragen: Dann gibt es nichts zu beenden, nur abzubrechen. Für die Beschriftung; entschieden wird in einheitSchliessen. */
+export const nochLeer = (x) => !eintraege(x).length && !x.e.daten.notiz && !x.uebungen.some(u => u.daten.notiz)
+/**
+ * „Einheit beenden“, von überall. Ohne einen Eintrag wird sie abgebrochen und verschwindet. Liegt der letzte Eintrag lange zurück, war sie vorher zu
+ * Ende: Dann fragt die App nach der Zeit, statt Stunden mitzuzählen. Sonst endet sie jetzt, und ihre Zusammenfassung erscheint.
+ */
+export async function einheitSchliessen(id) {
+  const { e, zeiten, leer } = await eingetragen(id), hier = location.hash.startsWith('#einheit/'), jetzt = Date.now()
+  if (!e) return
+  if (leer) { await einheitLoeschen(id); melden(t('einheit.abgebrochen')); if (hier) location.replace('#training'); return }
+  if (passendesEnde(e.daten.begonnen_am, zeiten, jetzt) < jetzt) { location.hash = '#einheit/' + id + '/ende'; return }
+  await einheitBeenden(id)
+  if (!hier) location.hash = '#einheit/' + id
+}

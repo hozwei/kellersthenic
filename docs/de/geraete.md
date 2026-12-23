@@ -2,7 +2,7 @@
 
 [Übersicht](../../README.md) · [Handbuch](handbuch.md) · Geräte
 
-Kellersthenic ist an einem echten Trainingsraum entstanden: einem Keller mit Griffbrett, Kraftstation und Sprossenwand und einem Sportpark im Garten. Der Übungskatalog, die 3D-Modelle und der Coach kennen diese Geräte genau. Damit sich jemand dasselbe besorgen kann, stehen sie hier mit Hersteller, Modell und Link.
+Kellersthenic ist an einem echten Trainingsraum entstanden: einem Keller mit Hangboard, Kraftstation und Sprossenwand und einem Sportpark im Garten. Der Übungskatalog, die 3D-Modelle und der Coach kennen diese Geräte genau. Damit sich jemand dasselbe besorgen kann, stehen sie hier mit Hersteller, Modell und Link.
 
 Deine Installation ist nicht auf diese Geräte festgelegt. Im [Gerätebestand](administration.md#gerätebestand) stehen von Anfang an alle Gerätearten zur Auswahl; Übungen, die eine allgemeine Geräteart brauchen (z. B. Kurzhanteln, Klimmzugstange, Turnringe), gehen mit jedem passenden Gerät. Womit sie trainiert, wählt jede Person selbst ([Handbuch](handbuch.md#geräte)). Die Links führen zu Herstellern oder Händlern; das Projekt bekommt dafür nichts.
 
@@ -10,8 +10,8 @@ Deine Installation ist nicht auf diese Geräte festgelegt. Im [Gerätebestand](a
 
 | Geräteart | Hersteller und Modell | Link | Bemerkung |
 |---|---|---|---|
-| Griffbrett (drehbar) | MonkeyTail Original Climbing Backboard Rolling | [monkeytailclimbing.com](https://www.monkeytailclimbing.com/) | vier Seiten, Neigung verstellbar |
-| ├ Hangboard | Beastmaker 2000 (Buche) | [beastmaker.co.uk](https://www.beastmaker.co.uk/products/beastmaker-2000-beech) | Leisten, Pockets, Sloper |
+| Hangboard (drehbar) | MonkeyTail Original Climbing Backboard Rolling | [monkeytailclimbing.com](https://www.monkeytailclimbing.com/) | vier Seiten, Neigung verstellbar |
+| ├ Beastmaker | Beastmaker 2000 (Buche) | [beastmaker.co.uk](https://www.beastmaker.co.uk/products/beastmaker-2000-beech) | Leisten, Pockets, Sloper |
 | ├ Pockets | target10a Holz-Pockets (Deep Mono, Deep 2-Finger) | [target10a.com](https://www.target10a.com/de/86-systemgriffe) | |
 | ├ Leisten | target10a Linebreaker Rungs L/M/S (35/27/19 mm) | [target10a.com](https://www.target10a.com/de/86-systemgriffe) | je 50 cm breit |
 | └ Griffe | Wood Grips (vier Formen) | – | |

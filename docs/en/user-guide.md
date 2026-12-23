@@ -113,7 +113,7 @@ Further down on the page:
 
 - „Alle Übungen“ (all exercises): bring another exercise forward, change a finished one, take up a skipped one again. In a custom session this also offers „Änderungen in … übernehmen“ (apply changes to …) after a change; what you swapped, skipped or added today then applies next time as well.
 - „Übung hinzufügen“ (add exercise) and „Notiz“ (note).
-- „Einheit beenden“ (end session) works at any time. What you have confirmed is kept. If your last entry was a while ago, the app asks when you finished.
+- „Einheit beenden“ (end session) works at any time, also at the top under „⋯ → Ganze Einheit“ (whole session) and on the page „Heute“. What you have confirmed is kept. If you have not entered anything yet, the button reads „Einheit abbrechen“ (cancel session) and the session disappears. „⋯ → Einheit löschen“ (delete session) also discards what you have entered. If your last entry was a while ago, the app asks when you finished.
 
 After „Zu schwer“ the app asks „Auch auslassen?“ (skip as well?) if a later exercise loads the same area.
 
@@ -160,6 +160,8 @@ The coach always plans only the next session, at the time when you have time. Th
 **Start a custom session:** tap it under „Training“. The app checks it for today like a suggestion and says what does not work and why. You can shorten it to your time, take the values from last time („wie zuletzt“) or „Ohne die markierten starten“ (start without the marked ones). „⋯“ holds „Bearbeiten“ (edit), „Kopieren“ (copy) and „Löschen“ (delete).
 
 ## Grip training with timer
+
+„Training → Fingertraining am Hangboard“ (finger training on the hangboard) shows the board from the front: choose the side and tap a hold. It lights up, and the hands show where and with how many fingers you grip. Below it are the exercises on this hold. „Grifftraining anlegen“ (create grip training) takes the hold into a custom session. The same drawing appears during training at the set, in the timer while preparing and on the pages of the hangboard exercises. It is simplified; the pinch grip is drawn without a hand.
 
 For hang and interval sequences on the fingerboard, create a custom session of the type „Grifftraining“ (grip training). Enter only times that you know safely for this grip; the app does not give a hang time. For the project's rotating fingerboard, the MonkeyTail, set side, grip and angle under „Griff und Halterung“ (grip and mount).
 
@@ -216,7 +218,9 @@ The coach neither plans nor rates bouldering. It only keeps free what you need f
 
 **Already bouldered today:** under „Heute“, tap „Heute gebouldert“ (bouldered today). A second tap opens the entry: enter how demanding it was and when you finished, or take it back with „Doch nicht gebouldert“ (did not boulder after all).
 
-**Enter a date:**
+**Quick entry in the calendar:** under „Training“, tap a day. Today and on coming days, „Bouldertermin“ (bouldering date) enters a date with one tap; today and on past days, „Bouldern“ (bouldering) enters the bouldering day. „Training“ adds a session afterwards on a past day or today; on a coming day it only marks the session in the calendar, the coach does not plan with it. „Rückgängig“ (undo) takes the entry back, a tap on the entry adds time and effort.
+
+**Enter a date with all details:**
 
 1. „Mehr → Bouldern und Termine → Termin hinzufügen“ (more, bouldering and dates, add date).
 2. Choose „Bouldern“ (bouldering) or „Andere Aktivität“ (another activity, for example running or a bike tour), the day and, if you like, start and effort.

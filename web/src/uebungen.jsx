@@ -16,6 +16,8 @@ import { Pruefangaben, Sicher } from './fachpruefung.jsx'
 import { AusblendenBlatt } from './einheit-blaetter.jsx'
 import { Ablauf, Achten, Aufbau, Drei, Stern, TrainierenKnopf, UebungNotizBlatt } from './uebung-teile.jsx'
 import { FilterBlatt, Gesetzte, LISTEN, filterLesen, filterMerken, gesetzt, suche, zuruecksetzen } from './uebungsfilter.jsx'
+import { BoardZeichnung } from './board.jsx'
+import { boardAus } from '../../gemeinsam/board.js'
 import { auswaehlen } from '../../gemeinsam/uebungsliste.js'
 import { einzelquelle } from '../../gemeinsam/quelle.js'
 
@@ -195,12 +197,13 @@ export function Uebung({ id, ich }) {
   const u = d.uebung, uid = u.id ?? id, name = u.name, muskel = (l) => (l || []).map(m => b?.muskeln[m] || m).join(', ')
   // Der Ablauf folgt der Animation nur, wenn sie die Phasen genau dieser Ausführung zeigt (Atmung derselben Katalog-ID).
   const folgt = !!d.animation && d.animation.atmung === uid
-  const grundId = u.ordnung?.grund_id, grund = u.ordnung?.grunduebung, familieWeg = !!grundId && aus.has(grundId), weg = aus.has(uid) || familieWeg
+  const grundId = u.ordnung?.grund_id, grund = u.ordnung?.grunduebung, familieWeg = !!grundId && aus.has(grundId), weg = aus.has(uid) || familieWeg, board = boardAus(uid)
   return <Seite titel={t('uebung.details')} fenster={name} zurueck={zurueck} rechts={<Stern id={uid} name={name} an={favoriten.has(uid)} />}>
     <Buehne>
       <h1 class={ansage(name)}>{name}</h1>
       <p class="leise uebung-kurz">{u.level ? <Stufenpunkte n={u.level} /> : null}<span>{fest(muskel(u.muskeln?.primaer))}</span></p>
       {d.animation && <Drei animation={d.animation} id={uid} phasen={u.phasen} beiPhase={setPhase} steuerung={steuerung} folgt={folgt} />}
+      {board && <BoardZeichnung {...board} />}
     </Buehne>
     <TrainierenKnopf quelle="katalog" id={uid} name={name} ort_id={ortLesen()} texte={b?.auflagen} />
     <div class="weiteres weiteres-zwei" data-uebung-seite={uid}>
@@ -226,6 +229,7 @@ export function Uebung({ id, ich }) {
           <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p></div></details>
         <Pruefangaben u={u} />
         <ul class="posten">
+          {board && <Posten href="#hangboard" titel={t('hangboard.alle_griffe')} data-hangboard />}
           <Posten tun={() => setBlatt(<UebungNotizBlatt id={uid} name={name} zu={zu} />)} titel={t('uebung.notiz')} zusatz={notiz || undefined} data-notiz />
           {!weg && <Posten tun={() => setBlatt(<AusblendenBlatt zeile={{ id: uid, name, grund_id: grundId, grunduebung: grund }} zu={zu} />)} titel={t('einheiten.ausgeblendet.fuer_mich')} data-fuer-mich />}
           {ich.rolle === 'admin' && !d.offline && <Posten tun={() => setBlatt(<AnpassenBlatt id={id} d={d} neu={neu} zu={zu} />)} titel={t('katalog.anpassen')} zusatz={t('mehr.nur_admin')} data-anpassen />}
