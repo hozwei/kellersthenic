@@ -26,6 +26,14 @@ function mitWand(inhalt,wand){
 const wert=(d,n)=>JSON.parse(fs.readFileSync(basis+d,'utf8').replace(new RegExp('^\\s*const\\s+'+n+'\\s*=\\s*'),'').replace(/;\s*$/,''))
 const uebungen=wert('uebungen.js','UEBUNGEN'),szenen=wert('szenen.js','SZENEN')
 const freigaben=JSON.parse(fs.readFileSync(new URL('./freigaben.json',import.meta.url),'utf8')),fehlt=[]
+// Jede Übung muss die Geräte zeigen, die der Katalog für sie nennt (23.12.2026: eine Kniebeuge stand ohne Hanteln und Bank da).
+const katalog=new Map(JSON.parse(fs.readFileSync(new URL('../Uebungskatalog/03_Übungskatalog/Katalog.json',import.meta.url),'utf8')).map(u=>[u.id,u]))
+const GERAET={kurzhanteln:/kurzhanteln|hantel_lang/,langhantel_frei:/langhantel/,sz_hantel:/sz\.glb/,maxxus_81:/multipresse/,sprossenwand:/sprossen_l/,ringe:/sprossen_zubehoer/,giboard_1:/giboard/,wall:/^wand$/m,none:/(?:)/}
+function geraetePruefen(id,kopf,umgebung){
+  const da=[...kopf.geraete.map(g=>g.datei),...(kopf.wand?['wand']:[])].join('\n'),soll=GERAET[umgebung.geraet]
+  if(!soll)throw Error(id+' · Gerät '+umgebung.geraet+' ist appuebungen.mjs unbekannt')
+  if(!soll.test(da)||(umgebung.bank&&!/\/bank/.test(da)))throw Error(id+' · Gerät laut Katalog fehlt in der Animation: '+umgebung.geraet+(umgebung.bank?' mit Bank':'')+' (vorhanden: '+(da||'nichts')+')')
+}
 let neu=0,bytes=0
 for(const [id,f] of Object.entries(freigaben)){
   const dateien=['maennlich','weiblich'].map(x=>path.join(quelle,id+'_'+x+'.ueb.gz'))
@@ -35,6 +43,7 @@ for(const [id,f] of Object.entries(freigaben)){
     let b=fs.readFileSync(d)
     if(f.wand)b=zlib.gzipSync(mitWand(zlib.gunzipSync(b),f.wand[figur]),{level:9})
     const {kopf}=dateiLesen(zlib.gunzipSync(b))
+    geraetePruefen(id,kopf,katalog.get(f.eintrag.katalog).umgebung)
     for(const g of [kopf.basis,kopf.bindung,...kopf.geraete]){
       if(!fs.existsSync(basis+g.datei)&&fs.existsSync(path.join(quelle,'..',g.datei)))fs.copyFileSync(path.join(quelle,'..',g.datei),basis+g.datei)
       if(!fs.existsSync(basis+g.datei))throw Error(s+' · fehlt '+g.datei)

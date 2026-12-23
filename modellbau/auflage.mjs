@@ -106,7 +106,7 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false,wechsel=false){
     // Beim Umsetzen bleibt der Handrücken gewölbt, bis die
     // offene Hand sich aufrichtet. Der Druck folgt separat der Bodenebene.
     // Beim freien Vorstrecken bleibt die Kontur der aktiv gestreckten Hand erhalten.
-    const boden=(wechsel==='reich'?1:wechsel?1-weich(arm.W.y/k,.078,.115):1-weich(arm.W.y/k,.03,.046))*weich(-arm.handZ.y,.89,.98)
+    const boden=(wechsel==='kuppen'||wechsel==='lang')?1:(wechsel==='reich'?1:wechsel?1-weich(arm.W.y/k,.078,.115):1-weich(arm.W.y/k,.03,.046))*weich(-arm.handZ.y,.89,.98)
     const streckung=Math.max(boden,weich(arm.handY.angleTo(arm.ua),.41,1.14))
     if(!streckung)continue
     const W=ursprung('wrist')
@@ -163,7 +163,7 @@ function handwurzel(liste,profil,mat,k,nr,huelle=false,wechsel=false){
           // Sehnenbett zwischen distalem Radius und Mittelhandbasis.
           // Beim gestreckten Handgelenk fehlt der natürliche Bogen im
           // Schnitt. Die Wölbung in Richtung Handrücken auslaufen lassen.
-          const sehne=boden*(1-weich(halb,.13,.61))*((wechsel?.0048:.0080)+.001*palm)
+          const sehne=boden*(1-weich(halb,.13,.61))*((wechsel==='lang'?.0080:wechsel?.0048:.0080)+.001*palm)
           const oben=(dicke-.0012*palm)/cs+Math.hypot(t,.010)*tg+sehne
           const mitte=(oben+unten)*.5
           const querachse=breite+.0145*palm
@@ -340,6 +340,25 @@ export function auflage(haut,klein){
       handband[i](.75*weich(arm.handY.angleTo(arm.ua),.41,1.14))
     }
     handwurzel(liste,profil,mat,k,id=>nr[id],true,wechsel)
+    if(wechsel==='antippen'){
+      // An der abhebenden Hand bleibt das Gewebe um die beiden
+      // Unterarmknochen gespannt. Die Wirkung läuft am Schaft aus.
+      const d=v()
+      for(const s of [-1,1]){
+        const {W,ua}=profil[s].seite.arm
+        const frei=weich(W.y/k,.090,.136)
+        if(!frei)continue
+        for(const p of liste){
+          if(p.s!==s||!(p.region==='lowerarm'||p.region==='wrist'))continue
+          d.subVectors(p.ort,W)
+          const l=d.dot(ua),x=(l/k+.015)/.0135
+          if(Math.abs(x)>4)continue
+          d.addScaledVector(ua,-l)
+          const anteil=frei*Math.exp(-.5*x*x)*(1-weich(d.length()/k,.034,.054))
+          p.ort.addScaledVector(d,anteil*(klein?.173:.153))
+        }
+      }
+    }
     if(verschieben)handdruck(liste,profil,k)
     normalen(liste,flaechen)
     const ruecken=weich(mat[nr.spine01].elements[9],.65,.92)

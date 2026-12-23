@@ -9,7 +9,15 @@ export function lastart(pose,t){
 }
 
 export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
-  if(pose==='planke_diagonal'||pose==='planke_wechsel'){
+  if(['seite_hantel_bogen','seite_hantel_huefte','seite_beckenhub','seite_halten'].includes(pose)){
+    assert([1,-1].includes(richtung)&&schuhe instanceof Set,wo+' · Lastseite fehlt')
+    const fuss=richtung===1?'foot_R':'foot_L'
+    assert(schuhe.size===1&&schuhe.has(fuss),wo+' · seitliche Fußkante fehlt')
+    const arm='arm'+(-richtung)
+    assert(gewicht.length===1&&gewicht[0].id===arm&&gewicht[0].tiefe>0,wo+' · falsche Unterarmauflage')
+    return
+  }
+  if(pose==='liege_fingerspitzen'||pose==='planke_lang'||pose==='planke_tippen'||pose==='planke_diagonal'||pose==='planke_wechsel'){
     // Die Stützsohle stammt aus der geometrischen Bodenprobe. Eine
     // unbelastete Hand oder ein zweiter Hautpunkt ersetzt sie nicht.
     assert(schuhe instanceof Set&&[1,-1].includes(richtung),wo+' · Sohlenmessung fehlt')
@@ -19,6 +27,22 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
     const orte=new Set(gewicht.map(o=>o.id))
     assert(orte.size===gewicht.length&&gewicht.every(o=>o.tiefe>0),wo+' · Druckfläche ungültig')
     assert(schuhe.has(fuss)&&[...schuhe].every(o=>o===fuss||o===frei),wo+' · Standfuß fehlt')
+    if(pose==='liege_fingerspitzen'){
+      assert(schuhe.has(frei)&&orte.has(hand)&&orte.has(gegen)&&gewicht.length===2,wo+' · Fingerkuppen oder Vorfuß fehlen oder Fremdkontakt')
+      return
+    }
+    if(pose==='planke_lang'){
+      assert(schuhe.has(frei)&&orte.has(hand)&&orte.has(gegen),wo+' · Hand oder Vorfuß fehlt')
+      assert(gewicht.every(o=>o.id===hand||o.id===gegen||t<.5&&o.id.startsWith('rumpf')),wo+' · zusätzliche Auflage')
+      if(t===0)assert(gewicht.some(o=>o.id.startsWith('rumpf')),wo+' · Rumpf nicht aufgelegt')
+      return
+    }
+    if(pose==='planke_tippen'){
+      assert(schuhe.has(frei)&&orte.has(gegen)&&gewicht.every(o=>o.id===hand||o.id===gegen),wo+' · Stützhand, Vorfuß oder Fremdkontakt')
+      if(t===0)assert(orte.has(hand),wo+' · Ausgangsauflage fehlt')
+      if(t>=.10)assert(!orte.has(hand),wo+' · Spielhand nicht frei')
+      return
+    }
     if(pose==='planke_diagonal'){
       assert(orte.has(gegen)&&gewicht.every(o=>o.id===hand||o.id===gegen),wo+' · Stützhand oder Fremdkontakt')
       if(t<=.15)assert(orte.has(hand)&&schuhe.has(frei),wo+' · Ausgangsauflage fehlt')
@@ -58,6 +82,17 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
     assert.equal(gewicht.length,0,wo+' · Restdruck in der Flugphase')
     return
   }
+  if(['kh_becken_ein','kh_becken_paar','kh_becken_quer','kh_becken_frosch'].includes(pose)){
+    assert(schuhe instanceof Set&&[1,-1].includes(richtung),wo+' · Zuordnung der Füße fehlt')
+    if(pose==='kh_becken_ein'){
+      assert(schuhe.size===1&&schuhe.has(richtung===1?'foot_L':'foot_R'),wo+' · Standfuß oder Spielbein')
+    }else assert(schuhe.size===2&&schuhe.has('foot_L')&&schuhe.has('foot_R'),wo+' · Fußkontakt fehlt')
+    for(const s of [-1,1])assert(gewicht.some(d=>d.id==='rumpf'+s&&d.tiefe>0),wo+' · Rückenauflage fehlt '+s)
+  }
+  if(pose==='bruecke_tuch'||pose==='boden_ueberkopf'){
+    assert(schuhe instanceof Set&&schuhe.has('foot_L')&&schuhe.has('foot_R'),wo+' · Fußkontakt fehlt')
+    for(const s of [-1,1])assert(gewicht.some(d=>d.id==='rumpf'+s&&d.tiefe>0),wo+' · Rückenauflage fehlt '+s)
+  }
   assert(gewicht.length>=2,wo+' · Auflagen fehlen')
   if(['langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose))for(const s of [-1,1])
     assert(gewicht.some(d=>d.id==='hand'+s&&d.tiefe>0),wo+' · fehlender Handdruck '+s)
@@ -82,6 +117,11 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
   if(pose==='knie_druck'){
     assert.equal(gewicht.length,4,wo+' · Knie und Hände müssen tragen')
     for(const s of [-1,1])assert(gewicht.some(d=>d.id==='bein'+s&&d.tiefe>0),wo+' · kein Kniedruck '+s)
+  }
+  if(['planche_vor'].includes(pose)){
+    assert(schuhe instanceof Set&&schuhe.size===2&&schuhe.has('foot_L')&&schuhe.has('foot_R'),wo+' · Vorfüße fehlen')
+    assert(gewicht.length===2&&[-1,1].every(s=>gewicht.some(d=>d.id==='hand'+s&&d.tiefe>0)),wo+' · Handauflage fehlt')
+    return
   }
   if(!art)return
   const druck=id=>gewicht.some(f=>f.id===id&&f.tiefe>0)

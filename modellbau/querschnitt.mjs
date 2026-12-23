@@ -143,3 +143,55 @@ export function gliedmassen(haut,seite){
     Oberarm:oberarm(a.S,a.E,a.vorn)
   })
 }
+
+// Die Messung arbeitet mit dem fertig verformten Gewebe. Eine
+// aufliegende Handfläche kann eine fehlende Fingerspitze nicht ersetzen.
+export function fingerprobe(haut,seite){
+ const g=haut.geometry.attributes
+ const teil=i=>haut.skeleton.bones[g.skinIndex.getX(i)].name
+ const netz=schnitte(haut,n=>n.endsWith('_'+seite)&&/^(metacarpal|wrist|finger)/.test(n))
+ for(const p of netz.punkte){
+   const z=/^finger([1-5])-([123])/.exec(teil(p.i))
+   p.f=z?+z[1]:0;p.spitze=!!z&&(+z[2]===3)
+ }
+ const grenzpunkt=(a,b,h)=>new Vector3().lerpVectors(a,b,(h-a.y)/(b.y-a.y))
+ function flaeche(tri,h){
+   const poly=[]
+   for(let i=0;i<3;i++){
+     const a=tri[i].p,b=tri[(i+1)%3].p
+     if(a.y<=h)poly.push(a)
+     if((a.y<=h)!==(b.y<=h))poly.push(grenzpunkt(a,b,h))
+   }
+   if(poly.length<3)return 0
+   let f=0
+   const a=poly[0]
+   for(let i=2;i<poly.length;i++){
+     const b=poly[i-1],c=poly[i]
+     f+=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))*.5
+   }
+   return f
+ }
+ return k=>{
+   netz.lesen()
+   const tief=Array(6).fill(Infinity),druck=Array(6).fill(0),flaechen=Array(6).fill(0)
+   let fremd=Infinity,gesamt=0
+   for(const a of netz.punkte){
+     a.p.applyMatrix4(haut.matrixWorld)
+     if(a.f&&!a.spitze){fremd=Math.min(fremd,a.p.y);continue}
+     tief[a.f]=Math.min(tief[a.f],a.p.y)
+     if(g._unterhaut.array[4*a.i+2]<127)druck[a.f]++
+   }
+   for(const tri of netz.flaechen){
+     if(tri.every(a=>a.p.y>.0005*k))continue
+     const f=tri[0].f
+     if(!f||!tri.every(a=>a.f===f&&a.spitze))continue
+     const delta=flaeche(tri,.0005*k)
+     flaechen[f]+=delta;gesamt+=delta
+   }
+   if(!tief.every(Number.isFinite)||!Number.isFinite(fremd))throw Error('Kuppenmessung unvollständig')
+   return {tief,druck,flaechen,gesamt,fremd}
+ }
+}
+export function tragt(p,j){
+ return p.tief[j]>=-.0001&&p.tief[j]<=.0002&&p.flaechen[j]>0&&p.druck[j]>0
+}

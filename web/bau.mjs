@@ -41,6 +41,9 @@ await copyFile(hier + 'icon.svg', dist + 'icon.svg')
 // PNG-Symbole der installierten App (werkzeuge/symbole.py): iOS nimmt kein SVG, Android braucht eines mit sicherer Zone
 await mkdir(dist + 'symbole', { recursive: true })
 for (const n of await readdir(hier + 'symbole')) if (n.endsWith('.png')) await copyFile(hier + 'symbole/' + n, dist + 'symbole/' + n)
+// iOS sucht das Bild für den Home-Bildschirm auch unter diesem festen Namen. Ein SVG gehört nicht ins Manifest: iOS kann es dort nicht
+// zeichnen und nimmt dann nur einen Buchstaben als Symbol (WebKit-Fehler 256429, 23.12.2026).
+await copyFile(hier + 'symbole/apple-touch-icon.png', dist + 'apple-touch-icon.png')
 await copyFile(hier + 'schrift/Manrope-Lizenz.txt', dist + 'schrift/Manrope-Lizenz.txt')
 await copyFile(hier + 'app.webmanifest', dist + 'app.webmanifest')
 const html = (await readFile(hier + 'index.html', 'utf8')).replace('%APP%', appName).replace('%STIL%', stilName)

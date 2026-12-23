@@ -5,7 +5,7 @@ import {lastart,erfassen,pruefeLage,pruefeFolge} from './lastwechsel.mjs'
 import assert from 'node:assert/strict'
 import {MathUtils,Quaternion,Triangle,Vector3} from 'three'
 import {bewegungsapparat} from './achsen.mjs'
-import {armumfang,gliedmassen} from './querschnitt.mjs'
+import {armumfang,gliedmassen,fingerprobe,tragt} from './querschnitt.mjs'
 import {volumenprobe} from './volumentest.mjs'
 
 // Querschnitt absolut, im zeitlichen Verlauf und im Vergleich zur
@@ -41,6 +41,7 @@ export function konturprobe(haut,id,bericht={}){
   const lesen=bewegungsapparat(haut)
   const volumen=volumenprobe(haut),beginn=new Map()
   const abschnitte={L:gliedmassen(haut,'L'),R:gliedmassen(haut,'R')}
+  const kuppen={}
   const messung={L:armumfang(haut,'L'),R:armumfang(haut,'R')}
   const start=new Map(),achse=new Map(),ruhe=lesen(true)
   return (pose,t,richtung=1)=>{
@@ -52,7 +53,7 @@ export function konturprobe(haut,id,bericht={}){
     for(const teil of d.seiten){
       const {arm,s,seite}=teil
       const stuetz=['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||liegeAuflage.includes(pose)||pose==='liegestuetz'||pose==='vierfuss'||pose==='schere'&&s===richtung
-      const handauflage=stuetz||pose==='gang_baer'&&!baerschritt(t,s===richtung,true)||pose==='planke_diagonal'&&(s===-richtung||t===0)||pose==='stuetz_wippe'||['kobra_haende'].includes(pose)||(['sitz_fersen_weit','sitz_fersen_eng'].includes(pose)||['tisch_hub','rueck_lang'].includes(pose))||pose==='sitz_bizeps'||['bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)||(['plank_zug','brust_aufdrehen'].includes(pose)&&s===-richtung)
+      const handauflage=stuetz||pose==='planke_lang'||pose==='liege_fingerspitzen'||pose==='gang_baer'&&!baerschritt(t,s===richtung,true)||['planke_diagonal','planke_tippen'].includes(pose)&&(s===-richtung||t===0)||pose==='stuetz_wippe'||['kobra_haende'].includes(pose)||(['sitz_fersen_weit','sitz_fersen_eng'].includes(pose)||['tisch_hub','rueck_lang'].includes(pose))||pose==='sitz_bizeps'||['bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)||(['plank_zug','brust_aufdrehen'].includes(pose)&&s===-richtung)
       const {unterarm,handwurzel,kontakt}=messung[seite](arm,k,handauflage)
       const schluessel=pose+'/'+richtung+'/'+seite
       const wo=id+' · '+schluessel+' · '+t
@@ -88,6 +89,13 @@ export function konturprobe(haut,id,bericht={}){
         assert(Math.abs(delta)<.0054*k,ort+' · Kontursprung')
         if(i>1)assert(Math.abs(delta-handwurzel[i-1].innen+handwurzel[i-2].innen)<.00275*k,
           ort+' · Knick')
+      }
+      // Die Handfläche schwebt hier. Jede der fünf Kuppen muss selbst tragen.
+      if(pose==='planke_lang'||pose==='liege_fingerspitzen'){
+        const p=(kuppen[seite]??=fingerprobe(haut,seite))(k)
+        pruefeKuppen(p,k,wo)
+        assert(kontakt.finger>.00042*k*k,wo+' · Handauflage finger zu klein')
+        continue
       }
       for(const [teil,flaeche] of Object.entries(kontakt)){
         if(lastart(pose,t)==='flug')assert.equal(flaeche,0,wo+' · Restauflage '+teil)
@@ -241,6 +249,43 @@ export function stuetzabstand(punkte,mitte,wand=null){
   }))
 }
 
+
+// Unabhängige Sollbahn der Auflage. Eine wandernde Schuhspitze genügt
+// nicht als Nachweis, jeder Schuh braucht einen Kontakt an der Ferse.
+export function pruefeGleittuch(haut,sohlen,id,t,wo,alt){
+  const klein=id==='weiblich',obj=haut.parent.getObjectByName('Gleittuch')
+  assert(klein||id==='maennlich',wo+' · Figur für Gleitweg fehlt')
+  assert(obj?.isMesh&&obj.visible&&obj.parent===haut.parent,wo+' · Gleittuch fehlt')
+  assert(sohlen.size===2&&sohlen.has('foot_L')&&sohlen.has('foot_R'),wo+' · Fußkontakt fehlt')
+  assert(t===0||alt&&t>alt.t&&t-alt.t<=.050001,wo+' · Lücke in der Gleitfolge')
+  const u=Math.max(0,(100*t-51)/49),weg=(klein?.33988:.37074)*(10*u**3-15*u**4+6*u**5)
+  const z=(klein?.554:.610)+weg
+  const p=new Vector3(),q=new Vector3(),g=obj.geometry.attributes.position
+  obj.updateWorldMatrix(true,false)
+  assert(g.count===154,wo+' · Tuchfläche unvollständig')
+  for(let j=0;j<g.count;j++){
+    const x=(j%77-38)*.005,h=Math.abs(x)
+    const y=h>.187?.001:h>.182?.004:h>.177?.002:0
+    p.fromBufferAttribute(g,j).applyMatrix4(obj.matrixWorld)
+    assert(p.distanceTo(q.set(x,y,z+(j<77?-.2:.2)))<.000001,wo+' · Tuchposition')
+  }
+  for(const [name,{matrix}]of sohlen){
+    const schuh=haut.skeleton.getBoneByName(name).getObjectByName('Schuh'+name.at(-1))
+    const inv=matrix.clone().invert()
+    let ferse=false
+    schuh.traverse(m=>{
+      if(!m.isMesh)return
+      for(let j=0;j<m.geometry.attributes.position.count;j++){
+        m.getVertexPosition(j,p).applyMatrix4(m.matrixWorld)
+        if(p.y>.0041)continue
+        assert(Math.abs(p.x)<.175&&Math.abs(p.z-z)<.2,wo+' · außerhalb der Tuchfläche '+name)
+        if(p.y<.0002&&q.copy(p).applyMatrix4(inv).z<-.015)ferse=true
+      }
+    })
+    assert(ferse,wo+' · fehlende Fersenauflage '+name)
+  }
+  return {t,weg,dz:weg-(alt?.weg??0)}
+}
 export function bodenprobe(haut,id,protokoll=null){
   const handstand=new Map()
   const pruefeWand=wandprobe(haut)
@@ -373,6 +418,10 @@ export function bodenprobe(haut,id,protokoll=null){
       assert(sohlen.has('foot_'+(s===1?'R':'L')),wo+' · Standbein')
     }
     const key=pose+'/'+s
+    const gleiten=pose==='bruecke_tuch'
+    if(gleiten&&t===0)vorher.delete(key)
+    const tuch=gleiten?pruefeGleittuch(haut,sohlen,id,t,wo,vorher.get(key)?.tuch):null
+    if(tuch)sohlen.tuch=tuch
     for(const [name,{ort,matrix}] of sohlen){
       const alt=vorher.get(key)?.get(name)
       if(!alt)continue
@@ -380,7 +429,15 @@ export function bodenprobe(haut,id,protokoll=null){
       // Drehpol ein. Ihre mittlere Verschiebung misst das Rutschen.
       const vor=alt.ort.clone().applyMatrix4(alt.matrix.clone().invert()).applyMatrix4(matrix).sub(alt.ort)
       const nach=ort.clone().applyMatrix4(matrix.clone().invert()).applyMatrix4(alt.matrix).sub(ort)
-      const weg=vor.sub(nach).multiplyScalar(.5).setY(0).length()
+      const relativ=vor.sub(nach).multiplyScalar(.5).setY(0)
+      if(tuch){
+        assert(Math.abs(relativ.x)<.00001,wo+' · seitlicher Fersenversatz '+name)
+        relativ.z-=tuch.dz
+        const summe=(alt.rutschen??0)+relativ.length()
+        assert(relativ.length()<.003&&summe<.003,wo+' · Ferse rutscht auf dem Tuch '+name+' · '+summe)
+        sohlen.get(name).rutschen=summe
+      }
+      const weg=relativ.length()
       if(meldung)meldung(wo,name,weg,reserve)
       else assert(weg<.003,wo+' · rutschende Sohle '+name+' · '+weg)
     }
@@ -396,7 +453,8 @@ export function bodenprobe(haut,id,protokoll=null){
       }
       return new Set(sohlen.keys())
     }
-    if(pose==='planke_diagonal'||pose==='planke_wechsel')return new Set(sohlen.keys())
+    if(pose==='kh_becken_frosch')froschkontakt(haut,sohlen,wo)
+    if(['planche_vor','kh_becken_ein','kh_becken_paar','kh_becken_quer','kh_becken_frosch'].includes(pose)||gleiten||seitarm.includes(pose)||pose==='boden_ueberkopf'||pose==='planke_lang'||pose==='liege_fingerspitzen'||pose==='planke_tippen'||pose==='planke_diagonal'||pose==='planke_wechsel')return new Set(sohlen.keys())
     if(wand)return {...wand,reserve}
   }
 }
@@ -405,9 +463,10 @@ export function bodenprobe(haut,id,protokoll=null){
 // Die von standreserve ermittelten Sohlenkontakte müssen zugleich vorliegen.
 // Handauflage im Liegestütz. Bei Lastwechseln gilt der jeweilige Phasentest.
 // Bei den Bodenübungen trägt der Körper zusätzlich zu den Füßen.
-export const liegeAuflage=['liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck']
-export const lageAuflage=['bauch_schaukel','bauch_waage','superman_hub','schwimmen','kh_kaefer','bein_twist','hohl_schaukeln','kaefer_halb','hohl_halten','kobra_haende','rueck_ell','tisch_hub','rueck_lang','sitz_fersen_eng','klappe_seit','klappe_knie','klappe_lang','sitz_fersen_weit','crunch_querbein','aufsetzen_frei','crunch_handdruck','bein_doppelt','crunch_beinwechsel','crunch_graetsche','becken_lift_l','becken_roll','kh_strecken_boden','kh_strecken_ein','kh_crunch_brust','kh_frontal_boden','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_presse_sitz','kh_presse_knie','fahrrad_ruecken','handkreise','daumen_hoch','bruecke_standbein','kh_boden_presse','kh_bruecke_presse','kh_boden_fliegend','strandschere','tischlage']
-export const vierAuflage=['gang_baer','planke_wechsel','planke_beinhub','planke_diagonal','planke_anheben','stuetz_wippe','plank_zug','bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','diagonale_kontakt','hund_hoch','brust_aufdrehen']
+export const liegeAuflage=['planche_vor','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck']
+export const lageAuflage=['kh_becken_ein','kh_becken_paar','kh_becken_quer','kh_becken_frosch','bruecke_tuch','boden_ueberkopf','bauch_schaukel','bauch_waage','superman_hub','schwimmen','kh_kaefer','bein_twist','hohl_schaukeln','kaefer_halb','hohl_halten','kobra_haende','rueck_ell','tisch_hub','rueck_lang','sitz_fersen_eng','klappe_seit','klappe_knie','klappe_lang','sitz_fersen_weit','crunch_querbein','aufsetzen_frei','crunch_handdruck','bein_doppelt','crunch_beinwechsel','crunch_graetsche','becken_lift_l','becken_roll','kh_strecken_boden','kh_strecken_ein','kh_crunch_brust','kh_frontal_boden','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_presse_sitz','kh_presse_knie','fahrrad_ruecken','handkreise','daumen_hoch','bruecke_standbein','kh_boden_presse','kh_bruecke_presse','kh_boden_fliegend','strandschere','tischlage']
+const seitarm=['seite_hantel_bogen','seite_hantel_huefte','seite_beckenhub','seite_halten']
+export const vierAuflage=[...seitarm,'planke_lang','liege_fingerspitzen','gang_baer','planke_wechsel','planke_beinhub','planke_tippen','planke_diagonal','planke_anheben','stuetz_wippe','plank_zug','bergwechsel','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','diagonale_kontakt','hund_hoch','brust_aufdrehen']
 const halbknie=['kh_windknie','kh_presse_halb','kniestand_vor','kniestand_federn','wade_knie','kh_wade_knie']
 const knieseite=(pose,s)=>(pose==='kh_windknie'||pose==='wade_knie'||pose==='kh_wade_knie')?-s:s
 // Drei Auflagen im Halbkniestand. Die Schuhe werden separat in
@@ -463,6 +522,10 @@ function pruefeStuetzorte(haut,d,pose,s,t,sohlen,wo){
     if(pose==='gang_baer'&&!baerschritt(t,akt,true)||zwei||['plank_zug','brust_aufdrehen'].includes(pose)&&!akt){
       punkt('Hand',teil.arm.W,.190,pose==='knoechel_stuetz'?/^finger/:/^(wrist|finger)/)
     }
+    if(seitarm.includes(pose)&&!akt){
+      punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
+      assert(sohlen.size===1&&sohlen.has('foot_'+teil.seite),wo+' · seitliche Fußkante fehlt')
+    }
     if(pose==='stuetz_wippe'){
       punkt('Hand',teil.arm.W,.190,/^(wrist|finger)/)
       assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
@@ -470,6 +533,14 @@ function pruefeStuetzorte(haut,d,pose,s,t,sohlen,wo){
     if(pose==='planke_anheben'){
       punkt('Unterarm',teil.arm.E,.115,/^lowerarm/)
       if(t===0)punkt('Knie',teil.bein.K,.119,/^(lowerleg|upperleg)/)
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_lang'||pose==='liege_fingerspitzen'){
+      for(let j=1;j<=5;j++)punkt('Kuppe '+j,teil.arm.W,.205,new RegExp('^finger'+j+'-3_'))
+      assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
+    }
+    if(pose==='planke_tippen'){
+      if(!akt||t===0)punkt('Hand',teil.arm.W,.190,/^(wrist|finger)/)
       assert(sohlen.has('foot_'+teil.seite),wo+' · Vorfuß fehlt '+teil.seite)
     }
     if(pose==='planke_diagonal'){
@@ -593,4 +664,39 @@ function langsitzpunkte(haut,d,t,sohlen,wo){
 function baerschritt(t,aktiv,hand){
   const [a,b]=hand?(aktiv?[.05,.245]:[.51,.705]):(aktiv?[.73,.94]:[.27,.475])
   return t>a&&t<b
+}
+
+// Beim Frog Pump liegen die Sohlen einander gegenüber, beide äußeren
+// Schuhkanten tragen auf der Matte. Die nächsten Punkte müssen im
+// selben Höhen- und Längsbereich der beiden Sohlen liegen.
+export function froschkontakt(haut,sohlen,wo){
+ const ab=[]
+ for(const s of [1,-1]){
+   const seite=s===1?'L':'R',fuss=haut.skeleton.getBoneByName('foot_'+seite)
+   const ort=sohlen.get(fuss.name)?.ort
+   assert(ort&&ort.y>=-.00001&&ort.y<.0002,wo+' · seitlicher Auftritt fehlt')
+   const aussen=ort.clone().applyMatrix4(fuss.matrixWorld.clone().invert()).x*s
+   assert(aussen>.025,wo+' · Außenkante fehlt')
+   const p=new Vector3(),reihe=[]
+   fuss.getObjectByName('Schuh'+seite).traverse(o=>{
+     if(!o.isMesh)return
+     for(let j=0;j<o.geometry.attributes.position.count;j++){
+       o.getVertexPosition(j,p).applyMatrix4(o.matrixWorld)
+       assert(p.x*s>=0,wo+' · Sohlen überschneiden die Mitte')
+       if(p.x*s<=.001)reihe.push(p.clone())
+     }
+   })
+   assert(reihe.length,wo+' · Sohle zu weit von der Mitte')
+   ab.push(reihe)
+ }
+ let d=Infinity
+ for(const a of ab[0])for(const b of ab[1])d=Math.min(d,a.distanceTo(b))
+ assert(d<=.001,wo+' · Sohlen zu weit auseinander')
+ return d
+}
+
+export function pruefeKuppen(p,k,wo){
+  assert(p.tief[0]>=.005&&p.fremd>.001,wo+' · Handballen oder Mittelglied liegt auf')
+  for(let j=1;j<=5;j++)assert(tragt(p,j),wo+' · Kuppendruck fehlt '+j)
+  assert(p.gesamt>.00042*k*k,wo+' · Fläche der Fingerkuppen zu klein')
 }

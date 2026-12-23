@@ -183,7 +183,7 @@ Voreingestellt siehst du, was mit deinen Geräten geht. Der Stern macht eine Üb
 - **Deine Notiz** steht bei dieser Übung in jeder Einheit.
 - **Für mich ausblenden** nimmt sie aus den Vorschlägen, zur Wahl nur diese Ausführung oder die ganze Grundübung. Zurück holst du sie unter **Mehr → Ausgeblendete Übungen**.
 
-**3D-Ansicht:** Für 370 Übungen zeigt eine Figur (Mann oder Frau) die Bewegung. Zieh, um sie zu drehen. Die Zeitleiste zeigt die Phasen und wann du ein- und ausatmest; tippst du im Ablauf auf eine Phase, springt sie dorthin. Unter **⋯** wählst du Blickwinkel, Tempo und Figur. Beim Latzug wählst du darüber den Griff.
+**3D-Ansicht:** Für 370 Übungen zeigt eine Figur (Mann oder Frau) die Bewegung. Mit der Maus ziehst du, um sie zu drehen. Auf dem Handy scrollst du einfach darüber hinweg; ein Doppeltipp gibt Drehen und Zoomen frei, **Fertig** oder ein zweiter Doppeltipp beendet es. Die Zeitleiste zeigt die Phasen und wann du ein- und ausatmest; tippst du im Ablauf auf eine Phase, springt sie dorthin. Unter **⋯** wählst du Blickwinkel, Tempo und Figur. Beim Latzug wählst du darüber den Griff.
 
 ## Eigene Übungen
 

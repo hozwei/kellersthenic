@@ -7,6 +7,20 @@ import { umgebung } from './hilfe.js'
 
 const dist = new URL('../web/dist/', import.meta.url)
 
+test('Symbol der installierten App: iOS findet ein PNG, das Manifest nennt kein SVG', async (t) => {
+  const u = await umgebung()
+  t.after(() => u.ende())
+  const manifest = JSON.parse(await readFile(new URL('app.webmanifest', dist), 'utf8')), seite = await readFile(new URL('index.html', dist), 'utf8')
+  // Mit einem SVG im Manifest zeichnet iOS statt des Symbols nur einen Buchstaben (WebKit-Fehler 256429)
+  assert.ok(manifest.icons.length >= 3 && manifest.icons.every(i => i.type === 'image/png'), JSON.stringify(manifest.icons))
+  const bilder = [...manifest.icons.map(i => [i.src, Number(i.sizes.split('x')[0])]), [seite.match(/rel="apple-touch-icon" href="([^"]+)"/)[1], 180], ['/apple-touch-icon.png', 180]]
+  for (const [url, breite] of bilder) {
+    const r = await u.app.inject({ method: 'GET', url })
+    assert.equal(r.statusCode, 200, url); assert.equal(r.headers['content-type'], 'image/png', url)
+    assert.deepEqual([r.rawPayload.readUInt32BE(16), r.rawPayload.readUInt32BE(20)], [breite, breite], url)
+  }
+})
+
 test('App-Dateien: Brotli oder gzip, wenn der Browser es annimmt, sonst ungepackt; der Inhalt ist derselbe', async (t) => {
   const u = await umgebung()
   t.after(() => u.ende())

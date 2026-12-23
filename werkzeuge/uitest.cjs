@@ -95,6 +95,30 @@ const api = huelle(async (sitzung, methode, pfad, daten) => {
       await hoehe('Muskelkarte offen')
       await bild('eingebettet-karte')
 
+      // Finger: Wischen über die Szene scrollt die Seite, erst ein Doppeltipp gibt das Drehen frei, „Fertig“ beendet es. Echte Wischgesten
+      // gibt es nur in Chromium (CDP); in WebKit zählen Doppeltipp und die Vorgabe an den Browser (touch-action).
+      if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+        await page.evaluate(() => document.querySelector('iframe').scrollIntoView({ block: 'start' }))
+        const ort = async (sel) => { const r = await page.evaluate(() => { const i = document.querySelector('iframe').getBoundingClientRect(); return [i.left, i.top] }), b = await f.evaluate(s => { const q = document.querySelector(s).getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2] }, sel); return [r[0] + b[0], r[1] + b[1]] }
+        const stand = () => f.evaluate(() => ({ frei: freigegeben, finger: document.querySelector('canvas').style.touchAction, fertig: !document.querySelector('#freiEnde').hidden, blick: kamera.position.toArray().map(x => x.toFixed(3)).join() }))
+        const doppel = async () => { const [x, y] = await ort('canvas'); await page.touchscreen.tap(x, y); await page.waitForTimeout(90); await page.touchscreen.tap(x, y); await page.waitForTimeout(120) }
+        const cdp = engine === 'chromium' ? await ctx.newCDPSession(page) : null
+        const wischen = async () => { const [x, y] = await ort('canvas'); await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(x), y: Math.round(y), yDistance: -160, gestureSourceType: 'touch', speed: 700 }); await page.waitForTimeout(250) }
+        const [a, la] = [await stand(), await lage()]
+        if (cdp) await wischen()
+        const [b, lb] = [await stand(), await lage()]
+        pruefe(name + ': Wischen über die Szene scrollt die Seite und dreht nicht', !a.frei && a.finger === 'pan-y' && a.blick === b.blick && (!cdp || lb.rolle > la.rolle + 80), [a, b, la, lb])
+        await page.evaluate(() => document.querySelector('iframe').scrollIntoView({ block: 'start' }))
+        const [x, y] = await ort('canvas'); await page.touchscreen.tap(x, y); await page.waitForTimeout(600)
+        const einzeln = await stand(); await doppel(); const c = await stand(), lc = await lage(); await bild('freigegeben')
+        if (cdp) await wischen()
+        const [d, ld] = [await stand(), await lage()]
+        pruefe(name + ': Doppeltipp gibt das Drehen frei, ein einzelner Tipp nicht', !einzeln.frei && c.frei && c.fertig && c.finger === 'none' && (!cdp || (d.blick !== c.blick && ld.rolle === lc.rolle)), [einzeln, c, d, lc, ld])
+        const [fx, fy] = await ort('#freiEnde'); await page.touchscreen.tap(fx, fy); await page.waitForTimeout(150); const e = await stand()
+        await doppel(); await doppel(); const g = await stand()
+        pruefe(name + ': „Fertig“ oder ein zweiter Doppeltipp beendet es, der Blick bleibt', !e.frei && !e.fertig && e.blick === d.blick && !g.frei, [e, g])
+      }
+
       // Ein anderer Griff in der Ansicht wechselt auf die Seite seiner Ausführung (UEB-000295), ohne zu scrollen
       const seite = (kennung, griff) => eintritt(([k, g]) => location.hash === '#uebung/' + k && document.querySelector('main h1').textContent.includes(g), [kennung, griff], 30000)
       await page.evaluate(() => document.querySelector('main.seite').scrollTo(0, 80))

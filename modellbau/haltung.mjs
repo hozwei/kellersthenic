@@ -7,7 +7,7 @@ import {mobilitaet} from './mobilitaet.mjs'
 import {schulterguertel} from './achsen.mjs'
 import {vorgabe} from './zugwege.mjs'
 import {handstellung} from './finger.mjs'
-import {Vector3,Matrix4,Quaternion,MathUtils} from 'three'
+import {Vector3,Matrix4,Quaternion,MathUtils,Mesh,PlaneGeometry,Float32BufferAttribute,MeshStandardMaterial,DoubleSide} from 'three'
 import {armbeuge,oberflaeche} from './beuge.mjs'
 
 const v=(...a)=>new Vector3(...a),q=()=>new Quaternion()
@@ -88,7 +88,36 @@ export function koerperbindung(haut,klein){
 // damit selbst nach vielen Wechseln keine Formabweichung aufsummiert wird.
 export function haltungen(haut,klein){
   let zeichen
+
+  // Gefaltetes Tuch, Oberseite bündig mit der Unterlage des Rumpfs.
+  // Nur die seitlichen Säume liegen oberhalb der belasteten Fläche.
+  let tuch
+  function gleitflaeche(id,t){
+    if(id!=='bruecke_tuch'){
+      if(tuch?.parent)tuch.removeFromParent()
+      return
+    }
+    if(!tuch){
+      const g=new PlaneGeometry(.38,.4,76,1)
+      g.rotateX(-Math.PI/2)
+      const p=g.attributes.position,farben=[]
+      for(let j=0;j<p.count;j++){
+        const x=Math.abs(p.getX(j))
+        p.setY(j,x>.187?.001:x>.182?.004:x>.177?.002:0)
+        farben.push(...(x>.158&&x<.168?[.61,.83,.80]:x>.177?[.018,.19,.23]:[.033,.36,.41]))
+      }
+      g.setAttribute('color',new Float32BufferAttribute(farben,3))
+      g.computeVertexNormals()
+      tuch=new Mesh(g,new MeshStandardMaterial({vertexColors:true,roughness:1,side:DoubleSide}))
+      tuch.name='Gleittuch'
+    }
+    if(!tuch.parent)haut.parent.add(tuch)
+    const u=MathUtils.clamp((t-.51)/.49,0,1)
+    tuch.position.z=(klein?.554:.610)+(klein?.33988:.37074)*u**3*(10+u*(6*u-15))
+    tuch.updateWorldMatrix(true,false)
+  }
   function hinweis(id,t){
+    gleitflaeche(id,t)
     if(id!=='einbein_ruhe'){
       if(zeichen?.parent)zeichen.removeFromParent()
       return

@@ -532,7 +532,7 @@ function* freiePosen(haut,id,naht,teil={}){
       assert(g.normal.array.every(Number.isFinite),ort+' · Normalen')
       if(['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||liegeAuflage.includes(pose)||pose==='sitz_bizeps'||lageAuflage.includes(pose)||vierAuflage.includes(pose)||['hueftbruecke','crunch','crunch_fersen','liegestuetz','vierfuss','schere','graetsche'].includes(pose)){
         const gewicht=stellung.boden.filter(o=>o.beruehrt)
-        if(pose==='hueftbruecke'||pose==='crunch'&&i===0||['tischlage','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_boden_presse','kh_boden_fliegend','kh_bruecke_presse','bruecke_standbein'].includes(pose)){
+        if(pose==='hueftbruecke'||pose==='crunch'&&i===0||['kh_becken_ein','kh_becken_paar','kh_becken_quer','kh_becken_frosch','bruecke_tuch','boden_ueberkopf','tischlage','kh_blatt_boden','kh_boden_ein','kh_balance_boden','kh_bruecke_ein','kh_boden_presse','kh_boden_fliegend','kh_bruecke_presse','bruecke_standbein'].includes(pose)){
           const kopf=haut.skeleton.getBoneByName('head').getObjectByName('Kopfdetails').children.find(o=>o.isMesh)
           const punkt=new Vector3()
           let abstand=Infinity

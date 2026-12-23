@@ -185,7 +185,7 @@ By default you see what works with your equipment. The star makes an exercise a 
 - „Deine Notiz“ (your note) is shown with this exercise in every session.
 - „Für mich ausblenden“ (hide for me) takes it out of the suggestions, either only this variant or the whole basic exercise. You bring it back under „Mehr → Ausgeblendete Übungen“ (more, hidden exercises).
 
-**3D view:** for 370 exercises a figure (man or woman) shows the movement. Drag to turn it. The timeline shows the phases and when to breathe in and out; tapping a phase in the description jumps to it. Under „⋯“ you choose view, speed and figure. For the lat pulldown you choose the grip above it.
+**3D view:** for 370 exercises a figure (man or woman) shows the movement. With a mouse, drag to turn it. On a phone you simply scroll past it; a double tap unlocks turning and zooming, „Fertig“ (done) or another double tap ends it. The timeline shows the phases and when to breathe in and out; tapping a phase in the description jumps to it. Under „⋯“ you choose view, speed and figure. For the lat pulldown you choose the grip above it.
 
 ## Custom exercises
 

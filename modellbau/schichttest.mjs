@@ -77,8 +77,8 @@ export function pruefePolster(haut,id,pose='latzug',seite=1){
   const wo=id+' · '+pose+' · Unterhaut'
   assert(lage?.normalized&&lage.itemSize===4&&lage.count===count,wo+' fehlt')
   const namen=haut.skeleton.bones.map(b=>b.name)
-  const einzeln=['planke_diagonal','plank_zug','brust_aufdrehen'].includes(pose)
-  const beide=['stuetz_wippe','handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||['sitz_bizeps','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose)||['bergwechsel','gang_baer','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)
+  const einzeln=['planke_tippen','planke_diagonal','plank_zug','brust_aufdrehen'].includes(pose)
+  const beide=['planke_lang','liege_fingerspitzen','stuetz_wippe','handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||['sitz_bizeps','planche_vor','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose)||['bergwechsel','gang_baer','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)
   const akt=(einzeln?-seite:seite)===1?'L':'R'
   const teile=namen.map(name=>({
     arm:/^(upperarm|lowerarm|wrist|finger)/.test(name),
