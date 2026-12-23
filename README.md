@@ -6,8 +6,8 @@ Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause
 
 <p align="center">
   <img src="docs/bilder/heute.png" width="24%" alt="Seite „Heute“: Wie viel Zeit hast du? Gewählt sind 30 Minuten im Keller, darunter die letzten 14 Tage.">
-  <img src="docs/bilder/vorschlag.png" width="24%" alt="Vorschlag des Coachs: 29 Minuten mit drei Übungen, bei einer ein freiwilliger nächster Schritt.">
-  <img src="docs/bilder/einheit.png" width="24%" alt="Laufende Einheit: Rumänisches Kreuzheben, Satz 2 von 3 mit 9 Wiederholungen und 16 kg.">
+  <img src="docs/bilder/vorschlag.png" width="24%" alt="Vorschlag des Coachs: 30 Minuten mit vier Übungen, die erste für das Unterziel Klimmzug, bei einer ein freiwilliger nächster Schritt.">
+  <img src="docs/bilder/einheit.png" width="24%" alt="Laufende Einheit: Rumänisches Kreuzheben, Satz 2 von 2 mit 9 Wiederholungen und 16 kg.">
   <img src="docs/bilder/uebung-3d.png" width="24%" alt="Übungsseite Latzug sitzend: 3D-Figur von schräg hinten an Griff und Bank, der Latissimus ist rot markiert.">
 </p>
 
@@ -15,7 +15,7 @@ Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause
 
 - **Vorschlag für heute:** Der Coach richtet sich nach deinen Zielen, Geräten und Terminen und nach dem, was du zuletzt geschafft hast. Er begründet seine Wahl; mehr Gewicht oder Wiederholungen sind immer ein Angebot.
 - **Einheit Schritt für Schritt:** ein Satz nach dem anderen, Pause mit Uhr, Halteübungen mit Signal. Übungen lassen sich tauschen, auslassen und verschieben.
-- **Weg zur Zielübung:** Wähle zum Beispiel den Klimmzug, und der Coach übt die Vorstufen mit dir.
+- **Unterziele:** Nimm dir neben dem Hauptziel etwas Bestimmtes vor, zum Beispiel zehn Klimmzüge am Stück oder eine Human Flag, und der Coach übt die Schritte dorthin mit dir.
 - **Katalog mit über 1.200 Ausführungen,** gefiltert nach deinen Geräten. Jede hat eine Anleitung und eine fachliche Prüfung mit Belegen, Dosierung und Sicherheitshinweisen.
 - **3D-Ansicht** für 370 Übungen, mit den Geräten im gleichen Maßstab, Atemhinweisen und den beteiligten Muskeln.
 - **Bouldern und andere Aktivitäten:** Du trägst sie ein, der Coach hält davor und danach frei, was du brauchst.
@@ -26,13 +26,13 @@ Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause
 - **Schnittstelle** für andere Apps, zum Beispiel für Ernährung und Gesundheit (ab Werk aus).
 
 <p align="center">
-  <img src="docs/bilder/pause.png" width="24%" alt="Pause nach Satz 2: Die Uhr zeigt 1:22 von 2:00 Minuten, darunter die erledigten Sätze.">
   <img src="docs/bilder/fortschritt.png" width="24%" alt="Seite „Fortschritt“: 87 Minuten in dieser Woche, trainierte Körperbereiche und Entwicklung je Übung.">
-  <img src="docs/bilder/zieluebung.png" width="24%" alt="Weg zum Klimmzug: Latzug geschafft, negativer Klimmzug jetzt dran, Klimmzug kommt später.">
   <img src="docs/bilder/training.png" width="24%" alt="Seite „Training“: eine eigene Einheit und der Monat mit Trainings- und Bouldertagen.">
+  <img src="docs/bilder/unterziel-neu.png" width="24%" alt="Neues Unterziel: „Ich will 5 s Human Flag je Seite halten“, darunter die Zahl zum Einstellen und bekannte Fertigkeiten.">
+  <img src="docs/bilder/unterziel.png" width="24%" alt="Unterziel „10 × Klimmzug“: ein Berg mit drei Routen zum Gipfel, 2 von 6 Schritten sind geschafft.">
 </p>
 <p align="center">
-  <img src="docs/bilder/rechner.png" width="98%" alt="Dieselbe App am Rechner: links die Frage nach der Zeit, rechts die letzten 14 Tage und die letzten Einheiten.">
+  <img src="docs/bilder/rechner.png" width="98%" alt="Dieselbe App am Rechner: links die Frage nach der Zeit, rechts die Woche, die letzten Einheiten und das Unterziel.">
 </p>
 
 Die Oberfläche ist auf Deutsch. Weitere Sprachen lassen sich ohne Änderung am Code ergänzen ([Anleitung](docs/de/sprache.md)).

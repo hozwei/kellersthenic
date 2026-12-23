@@ -123,7 +123,9 @@ export async function uebungTauschen(eu, x, angefangen) {
   const verworfen = [...new Set([...(heute.verworfen || []), ...(eu.daten.uebung_id ? [eu.daten.uebung_id] : [])])].slice(-20)
   const neu = { uebung_quelle: x.uebung_quelle, uebung_id: x.uebung_id ?? null, uebung_version: null, name: x.name.slice(0, 120), soll: x.soll || {} }
   if (x.uebung_quelle === 'katalog') laden([x.uebung_id])
-  if (!angefangen) { await aendern('einheit_uebung', eu.id, { ...neu, heute: { ...heute, verworfen } }); return eu.id }
+  // Der Ersatz gehört nicht zum Weg des Unterziels: Die Marke bleibt bei der getauschten.
+  const { unterziel: _, probe: __, ...rest } = heute
+  if (!angefangen) { await aendern('einheit_uebung', eu.id, { ...neu, heute: { ...rest, verworfen } }); return eu.id }
   await aendern('einheit_uebung', eu.id, { heute: { ...heute, ausgelassen: true } })
   for (const y of (await alle('einheit_uebung')).filter(z => z.daten.einheit_id === eu.daten.einheit_id && z.daten.reihenfolge > eu.daten.reihenfolge)) await aendern('einheit_uebung', y.id, { reihenfolge: Math.min(1000, y.daten.reihenfolge + 1) })
   const id = uuid7()

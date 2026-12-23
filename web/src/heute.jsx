@@ -17,13 +17,15 @@ import { beschwerdenGeklaert, heuteAendern, heuteStand, useAlltag, useWunschstan
 import { minutenLesen, minutenMerken } from './tagespruefung.js'
 import { ansichtDa } from './doppeltipp.js'
 import { abgelaufen, auflagenBestaetigen, boulderMelden, gezeigtMerken, heuteBeschwerden, heuteFrei, offeneHeute, profilFelder, vorschlagHolen, vorschlagStarten, wahlVon } from './coach-plan.js'
-import { amTagWort, datumText, grundText, heuteDatum, jetztIso, schritteText, sollText, stufeText, tagLang, tagVon, tagWort, wochentag, zeitText, zielName, zone } from './worte.js'
+import { amTagWort, datumText, eignungText, grundText, heuteDatum, jetztIso, schritteText, sollText, stufeText, tagLang, tagVon, tagWort, wochentag, zeitText, zielName, zone } from './worte.js'
 import { bandAb, bereicheText, einheitText, useBouldern, useTage } from './tage.js'
 import { AndersBlatt, ZEIT_MAX, ZEIT_MIN, ZeitBlatt, angabenText } from './heute-blaetter.jsx'
 import { LaufendeEinheit, laeuftNoch } from './einheit-stand.jsx'
 import { abgleichen } from './abgleich.js'
 import { SporttagBlatt } from './sporttage.jsx'
 import { ortFuer, ortLesen, ortMerken } from './ort.js'
+import { UnterzielZeile } from './unterziel.jsx'
+import { markeText, bisherText, useUnterziele } from './unterziel-daten.js'
 import { ZIELARTEN, boulderTag, datumPlus } from '../../gemeinsam/coach/index.js'
 import { ALLTAGSHILFEN, anfrageErneut } from '../../gemeinsam/coach/alltag.js'
 import { GRUNDTEST_MINUTEN, einstiegOffen } from '../../gemeinsam/coach/tests.js'
@@ -166,6 +168,7 @@ function Rueckblick({ vergessen, wunsch }) {
   // Am Rechner steht der Grundtest unter „Zum Kennenlernen“.
   const wenig = letzte.length < 3, ziel = (ziele || []).filter(z => z.daten.aktiv).sort((a, b) => a.daten.rang - b.daten.rang)[0]?.daten
   return <div class="weiteres">
+    {!breit && <UnterzielZeile />}
     {(vergessen || (test && !breit)) && <ul class="posten">
       {vergessen && <Posten href={'#einheit/' + vergessen.id + '/ende'} titel={t('heute.vergessen')} zusatz={t('heute.vergessen_text', { zeit: zeitText(vergessen.daten.begonnen_am) })} vorn={<Symbol name="achtung" />} data-vergessen />}
       {test && !breit && <Posten href="#test" titel={t('heute.test')} zusatz={t('heute.test_text', { minuten: GRUNDTEST_MINUTEN })} />}</ul>}
@@ -178,7 +181,7 @@ function Rueckblick({ vergessen, wunsch }) {
     {breit && <div class="spalten">
       <div>{letzte.length > 0 && <Abschnitt titel={t('heute.letzte')}><Tagebuch einheiten={letzte.slice(0, wenig ? 2 : 5)} /><ul class="posten"><Posten href="#training" titel={t('heute.alle_einheiten')} /></ul></Abschnitt>}
         {wenig && <Kennenlernen test={test} />}</div>
-      <div><Weg ziel={ziel} n={tage.einheiten.length} />{bouldert && <NaechsterTermin sport={sport} />}{wenig ? <Anfangen /> : <Koerperbereiche oeffnen={setBlatt} />}</div></div>}
+      <div><Weg ziel={ziel} n={tage.einheiten.length} /><UnterzielZeile />{bouldert && <NaechsterTermin sport={sport} />}{wenig ? <Anfangen /> : <Koerperbereiche oeffnen={setBlatt} />}</div></div>}
     {blatt}
     {sport && <TagBlaetter blatt={tagBlatt} setBlatt={setTagBlatt} tage={tage} sport={sport} bouldert={bouldert} />}
   </div>
@@ -227,6 +230,8 @@ const artVon = (b) => (b.neubeginn ? 'neubeginn' : b.art)
 const Kennung = ({ b }) => <b class={'kennung' + (artVon(b) === 'kennenlernen' ? ' kennung-neu' : '')}>{t('coach.blockart.' + artVon(b))}</b>
 const blockSoll = (b) => (b.soll.last_kg == null && b.soll.last_ab == null && b.zuletzt_kg != null ? sollText(b.soll) + ' · ' + t('heute.zuletzt_kg', { n: String(b.zuletzt_kg).replace('.', ',') }) : sollText(b.soll))
 
+/** Wechsel des Unterziels, für den zuletzt neu geplant wurde. Außerhalb der Ansicht: Jede neue Entscheidung baut sie neu auf. */
+let letzterWechsel = null
 function Vorschlag({ e, ich, ix, ziele, planen, laeuft, fehler }) {
   const d = e.daten.daten, u = d.einheit
   const [wahl, setWahl] = useState({})
@@ -250,6 +255,9 @@ function Vorschlag({ e, ich, ix, ziele, planen, laeuft, fehler }) {
       melden(t('heute.kenne_ich_ok', { name: b.name }), async () => { await zustandSchreiben(k, { ab, aus: true }); if ((await offeneHeute()).length) await neu() })
     })
   }
+  // Ein anderes Unterziel ist aktiv (hier oder auf einem anderen Gerät): sofort neu planen, je Wechsel einmal.
+  const uz = useUnterziele(), aktiv = uz ? uz.aktiv?.id ?? null : undefined, geplant = d.unterziel?.id ?? null
+  useEffect(() => { const w = geplant + '>' + aktiv; if (aktiv === geplant) letzterWechsel = null; if (aktiv !== undefined && aktiv !== geplant && letzterWechsel !== w) { letzterWechsel = w; neu() } }, [aktiv, geplant])
   const auflagen = Object.entries(d.fehlende_auflagen || {})
   return <Seite titel={t('coach.art.VORSCHLAG')} rechts={tagLang(heuteDatum())}>
     <Buehne berge={{ h: 170, k: .56 }} klasse="buehne-knapp">
@@ -263,6 +271,7 @@ function Vorschlag({ e, ich, ix, ziele, planen, laeuft, fehler }) {
       <ol class="route">{u.uebungen.map((b, i) => <Halt key={b.uebung_id} marke={i + 1} titel={<a href={'#uebung/' + b.uebung_id}>{b.name}</a>} data-uebung={b.uebung_id}>
         <p>{fest(blockSoll(b))}{fest(' · ')}<Kennung b={b} />{b.kennbar && <> <button type="button" class="textknopf" data-kenne={b.uebung_id} aria-label={t('heute.kenne_ich_was', { name: b.name })} onClick={() => kenneIch(b)}>{t('heute.kenne_ich')}</button></>}</p>
         {b.zielweg && <p class="folge">{b.zielweg.fehlt ? <a class="textknopf" href={'#ziele/' + b.zielweg.ziel}>{t('heute.weg.fehlt', { name: b.zielweg.name })}</a> : b.zielweg.uebung_id === b.uebung_id ? t('heute.weg.ziel') : t('heute.weg.unterwegs', { name: b.zielweg.name })}</p>}
+        {b.unterziel && <FuerUnterziel x={b.unterziel} />}
         {b.angebot && <Schritt b={b} wahl={wahlVon(b, wahl)} setzen={w => setWahl({ ...wahl, [b.uebung_id]: w })} />}</Halt>)}</ol>
       {d.anfrage?.minuten - u.minuten > 10 && <p class="leise">{t('heute.mehr_nicht')}</p>}
       {d.zwischen && <p class="leise">{t('alltag.zwischen.text', { tag: datumText(d.zwischen.tag), termin: datumText(d.zwischen.termin) })}</p>}
@@ -279,6 +288,11 @@ function Vorschlag({ e, ich, ix, ziele, planen, laeuft, fehler }) {
     {blatt === 'warum' && <Warum d={d} ziele={ziele} zu={() => setBlatt(null)} />}
     {blatt === 'auflagen' && <Auflagen ich={ich} auflagen={auflagen} neu={neu} zu={() => setBlatt(null)} />}
   </Seite>
+}
+/** Wozu ein Block dem Unterziel dient: Strang, Marke und bisher Bestes; bei einem Prüfsatz, was heute zu versuchen ist. */
+function FuerUnterziel({ x }) {
+  const ziel = '#ziele/u-' + x.id, marke = x.kriterium ? markeText(x.kriterium) : ''
+  return <p class="folge" data-unterziel-block={x.strang}><a class="textknopf" href={ziel}>{x.name}</a>{fest(' · ')}{fest(x.fehlt ? t('unterziel.block_fehlt') : x.probe ? t('unterziel.block_probe', { marke }) : x.erhalten ? t('unterziel.block_erhalten') : [marke && t('unterziel.block_marke', { marke }), x.kriterium && x.best ? bisherText(x.kriterium, { satz: x.best }) : ''].filter(Boolean).join(', ') || t('unterziel.block_schritt', { n: x.schritt, von: x.von }))}</p>
 }
 /** Freiwilliger nächster Schritt: eine Wiederholung oder wenige Sekunden mehr, bei Lasten auch das nächste Gewicht. */
 function Schritt({ b, wahl, setzen }) {
@@ -310,7 +324,7 @@ function Warum({ d, ziele, zu }) {
   // Übungen mit demselben Grund stehen zusammen: Der Satz steht einmal darüber, nicht unter jeder Übung.
   const gruende = new Map()
   for (const b of d.einheit.uebungen) {
-    const grund = [t('coach.blockgrund.' + artVon(b) + (b.ursache ? '_' + b.ursache : '')), b.ersetzt && t('heute.warum.ersetzt', { name: b.ersetzt }), b.stamm && t('heute.warum.stamm', b.stamm), b.rolle === 'nebenziel' && t('heute.warum.nebenziel')].filter(Boolean).join(' ')
+    const grund = [t('coach.blockgrund.' + artVon(b) + (b.ursache ? '_' + b.ursache : '')), b.ersetzt && t('heute.warum.ersetzt', { name: b.ersetzt }), b.stamm && t('heute.warum.stamm', b.stamm), b.rolle === 'nebenziel' && t('heute.warum.nebenziel'), b.unterziel && t('heute.warum.unterziel', { name: b.unterziel.name })].filter(Boolean).join(' ')
     gruende.set(grund, [...(gruende.get(grund) || []), b])
   }
   const bereiche = (b) => { const c = katalog?.get(b.uebung_id)?.coach; return c?.bereiche ? bereicheText(c.haupt?.length ? c.haupt : c.bereiche) : '' }
@@ -318,6 +332,7 @@ function Warum({ d, ziele, zu }) {
     <p>{d.erholung ? grundText(d.grund) : ziel ? t('coach.warum_ziel', { ziel: zielName(ziel) }) : ''}{d.tag_grund && !d.erholung ? ' ' + grundText(d.tag_grund) : ''}</p>
     {[...gruende].map(([grund, bloecke]) => <Abschnitt key={grund}><p>{grund}</p><ul class="eintraege">{bloecke.map(b => <li key={b.uebung_id}>
       <span>{b.name}{bereiche(b) && <small>{bereiche(b)}</small>}</span><Verlauf v={b.verlauf} /></li>)}</ul></Abschnitt>)}
+    {d.unterziel && !d.unterziel.dabei && <p>{t(d.unterziel.platz ? 'heute.warum.unterziel_platz' : 'heute.warum.unterziel_nicht', { name: d.unterziel.name })} {d.unterziel.grund && !/auflage|vorstufe/.test(d.unterziel.grund.schluessel) ? eignungText(d.unterziel.grund) : ''}</p>}
     <Wieder liste={d.bereiche_ab} />
     {ausgeschlossen.length > 0 && <details><summary>{t('heute.warum.nicht')}</summary><div class="auf-inhalt"><ul class="punkte">{ausgeschlossen.map(([k, x]) => <li key={k}>{nichtDabei(k, x)}</li>)}</ul></div></details>}
     <p class="leise klein">{t('heute.warum.stand', { regeln: d.regelversion, katalog: d.katalogstand ?? '–' })}</p>

@@ -6,8 +6,8 @@ Kellersthenic is a web app for training with the equipment you have at home: in 
 
 <p align="center">
   <img src="docs/bilder/heute.png" width="24%" alt="Page „Heute“ (today): How much time do you have? 30 minutes in the basement are selected, below are the last 14 days.">
-  <img src="docs/bilder/vorschlag.png" width="24%" alt="The coach's suggestion: 29 minutes with three exercises, one of them with an optional next step.">
-  <img src="docs/bilder/einheit.png" width="24%" alt="Session in progress: Romanian deadlift, set 2 of 3 with 9 repetitions and 16 kg.">
+  <img src="docs/bilder/vorschlag.png" width="24%" alt="The coach's suggestion: 30 minutes with four exercises, the first for the sub-goal pull-up, one of them with an optional next step.">
+  <img src="docs/bilder/einheit.png" width="24%" alt="Session in progress: Romanian deadlift, set 2 of 2 with 9 repetitions and 16 kg.">
   <img src="docs/bilder/uebung-3d.png" width="24%" alt="Exercise page for the seated lat pulldown: a 3D figure seen from behind with handle and bench, the latissimus is marked red.">
 </p>
 
@@ -15,7 +15,7 @@ Kellersthenic is a web app for training with the equipment you have at home: in 
 
 - **Suggestion for today:** the coach goes by your goals, equipment and dates and by what you managed last. It gives reasons for its choice; more weight or repetitions are always an offer.
 - **Session step by step:** one set after the other, rest with a clock, holds with a signal. Exercises can be swapped, skipped and moved.
-- **Way to a target exercise:** choose the pull-up, for example, and the coach practises the preparatory steps with you.
+- **Sub-goals:** next to your main goal, pick something specific, for example ten pull-ups in a row or a human flag, and the coach practises the steps to it with you.
 - **Catalog with over 1,200 variants,** filtered by your equipment. Each has instructions and a technical review with evidence, dosage and safety notes.
 - **3D view** for 370 exercises, with the equipment at the same scale, breathing cues and the muscles involved.
 - **Bouldering and other activities:** you enter them, and the coach keeps free before and after what you need.
@@ -26,13 +26,13 @@ Kellersthenic is a web app for training with the equipment you have at home: in 
 - **Interface** for other apps, for example for nutrition and health (off by default).
 
 <p align="center">
-  <img src="docs/bilder/pause.png" width="24%" alt="Rest after set 2: the clock shows 1:22 of 2:00 minutes, below are the finished sets.">
   <img src="docs/bilder/fortschritt.png" width="24%" alt="Page „Fortschritt“ (progress): 87 minutes this week, trained body areas and the development of each exercise.">
-  <img src="docs/bilder/zieluebung.png" width="24%" alt="Way to the pull-up: lat pulldown done, negative pull-up now, pull-up later.">
   <img src="docs/bilder/training.png" width="24%" alt="Page „Training“: a custom session and the month with training and bouldering days.">
+  <img src="docs/bilder/unterziel-neu.png" width="24%" alt="New sub-goal: hold a human flag for 5 seconds per side, below are the number to set and well-known skills.">
+  <img src="docs/bilder/unterziel.png" width="24%" alt="Sub-goal of ten pull-ups: a mountain with three routes to the summit, 2 of 6 steps are done.">
 </p>
 <p align="center">
-  <img src="docs/bilder/rechner.png" width="98%" alt="The same app on the computer: the question about your time on the left, the last 14 days and the last sessions on the right.">
+  <img src="docs/bilder/rechner.png" width="98%" alt="The same app on the computer: the question about your time on the left, the week, the last sessions and the sub-goal on the right.">
 </p>
 
 The user interface is in German. More languages can be added without changing the code ([guide](docs/en/add-a-language.md)).

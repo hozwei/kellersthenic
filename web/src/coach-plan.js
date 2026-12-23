@@ -9,7 +9,8 @@ import { fassungSuchen } from './fassung.js'
 import { coachUebungen, heuteMerken, verfuegbarHeute, zeilenLesen } from './tagespruefung.js'
 import { heuteAendern, heuteStand, zustandSchreiben } from './zustand.js'
 import { heuteDatum, jetztIso, tagVon, zone } from './worte.js'
-import { REGELVERSION, boulderMeldungFolgen, eingabeAusZeilen, entscheide, heuteGebouldert, verlaufAusZeilen } from '../../gemeinsam/coach/index.js'
+import { anfrageErneut } from '../../gemeinsam/coach/alltag.js'
+import { REGELVERSION, aktivesUnterziel, boulderMeldungFolgen, eingabeAusZeilen, entscheide, heuteGebouldert, verlaufAusZeilen } from '../../gemeinsam/coach/index.js'
 
 /** So lange wartet „Training vorschlagen“ auf den Server, wenn das Gerät selbst planen kann (schwaches Netz im Keller). */
 const FRIST_MS = 2500
@@ -31,6 +32,8 @@ export async function vorschlagHolen(anfrage) {
     await ablegen(r.entscheidung)
     // Der Server plant nach anderen Regeln als diese Fassung der App: Ihre Arten und Gründe kennt sie nicht. Dann hier planen und die neue Fassung holen.
     if (selbst && r.entscheidung.daten.regelversion !== REGELVERSION) { fassungSuchen({ gleich: true }); throw Object.assign(new Error('offline'), { status: 0 }) }
+    // Kennt der Server das aktive Unterziel dieses Geräts nicht (abgelehnte Zeile, ältere Fassung), passte sein Plan hier nie: selbst planen.
+    if (selbst && r.entscheidung.daten.art === 'VORSCHLAG' && (r.entscheidung.daten.daten.unterziel?.id ?? null) !== await unterzielJetzt()) throw Object.assign(new Error('offline'), { status: 0 })
     return r.entscheidung
   } catch (e) {
     // Ohne Netz oder Server nicht erreichbar (auch 502–504 vom Proxy): mit demselben Code auf dem Gerät planen.
@@ -64,11 +67,25 @@ export async function lokalPlanen(anfrage) {
 /** Ein Vorschlag gilt höchstens 3 Stunden; danach neu vorschlagen (durch Zeitablauf ungültig, 08). */
 export const abgelaufen = (e) => Date.now() - new Date(e.daten.zeit).getTime() > 3 * 3600 * 1000
 
-/** Gilt das Ziel des Vorschlags noch (02 „Ein Zielwechsel wirkt auf offene Vorschläge“)? Gewähltes Nebenziel: noch aktiv; sonst das Hauptziel. */
+/** Kennung des aktiven Unterziels auf dem Gerät oder null. */
+const unterzielJetzt = async () => aktivesUnterziel((await alle('unterziel')).map(z => ({ id: z.id, ...z.daten })))?.id ?? null
+/** Gilt das Ziel des Vorschlags noch (02 „Ein Zielwechsel wirkt auf offene Vorschläge“)? Gewähltes Nebenziel: noch aktiv; sonst das Hauptziel. Dazu das aktive Unterziel. */
 async function zielPasst(d) {
+  if ((d.unterziel?.id ?? null) !== await unterzielJetzt()) return false
   if (!d.ziel?.id) return true
   const aktiv = (await alle('ziel')).filter(z => z.daten.aktiv && !z.daten.abschluss).sort((a, b) => a.daten.rang - b.daten.rang)
   return d.ziel.gewaehlt ? aktiv.some(z => z.id === d.ziel.id) : aktiv[0]?.id === d.ziel.id
+}
+
+/**
+ * Offenen Vorschlag von heute mit denselben Angaben neu planen, wenn sich das aktive Unterziel oder sein Stand geändert hat. Geht das nicht, wird
+ * er zurückgezogen: Er passte nicht mehr. Ergebnis: ob es jetzt einen neuen gibt.
+ */
+export async function planErneuern() {
+  const e = (await offeneHeute()).filter(x => x.daten.art === 'VORSCHLAG' && !abgelaufen(x)).sort((a, b) => (a.daten.zeit < b.daten.zeit ? 1 : -1))[0]
+  if (!e) return false
+  try { await vorschlagHolen({ aktion: 'vorschlag', ...anfrageErneut(e.daten.daten.anfrage) }) } catch { await zurueckziehen([e.id]); return false }
+  return true
 }
 
 /**
@@ -111,7 +128,7 @@ export async function vorschlagStarten(e, wahl) {
     quelle: 'coach', vorlage_id: null, vorlage_version: null, name: t('coach.einheit_name'), ort_id: d.ort_id ?? null, begonnen_am: jetztIso(), beendet_am: null,
     regelversion: d.regelversion, katalogstand: d.katalogstand, notiz: null
   } }]
-  for (const [i, { b, soll }] of bloecke.entries()) zeilen.push({ tabelle: 'einheit_uebung', id: uuid7(), daten: { einheit_id: id, reihenfolge: i, uebung_quelle: 'katalog', uebung_id: b.uebung_id, uebung_version: null, name: b.name.slice(0, 120), soll, heute: { block: i }, notiz: null } })
+  for (const [i, { b, soll }] of bloecke.entries()) zeilen.push({ tabelle: 'einheit_uebung', id: uuid7(), daten: { einheit_id: id, reihenfolge: i, uebung_quelle: 'katalog', uebung_id: b.uebung_id, uebung_version: null, name: b.name.slice(0, 120), soll, heute: { block: i, ...(b.unterziel ? { unterziel: b.unterziel.id } : {}), ...(b.unterziel?.probe ? { probe: { wert: b.unterziel.kriterium.dauer_s ?? b.unterziel.kriterium.wiederholungen, saetze: b.unterziel.kriterium.saetze || 1 } } : {}) }, notiz: null } })
   // Je Übung der gewählte Schritt (07 §2). Ein freiwilliger Schritt ohne Tipp bleibt offen, das ist keine Ablehnung.
   const angebote = d.einheit.uebungen.filter(b => b.angebot).map(b => {
     const w = wahlVon(b, wahl), x = w === 'alternativ' ? b.alternativ : b

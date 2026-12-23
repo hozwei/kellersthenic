@@ -211,3 +211,20 @@ test('Noch einmal trainieren: Blöcke aus einer trainierten Einheit mit den best
   assert.deepEqual(b[2].soll, { saetze: 2, wiederholungen: 8 }, '„Zu schwer“: die Vorgabe, nicht der Abbruch')
   assert.ok(!('uebung_id' in b[3])); assert.equal(b[3].uebung_quelle, 'frei')
 })
+
+test('„Noch einmal“ nach einer geänderten Dosierung: heutige Menge, Stufe und Messgröße, das Gewicht bleibt; eigene Einheiten bleiben', () => {
+  const st = (saetze, bereich, pause_s) => ({ saetze, bereich, pause_s }), coach = { dosierung_seit: '1.36', dosierung: { messgroesse: 'wiederholungen', je_seite: false, stufen: { leicht: st([1, 1], [2, 3], 120), regulaer: st([2, 3], [3, 5], 120), hoch: null } } }
+  const katalog = new Map([['UEB-000001', { coach }]]), soll = { stufe: 'hoch', saetze: 3, wiederholungen: 6, pause_s: 180, seitenweise: true, last_kg: 4 }
+  const heute = (daten) => E.bloeckeAusEinheit([{ id: 'a', daten: { reihenfolge: 0, uebung_quelle: 'katalog', uebung_id: 'UEB-000001', name: 'X', soll } }], new Map([['a', 'erledigt']]), [], E.sollFuerHeute(daten, katalog))[0].soll
+  assert.deepEqual(heute({ quelle: 'coach', katalogstand: '1.34' }), { stufe: 'regulaer', saetze: 3, wiederholungen: 5, pause_s: 120, last_kg: 4 })
+  for (const daten of [{ quelle: 'coach', katalogstand: '1.36' }, { quelle: 'vorlage', katalogstand: '1.34' }, { quelle: 'frei', katalogstand: null }]) assert.deepEqual(heute(daten), soll)
+  assert.deepEqual(E.sollFuerHeute({ quelle: 'coach', katalogstand: '1.34' }, null)('UEB-000001', soll), soll, 'Katalog noch nicht da')
+  // Weniger geschafft als geplant: leichte Stufe mit zwei Sätzen und ihrer Pause; ohne Katalogstand Nachgetragenes nur bei anderer Messgröße
+  assert.deepEqual(E.sollFuerHeute({ quelle: 'coach', katalogstand: '1.34' }, katalog)('UEB-000001', { stufe: 'regulaer', saetze: 2, wiederholungen: 2, pause_s: 180 }), { stufe: 'leicht', saetze: 2, wiederholungen: 2, pause_s: 120 })
+  const nachgetragen = E.sollFuerHeute({ quelle: 'frei', katalogstand: null }, katalog)('UEB-000001', { saetze: 3, dauer_s: 10 })
+  assert.deepEqual([nachgetragen.stufe, nachgetragen.wiederholungen, nachgetragen.dauer_s, nachgetragen.pause_s], ['regulaer', 3, undefined, 120])
+  assert.deepEqual(E.sollFuerHeute({ quelle: 'vorlage', katalogstand: null }, katalog)('UEB-000001', { saetze: 3, dauer_s: 10 }), { saetze: 3, dauer_s: 10 }, 'eigene Einheiten bleiben')
+  // Zählt eine Methode die Teilbögen fest, passt das Gewicht von damals nicht mehr
+  const methode = new Map([['UEB-000001', { coach: { dosierung_seit: '1.36', dosierung: { ...coach.dosierung, stufen: { leicht: st([1, 1], [14, 14], 90), regulaer: st([1, 2], [21, 21], 120), hoch: null } } } }]])
+  assert.deepEqual(E.sollFuerHeute({ quelle: 'coach', katalogstand: '1.34' }, methode)('UEB-000001', { stufe: 'regulaer', saetze: 3, wiederholungen: 8, pause_s: 90, last_kg: 20 }), { stufe: 'regulaer', saetze: 1, wiederholungen: 21 })
+})

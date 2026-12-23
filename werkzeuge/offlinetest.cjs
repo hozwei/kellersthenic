@@ -133,6 +133,7 @@ const bis = async (fn, was, ms = 30000) => {
     // Anleitung über der Einheit, vom Gerät: Ablauf mit Atmung, 3D-Ansicht auf Tipp
     await page.locator('[data-anleitung]').click()
     await page.locator('dialog[open] .schritte small', { hasText: /^Atmung: \S/ }).first().waitFor()
+    pruefe(/\S{3,}/.test(await text('dialog[open] [data-hinweis-dosis]')), 'Hinweis zur Dosierung unter „Im Satz“')
     await page.locator('dialog[open] [data-drei]').click()
     await dreiFertig('dialog[open] .drei iframe')
     await bild('anleitung-offline')

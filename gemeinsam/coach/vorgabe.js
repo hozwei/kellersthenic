@@ -12,14 +12,13 @@
 // dritten, wenn nach der Auswahl Zeit bleibt (dritter: 'bestaetigt' oder 'moeglich').
 import { REGELN } from './belastung.js'
 import { sollAusStufe } from './katalog.js'
+import { messgroessePasst, OHNE_SCHRITT } from './gemacht.js'
 import { ausdauerStand, belegeSeitAblehnung, eineMehr, grundsaetze, grundVorgabe, laengerHalten, uebergang, vorgabeListe } from './entwicklung.js'
 
 const S = REGELN.steigerung
 const U = REGELN.umfang
 const BESTAETIGT = ['erledigt', 'zu_einfach']
 const bestaetigt = (x) => BESTAETIGT.includes(x.antwort)
-/** Klassen der Prüfung, bei denen ein Schritt keinen Sinn hat: Dehnen und Mobilisieren brauchen Regelmäßigkeit, keine Steigerung. */
-const OHNE_SCHRITT = ['dehnen', 'mobil']
 /** Finger und Griffbrett: nie automatisch steigern (bouldern.automatische_fingerlast_aus_kraftregeln). */
 export const nurFinger = (c) => c.arbeit === 'finger' || (c.auflagen || []).includes('A-FINGER')
 /** Fingerbelastung am Griffbrett nur für Erwachsene (06_Grifftraining §1). Bekannt ist nur das Geburtsjahr, also erst ab dem Jahr, in dem jemand 19 wird. */
@@ -91,8 +90,9 @@ export function vorgabeAus(e) {
   const kennenlernen = () => ({ soll: dos ? sollAusStufe(dos, 'leicht', { hoechstens_saetze: einSatz }) : { ...c.dosis, saetze: Math.min(c.dosis.saetze || 1, einSatz), pause_s: pauseAlt }, art: 'kennenlernen' })
   // Neu im Verlauf, aber der Person vertraut: gleich an der Untergrenze der normalen Stufe, ohne Gewicht (das wählt sie selbst).
   if (!T.length) return !kennbar(c) ? kennenlernen() : e.bekannt ? { soll: sauber(sollAusStufe(dos, 'regulaer')), art: 'bekannt' } : { ...kennenlernen(), kennbar: true }
-  const kg = letztesGewicht(T)
-  const mitKg = (r) => { if (kg != null) r.zuletzt_kg = kg; sauber(r.soll); return r }
+  // Zählten die Wiederholungen damals etwas anderes (gemacht.js, zaehltAnders), ist das Gewicht dazu nur ein Hinweis, keine Vorgabe.
+  const kg = letztesGewicht(T), kgVorgabe = letztesGewicht(T.filter(x => !x.fremd))
+  const mitKg = (r) => { if (kg != null) r.zuletzt_kg = kg; for (const x of [r.soll, r.angebot?.soll, r.alternativ?.soll]) if (x) sauber(x); return r }
   /** Mehrere Sätze ohne Angabe (eigene Einheit, korrigierte Sätze): die Pause der Stufe. */
   const mitPause = (soll) => { if (soll.pause_s == null && (soll.saetze || 1) > 1) soll.pause_s = dos?.stufen?.[soll.stufe ?? 'regulaer']?.pause_s ?? pauseAlt; return soll }
   // Nach langer Lücke das Datum der letzten passenden Ausführung zeigen (07 §3); wieder mit Stufe leicht.
@@ -110,13 +110,13 @@ export function vorgabeAus(e) {
   // Vertraut nur mit einer bestätigten Vorgabe seit der letzten Rückkehr nach langer Pause: ältere Vorgaben gelten nach der
   // Rückkehr in Stufe leicht erst wieder über eine bestätigte leichte Ausführung (sonst unten „wie zuletzt“ in leicht).
   const l = s.letzte_bestaetigt ? [...T].reverse().find(bestaetigt) : null
-  if (l && (e.seit === null || e.seit === undefined || new Date(l.start).getTime() >= e.seit)) return vertraut(e, l, kg, pauseAlt, mitKg, mitPause)
+  if (l && (e.seit === null || e.seit === undefined || new Date(l.start).getTime() >= e.seit)) return vertraut(e, l, kgVorgabe, pauseAlt, mitKg, mitPause)
   // Begonnen ohne Rückmeldung und nie bestätigt: Sind alle Sätze eingetragen, fehlt nur die Antwort, also dieselbe Vorgabe noch einmal
   // ohne Schritt. Nach einem Abbruch in höherer Stufe wieder mit leicht (Verfahren 5).
   if (!e.leichtere_stufe && dos && !letzte.vollstaendig && (letzte.soll?.stufe ?? 'regulaer') !== 'leicht') return mitKg({ soll: sollAusStufe(dos, 'leicht'), art: 'rueckkehr', ursache: 'abbruch' })
   if (!e.leichtere_stufe) {
     const soll = mitPause(ohneLast(letzte.soll))
-    if (kg != null) soll.last_kg = kg
+    if (kgVorgabe != null) soll.last_kg = kgVorgabe
     return mitKg({ soll, art: 'wieder' })
   }
   return mitKg(kennenlernen())
@@ -128,7 +128,7 @@ function vertraut(e, l, kg, pauseAlt, mitKg, mitPause) {
   const stufe = l.soll.stufe ?? (dos ? 'regulaer' : null)
   // Unter dem Bereich der geplanten Stufe geblieben (07 §1 „Letzter bestätigter Umfang“): Das Gemachte ist die Vorgabe, für Pause und Erholung
   // in der geplanten Stufe. Deren Untergrenze steht danach nur zur Wahl.
-  const rahmen = stufe === 'leicht' ? dos?.stufen[l.geplant] : null, knapp = !!rahmen && vorgabeListe(l.soll).some(w => w < rahmen.bereich[0])
+  const rahmen = stufe === 'leicht' ? dos?.stufen[l.geplant] : null, knapp = !!rahmen && messgroessePasst(l.soll, c) && vorgabeListe(l.soll).some(w => w < rahmen.bereich[0])
   const soll = mitPause(zweiSaetze({ ...ohneLast(l.soll), ...(knapp ? { stufe: l.geplant, pause_s: null } : {}) }, gs))
   if (kg != null) soll.last_kg = kg
   /** @type {any} */
@@ -159,12 +159,14 @@ function vertraut(e, l, kg, pauseAlt, mitKg, mitPause) {
     const zuFrueh = schwer >= 0 && new Set(T.slice(schwer + 1).filter(bestaetigt).map(x => x.tag)).size < S.nach_zu_schwer_bestaetigte_tage_bis_zum_naechsten_versuch
     // Fingerarbeit steigt nie von selbst: die normale Stufe erst nach mehreren gleichen Terminen, und jeder Schritt als offene Frage.
     const reif = nurFinger(c) && o.art === 'stufe' ? s.oft : l.tag !== e.heute
+    // Beginnt die normale Stufe genau dort, wo man steht, gibt es nichts zu fragen: Es ist schon die normale.
+    if (reif && !zuFrueh && o.art === 'stufe' && !nurFinger(c) && JSON.stringify(vorgabeListe(o.soll)) === JSON.stringify(vorgabe)) { Object.assign(soll, { stufe: o.soll.stufe }, o.soll.pause_s != null ? { pause_s: o.soll.pause_s } : {}); return mitKg(r) }
     if (reif && !zuFrueh && offen(o) && !zurueckgewiesen(o.soll)) r.angebot = nurFinger(c) || knapp ? o : { ...o, vorgewaehlt: true }
     else if (!offen(o)) r.fertig = true
     return mitKg(r)
   }
   // Dritter Satz, wenn die Zeit reicht: nach genügend bestätigten Terminen in der normalen Stufe, nie bei Finger- und Dehnarbeit.
-  const normal = T.filter(y => bestaetigt(y) && y.soll?.stufe === 'regulaer')
+  const normal = T.filter(y => bestaetigt(y) && !y.alt && y.soll?.stufe === 'regulaer')
   if (stufe === 'regulaer' && !nurFinger(c) && !OHNE_SCHRITT.includes(c.arbeit) && vorgabe && (soll.saetze || 1) < (dos.stufen.regulaer?.saetze[1] ?? 0)) {
     if (normal.slice(-3).some(y => (y.soll.saetze || 1) > (soll.saetze || 1))) r.dritter = 'bestaetigt'
     else if (new Set(normal.map(y => y.tag)).size >= (REGELN.steigerung.dritter_satz_nach_bestaetigten_terminen[e.erfahrung] ?? 4)) {
@@ -174,7 +176,8 @@ function vertraut(e, l, kg, pauseAlt, mitKg, mitPause) {
       if (!zuViel && !s.gesperrte_uebergaenge.includes(uebergang(vorgabe, zu, 'satz')) && !zurueckgewiesen(mitSatz(soll))) r.dritter = 'moeglich'
     }
   }
-  if (nurFinger(c) || OHNE_SCHRITT.includes(c.arbeit) || !vorgabe || neueBelege < 2 || !(s.signal || s.oft)) return mitKg(r)
+  // Eine eigene Vorgabe in anderer Messgröße läuft weiter, aber ohne Schritte: Die Grenzen der Stufe gelten dort nicht.
+  if (nurFinger(c) || OHNE_SCHRITT.includes(c.arbeit) || !vorgabe || neueBelege < 2 || !(s.signal || s.oft) || !messgroessePasst(soll, c)) return mitKg(r)
 
   const x = dos.stufen[stufe] ?? dos.stufen.regulaer ?? dos.stufen.leicht
   const mehr = wdh ? eineMehr(vorgabe, x.bereich[1]) : laengerHalten(vorgabe, x.bereich[1])
@@ -182,7 +185,7 @@ function vertraut(e, l, kg, pauseAlt, mitKg, mitPause) {
   const auswahl = []
   // Stufe hoch nur für Erfahrene mit Kraftziel: am oberen Ende der normalen Stufe, mit verstellbarem Gewicht auch nach genügend
   // gleichen Terminen (dort ist das Gewicht die Steigerung, nicht die Zahl der Wiederholungen).
-  const termineRegulaer = new Set(T.filter(y => bestaetigt(y) && (y.soll?.stufe ?? 'regulaer') === 'regulaer').map(y => y.tag)).size
+  const termineRegulaer = new Set(T.filter(y => bestaetigt(y) && !y.alt && (y.soll?.stufe ?? 'regulaer') === 'regulaer').map(y => y.tag)).size
   if (stufe === 'regulaer' && dos.stufen.hoch && e.hoch && s.signal && (!mehr || (c.lastbar && termineRegulaer >= S.frage_nach_gleichen_bestaetigten_terminen_ohne_signal))) auswahl.push({ art: 'stufe', soll: ausStufe('hoch') })
   if (mehr) auswahl.push(einSchritt(mehr))
   // Nächstes Gewicht: am oberen Ende oder wenn zweimal mehr als genug Reserve blieb; Wiederholungen wieder am unteren Ende.

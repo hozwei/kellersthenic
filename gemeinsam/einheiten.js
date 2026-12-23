@@ -3,6 +3,7 @@
 // Änderungen, kurze Version, Dauer und Widersprüche der Vorschau, Tausch, „Zu schwer“, Zusammenfassung, neue Fassung.
 import { blockMinuten, WECHSEL_MINUTEN } from './coach/planung.js'
 import { mitFestemTeil } from './coach/aufbau.js'
+import { dosierungAlt, gemachtesSoll, messgroessePasst, zaehltAnders } from './coach/gemacht.js'
 import { sollAusStufe } from './coach/katalog.js'
 import { musterVon } from './coach/muster.js'
 
@@ -129,11 +130,26 @@ export function wiederholenPlan(vorlage, letzte) {
 }
 
 /**
+ * Soll einer früheren Einheit für heute: Hat ein neuer Katalog die Dosierung der Übung seitdem geändert, gilt sie (coach/gemacht.js), das Gewicht
+ * bleibt, außer die Zahlen von damals zählen heute etwas anderes (zaehltAnders). Eigene Einheiten der Person bleiben, wie sie sind. Ohne Katalogstand (früher Nachgetragenes) gilt das nur bei anderer Messgröße. einheit: ihre Daten, katalog: Map id → {coach}
+ */
+export const sollFuerHeute = (einheit, katalog) => (id, soll) => {
+  const c = katalog?.get(id)?.coach
+  const alt = dosierungAlt(einheit.katalogstand, c) || (einheit.katalogstand == null && !!c?.dosierung_seit && !messgroessePasst(soll, c))
+  if (einheit.quelle === 'vorlage' || !alt) return soll
+  const y = { ...gemachtesSoll(soll, [], c, true, false), ...(soll.last_kg != null ? { last_kg: soll.last_kg } : {}) }
+  if (zaehltAnders(soll, [], c, false)) delete y.last_kg
+  // Die leichte Stufe hat oft nur einen Satz und nennt dann keine Pause; mit mehr Sätzen gilt ihre aus dem Katalog.
+  const pause = c.dosierung?.stufen?.[y.stufe]?.pause_s
+  return y.pause_s == null && pause != null && (y.saetze || 1) > 1 ? { ...y, pause_s: pause } : y
+}
+
+/**
  * Blöcke einer schon trainierten Einheit („Noch einmal“, „Als Vorlage speichern“): in ihrer Reihenfolge, ohne Ausgelassenes; Bestätigtes
  * mit den eingetragenen Werten, sonst wie geplant. Eine Notiz kommt als Hinweis vor ihre Übung.
- * uebungen: [{id, daten}], rueckmeldungen: Map eu-id → wert, saetze: [{daten}]
+ * uebungen: [{id, daten}], rueckmeldungen: Map eu-id → wert, saetze: [{daten}], heute: Soll von damals für heute (sollFuerHeute)
  */
-export function bloeckeAusEinheit(uebungen, rueckmeldungen, saetze) {
+export function bloeckeAusEinheit(uebungen, rueckmeldungen, saetze, heute = (_id, soll) => soll) {
   const aus = []
   for (const { id, daten: u } of [...uebungen].sort((a, b) => a.daten.reihenfolge - b.daten.reihenfolge)) {
     const eigene = saetze.filter(s => s.daten.einheit_uebung_id === id).map(s => s.daten)
@@ -141,7 +157,7 @@ export function bloeckeAusEinheit(uebungen, rueckmeldungen, saetze) {
     const soll = BESTAETIGT.includes(rueckmeldungen.get(id)) ? bestaetigtesSoll(u.soll || {}, eigene) : { ...u.soll }
     delete soll.last_ab // „schwerer als …“ war ein einmaliger Schritt
     if (u.notiz) aus.push({ art: 'hinweis', text: u.notiz.slice(0, 500) })
-    aus.push({ art: 'uebung', uebung_quelle: u.uebung_quelle, ...(u.uebung_id ? { uebung_id: u.uebung_id } : {}), name: u.name, soll })
+    aus.push({ art: 'uebung', uebung_quelle: u.uebung_quelle, ...(u.uebung_id ? { uebung_id: u.uebung_id } : {}), name: u.name, soll: u.uebung_quelle === 'katalog' ? heute(u.uebung_id, soll) : soll })
   }
   return aus.slice(0, 60)
 }

@@ -276,7 +276,7 @@ export function Schritt({ pflicht, titel, fuss, zu, abmelden, bleibt, children }
   return <Seite titel={t('app.titel')} fenster={titel} leiste={false}>
     <Buehne><h1 class={ansage(titel)}>{titel}</h1></Buehne>
     <div class="weiteres">{children}</div>
-    <div class="daumen daumen-frei">{fuss}{abmelden && <button type="button" class="stillknopf" onClick={abmelden}>{t('nav.abmelden')}</button>}</div>
+    <div class="daumen daumen-frei daumen-formular">{fuss}{abmelden && <button type="button" class="stillknopf" onClick={abmelden}>{t('nav.abmelden')}</button>}</div>
   </Seite>
 }
 

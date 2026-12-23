@@ -81,6 +81,14 @@ test('gemeinsam: Fortschritt in Worten nur aus vergleichbaren, bestätigten Term
   assert.deepEqual([stuetz.mass, stuetz.veraenderung, fortschrittWorte(stuetz).schluessel], ['dauer_s', 3, 'dauer_mehr'])
   assert.equal(f.find(x => x.name === 'Nur einmal'), undefined, 'ein Termin ohne Veränderung erscheint nicht')
   assert.equal(uebungsFortschritt(z, { von: '2026-01-01', vollstaendig: false }).find(x => x.name === 'Latzug sitzend').start, null, 'ohne frühere Daten kein „seit Beginn“')
+  // Senkt ein neuer Katalog die Dosierung, bleibt der frühere Zuwachs belegt, und der neue zählt für sich
+  const g = verlauf([['2026-02-01', 12], ['2026-03-01', 14], ['2026-05-01', 6], ['2026-06-01', 8]].map(([tag, w]) => ({ tag, saetze: [w, w], rm: 'erledigt', uebung: 'UEB-000700', name: 'Gesenkt' })))
+  g.einheit.forEach((e, i) => { e.daten.katalogstand = i < 2 ? '1.38' : '1.40' })
+  const katalog = new Map([['UEB-000700', { coach: { dosierung: {}, dosierung_seit: '1.39' } }]]), gesenkt = (x) => { const w = uebungsFortschritt(x, { katalog })[0]; return w && [w.erster.wert, w.letzter.wert] }
+  assert.deepEqual(gesenkt(g), [12, 16]); assert.deepEqual(gesenkt({ ...g, einheit: g.einheit.slice(0, 3) }), [24, 28])
+  assert.equal(uebungsFortschritt(g, {})[0], undefined, 'ohne Katalog wie bisher in einer Reihe')
+  const h = verlauf([['2026-03-01', 12], ['2026-05-01', 14]].map(([tag, w]) => ({ tag, saetze: [w, w], rm: 'erledigt', uebung: 'UEB-000700', name: 'Eigene' })))
+  h.einheit.forEach((e, i) => { e.daten.katalogstand = i ? '1.40' : '1.38' }); assert.deepEqual(gesenkt(h), [24, 28], 'ein Zuwachs über die Änderung hinweg bleibt')
   // Rückgang ist kein „besser“; nur die drei Knöpfe (ohne Sätze): Umfang aus dem Soll; andere Pause: nicht vergleichbar
   const r2 = verlauf([
     { tag: '2026-02-01', saetze: [7, 6], rm: 'erledigt', uebung: 'UEB-000400', name: 'Rückgang' }, { tag: '2026-03-01', saetze: [6, 5], rm: 'erledigt', uebung: 'UEB-000400', name: 'Rückgang' },

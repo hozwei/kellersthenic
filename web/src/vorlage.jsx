@@ -5,7 +5,7 @@ import { Auswahl, Feld, Hinweis, Symbol } from './teile.jsx'
 import { Abschnitt, Blatt, Buehne, Halt, Posten, Seite, Wahl, ansage, fest, fragen, melden, useAbgleich, useEinmal, zahlAus } from './seite.jsx'
 import { speichern, standVon, ueberholt, uuid7 } from './speicher.js'
 import { begriffeLesen, indexLesen, uebersichtLesen } from './offline.js'
-import { eigeneZeilen, merkmaleVon, useEigene, useWert, useZeilen, useZeilenMap } from './bestand.js'
+import { eigeneZeilen, merkmaleVon, useEigene, useKatalog, useWert, useZeilen, useZeilenMap } from './bestand.js'
 import { istAusgeblendet, useAlltag, useAusgeblendet } from './zustand.js'
 import { entwurfLesen, entwurfSetzen } from './entwurf.js'
 import { heutePruefen, minutenLesen, minutenMerken } from './tagespruefung.js'
@@ -18,7 +18,7 @@ import { RUECKKEHR_TAGE, datumPlus } from '../../gemeinsam/coach/index.js'
 import { vorlagePruefen } from '../../gemeinsam/coach/aktionen.js'
 import { boardAus } from '../../gemeinsam/board.js'
 import { BoardKasten } from './board.jsx'
-import { GRIFFE, artAus, bloeckeAusEinheit, kurzeVersion, vorlageDauer, vorlageSoll, wdhLesen, widersprueche, wiederholenPlan } from '../../gemeinsam/einheiten.js'
+import { GRIFFE, artAus, bloeckeAusEinheit, kurzeVersion, sollFuerHeute, vorlageDauer, vorlageSoll, wdhLesen, widersprueche, wiederholenPlan } from '../../gemeinsam/einheiten.js'
 import { dauer as timerDauer, timerfaehig } from '../../gemeinsam/timer.js'
 
 const istUebung = (b) => b.art === 'uebung'
@@ -52,12 +52,12 @@ export function VorlageBearbeiten({ id, starten }) {
 }
 /** #einheit/<id>/nochmal: dieselben Übungen heute noch einmal, mit den bestätigten Werten von damals; rest: nur, was damals offen blieb. */
 export function NochEinmal({ x, rest = false }) {
-  const vorlage = useZeilen('vorlage')?.find(v => v.id === x.e.daten.vorlage_id)?.daten
+  const vorlage = useZeilen('vorlage')?.find(v => v.id === x.e.daten.vorlage_id)?.daten, katalog = useKatalog()
   const v = useMemo(() => {
     const uebungen = rest ? x.uebungen.filter(u => !['fertig', 'ausgelassen'].includes(x.stand.staende.get(u.id).art)) : x.uebungen
-    const bloecke = bloeckeAusEinheit(uebungen, x.werte, [...x.saetze.values()].flat())
+    const bloecke = bloeckeAusEinheit(uebungen, x.werte, [...x.saetze.values()].flat(), sollFuerHeute(x.e.daten, katalog))
     return { id: null, daten: { name: x.e.daten.name || t('training.frei_name'), art: artAus(bloecke, vorlage), ort_id: x.e.daten.ort_id ?? null, bloecke, fassung: 1 } }
-  }, [x, rest, vorlage])
+  }, [x, rest, vorlage, katalog])
   return <HeuteVerwenden v={v} von={x.e} />
 }
 

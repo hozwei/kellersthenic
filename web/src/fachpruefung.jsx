@@ -8,12 +8,16 @@ import { Abschnitt, Buehne, Seite } from './seite.jsx'
 const STUFEN = ['leicht', 'regulaer', 'hoch']
 const spanne = ([a, b]) => (a === b ? String(a) : a + '–' + b)
 
-/** Dosierung einer Stufe als Text, z. B. „2–3 × 8–12 Wiederholungen, Pause 120 s“. */
-export function stufeText(dos, s) {
+/** Klassen, in denen eine Zeit gehalten wird; sonst ist es Bewegung auf Zeit (Bärengang, Kniehebelauf, Marschieren). */
+const GEHALTEN = ['halten', 'finger', 'dehnen', 'balance']
+/** Läuft die Übung auf Zeit, ohne dass etwas gehalten wird (Federn, Marschieren, Tragen)? coach: Merkmale aus dem Katalog. */
+export const aufZeitBewegt = (coach) => coach?.dosierung?.messgroesse === 'haltezeit_s' && !!coach.arbeit && !GEHALTEN.includes(coach.arbeit)
+/** Dosierung einer Stufe als Text, z. B. „2–3 × 8–12 Wiederholungen je Seite · Pause 120 s“. klasse: Art der Arbeit aus der Prüfung. */
+export function stufeText(dos, s, klasse = null) {
   const x = dos?.stufen?.[s]
   const paar = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)
   if (!x || !paar(x.saetze) || !paar(x.bereich)) return null
-  return t('uebung.pruefung.stufe_text', { saetze: spanne(x.saetze), bereich: spanne(x.bereich), einheit: t('uebung.pruefung.messgroesse.' + dos.messgroesse) }) + (x.pause_s ? ' · ' + t('training.pause_n', { n: x.pause_s }) : '')
+  return t('uebung.pruefung.stufe_text', { saetze: spanne(x.saetze), bereich: spanne(x.bereich), einheit: t('uebung.pruefung.messgroesse.' + (dos.messgroesse === 'haltezeit_s' && klasse && !GEHALTEN.includes(klasse) ? 'zeit_s' : dos.messgroesse)) }) + (dos.je_seite ? ' ' + t('training.seitenweise') : '') + (x.pause_s ? ' · ' + t('training.pause_n', { n: x.pause_s }) : '')
 }
 const Liste = ({ titel, liste }) => (liste?.length ? <section class="gruppe-eng"><h3>{titel}</h3><ul class="punkte">{liste.map((x, i) => <li key={i}>{x}</li>)}</ul></section> : null)
 function Belege({ liste, alle }) {
@@ -44,8 +48,8 @@ export function Pruefangaben({ u, offen = false }) {
   return <details data-pruefangaben open={offen}><summary>{t('uebung.pruefung.titel')}</summary><div class="auf-inhalt">
     <p><strong>{t('uebung.pruefung.ergebnis.' + p)}</strong></p>
     <p class="leise">{t('uebung.pruefung.art')} <a href="#fachpruefung">{t('uebung.pruefung.verfahren')}</a></p>
-    {dos && <section class="gruppe-eng"><h3>{t('uebung.pruefung.dosierung')}</h3><dl class="kennzeilen">{STUFEN.map(s => stufeText(dos, s) && <div key={s}><dt>{t('training.stufe.' + s)}</dt><dd>{stufeText(dos, s)}{s === 'leicht' && dos.intervall ? ' · ' + t('training.intervall', { n: spanne(dos.intervall.wiederholungen), e: dos.intervall.entlastung_s }) : ''}</dd></div>)}</dl>
-      {dos.hinweis && <p class="leise">{dos.hinweis}</p>}</section>}
+    {dos && <section class="gruppe-eng"><h3>{t('uebung.pruefung.dosierung')}</h3><dl class="kennzeilen">{STUFEN.map(s => stufeText(dos, s, e.klasse) && <div key={s}><dt>{t('training.stufe.' + s)}</dt><dd>{stufeText(dos, s, e.klasse)}{s === 'leicht' && dos.intervall ? ' · ' + t('training.intervall', { n: spanne(dos.intervall.wiederholungen), e: dos.intervall.entlastung_s }) : ''}</dd></div>)}</dl>
+</section>}
     {e.einsatzbereich && <p><strong>{t('uebung.pruefung.einsatzbereich')}</strong> {e.einsatzbereich}</p>}
     <Liste titel={t('uebung.pruefung.voraussetzungen')} liste={e.voraussetzungen} />
     <Liste titel={t('uebung.pruefung.ausschluss')} liste={e.ausschluss} />

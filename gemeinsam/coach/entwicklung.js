@@ -151,8 +151,9 @@ export function stand(termine, { maximum_pro_satz = 7, sperren = {}, neubewertun
   let signal = false, oft = false, gleiche = 0
   if (!offen && letzteBestaetigt) {
     let ab = 0
-    // Neu zählen nach einer Ablehnung (ein abgewählter dritter Satz ist keine) und nach jedem „Zu schwer“ (07 §2).
-    t.forEach((x, i) => { if ((x.angebot && x.angebot.angenommen === false && x.angebot.art !== 'satz') || x.antwort === 'zu_schwer' || !nachNeu(x)) ab = i + 1 })
+    // Neu zählen nach einer Ablehnung (ein abgewählter dritter Satz ist keine), nach jedem „Zu schwer“ (07 §2) und ab der heutigen Dosierung:
+    // Termine unter einer älteren (alt) sind auf sie gebracht, aber so nie trainiert worden.
+    t.forEach((x, i) => { if ((x.angebot && x.angebot.angenommen === false && x.angebot.art !== 'satz') || x.antwort === 'zu_schwer' || x.alt || !nachNeu(x)) ab = i + 1 })
     const letzter = [...t].reverse().find(x => (x.antwort === 'erledigt' || x.antwort === 'zu_einfach') && gleicheVorgabe(grund(x.soll), letzteBestaetigt))
     const folge = t.slice(ab).filter(x => gleicheVorgabe(grund(x.soll), letzteBestaetigt) && reiheVon.get(x) === reiheVon.get(letzter) && gleicheLast(x.kg, letzter?.kg))
     const verschiedeneTage = new Set(folge.slice(-2).map(x => x.tag)).size === 2

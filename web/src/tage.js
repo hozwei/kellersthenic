@@ -71,8 +71,8 @@ export function useTermineVon(uebungId, ohne = null) {
     for (const s of saetze) meine.get(s.daten.einheit_uebung_id)?.saetze.push(s.daten)
     const antworten = new Map(rm.filter(r => meine.has(r.id)).map(r => [r.id, r.daten.wert])), je = new Map(einheiten.map(e => [e.id, e.daten]))
     return [...meine.values()].filter(({ u, saetze: s }) => je.has(u.daten.einheit_id) && (s.length || antworten.has(u.id))).map(({ u, saetze: s }) => {
-      const zeit = je.get(u.daten.einheit_id).begonnen_am
-      return { einheit: u.daten.einheit_id, zeit, tag: tagVon(zeit), soll: u.daten.soll || {}, antwort: antworten.get(u.id) || null, umfang: umfang(u.daten.soll, s, antworten.get(u.id)) }
+      const e = je.get(u.daten.einheit_id), zeit = e.begonnen_am
+      return { einheit: u.daten.einheit_id, katalogstand: e.katalogstand ?? null, quelle: e.quelle ?? null, saetze: s, zeit, tag: tagVon(zeit), soll: u.daten.soll || {}, antwort: antworten.get(u.id) || null, umfang: umfang(u.daten.soll, s, antworten.get(u.id)) }
     }).sort((a, b) => (a.zeit < b.zeit ? 1 : -1))
   }, [uebungId, ohne, einheiten, uebungen, saetze, rm])
 }

@@ -47,7 +47,7 @@ test('Coach im Server', async (t) => {
     const r = await vorschlag(anna, { minuten: 20 })
     assert.equal(r.status, 200)
     assert.equal(r.json.entscheidung.daten.art, 'ZIEL_ERFRAGEN')
-    assert.equal(r.json.entscheidung.daten.regelversion, '1.8')
+    assert.equal(r.json.entscheidung.daten.regelversion, '1.9')
   })
 
   const ziel = uuid()

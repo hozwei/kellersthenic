@@ -143,6 +143,16 @@ export const TABELLEN = {
       vorbereitung_ab: ['zeit', n(ZEIT)], uebung_id: ['text', n({ type: 'string', pattern: `^${UEB}$` })]
     }
   },
+  // Unterziele (Migration 0017): Fertigkeit oder Zielwert neben dem Hauptziel; aktiv ist das zuletzt aktivierte (gemeinsam/coach/unterziel.js)
+  unterziel: {
+    spalten: {
+      uebung_id: ['text', { type: 'string', pattern: `^${UEB}$` }], name: ['text', { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' }],
+      wiederholungen: ['int', n({ type: 'integer', minimum: 1, maximum: 1000 })], dauer_s: ['int', n({ type: 'integer', minimum: 1, maximum: 86400 })],
+      last_kg: ['zahl', n({ type: 'number', exclusiveMinimum: 0, maximum: 1000 })], rang: ['int', { type: 'integer', minimum: 1, maximum: 1000 }],
+      aktiviert_am: ['zeit', n(ZEIT)], geschafft_am: ['zeit', n(ZEIT)],
+      koennen: ['json', { type: 'object', maxProperties: 60, propertyNames: { pattern: KATALOG_ID }, additionalProperties: ZEIT }]
+    }
+  },
   vorlage: {
     // Paket A (0011): Fassung und Ziel. Ältere App-Stände senden beides nicht; dann bleibt der Wert auf dem Server.
     bezug: { ort_id: 'ort', ziel_id: 'ziel' }, weich: ['ziel_id'],
@@ -184,7 +194,9 @@ export const TABELLEN = {
       // Paket A (0011): Stand für heute: Block der Vorlage (Index), heute ausgelassen, für heute verworfene Ausführungen (Tausch)
       heute: ['json', { type: 'object', additionalProperties: false, properties: {
         block: { type: ['integer', 'null'], minimum: 0, maximum: 59 }, ausgelassen: { type: 'boolean' },
-        verworfen: { type: 'array', maxItems: 20, uniqueItems: true, items: { type: 'string', pattern: UEBUNG_ID } } } }]
+        verworfen: { type: 'array', maxItems: 20, uniqueItems: true, items: { type: 'string', pattern: UEBUNG_ID } },
+        // Unterziel, dem die Übung in dieser Einheit dient, und die Marke, die ihre ersten Sätze prüfen (0017)
+        unterziel: UUID, probe: { type: 'object', additionalProperties: false, required: ['wert', 'saetze'], properties: { wert: { type: 'integer', minimum: 1, maximum: 86400 }, saetze: { type: 'integer', minimum: 1, maximum: 10 } } } } }]
     },
     optional: { heute: {} }
   },
@@ -440,6 +452,8 @@ export const GRENZEN = {
     einheit_uebung: { byte: 16 * MB },
     // wenige aktive Ziele, abgeschlossene bleiben; Text bis 1.000 Zeichen je Ziel
     ziel: { zeilen: 500, byte: 2 * MB },
+    // zehn offene (Grenze der App), geschaffte bleiben; abgehakte Schritte bis 8 KB je Unterziel
+    unterziel: { zeilen: 500, byte: 1 * MB },
     // 5 Sporttage am Tag über 10 Jahre
     sporttag: { zeilen: 20_000, byte: 2 * MB },
     // Grundtest monatlich mit Zusatztests: einige Hundert in Jahren
@@ -555,6 +569,8 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   }
   // Sprache der Texte einer eigenen Übung (Paket E2): Voreinstellung de, auch für ältere App-Stände
   if (daten && e.tabelle === 'eigene_uebung' && !daten.daten.sprache) daten.daten = { ...daten.daten, sprache: 'de' }
+  // Ein Zielwert: Wiederholungen oder Sekunden
+  if (daten && e.tabelle === 'unterziel' && (daten.wiederholungen === null) === (daten.dauer_s === null)) throw new Abgelehnt('abgleich.schema')
   if (daten && e.tabelle === 'einheit' && daten.beendet_am && new Date(daten.beendet_am) < new Date(daten.begonnen_am)) throw new Abgelehnt('abgleich.schema')
 
   // Feste IDs: Profil = eigener Benutzer, Rückmeldung = eigene Übung einer Einheit.

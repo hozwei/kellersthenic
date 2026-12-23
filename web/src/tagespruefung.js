@@ -15,7 +15,7 @@ export const verfuegbarHeute = (ix, zustand, ort_id = null) => verfuegbarAmTag(i
 /** Wie verfuegbarHeute, liest den Zustand selbst aus dem Speicher. */
 async function verfuegbarHeuteLesen(ix, ort_id = null) { return verfuegbarHeute(ix, await alle('coach_zustand'), ort_id) }
 
-const TABELLEN = ['profil', 'ziel', 'sporttag', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'coach_zustand', 'entscheidung']
+const TABELLEN = ['profil', 'ziel', 'unterziel', 'sporttag', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'coach_zustand', 'entscheidung']
 /** Gemerkte Minuten, dieselben für „Training vorschlagen“ und „Heute verwenden“. */
 const MINUTEN = 'ks.coach.minuten', MINUTEN_VORGABE = 30
 

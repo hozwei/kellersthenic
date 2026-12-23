@@ -9,7 +9,8 @@ import { ERGAENZUNGEN, GRUNDBEWEGUNGEN, musterVon } from './muster.js'
 import { ausdauerStand, grundsaetze, stand as stufenStand, vorgabeListe } from './entwicklung.js'
 import { mitSatz, nurFinger, vorgabeAus, zuJungFuerFinger } from './vorgabe.js'
 import { zielweg } from './zielweg.js'
-import { belastungsstufe, gemachtesSoll } from './gemacht.js'
+import { aktivesUnterziel, kandidaten, probeFaellig, saetzeFuerMarke, unterzielWeg } from './unterziel.js'
+import { belastungsstufe, dosierungAlt, gemachtesSoll, jetztLeichter, messgroessePasst, stufeHeute, terminHeute, vollstaendig } from './gemacht.js'
 import { NACHT_BIS } from './aktionen.js'
 import { heuteZustand, termineJeUebung } from './alltag.js'
 import { verlaufAehnlich, abstandPruefen } from './abstaende.js'
@@ -17,13 +18,16 @@ import { leichtereStufen, BEREICHE, MUSKEL_BEREICH, klassenBei, hoechste, NUR_HI
 import { testHinweis, GRUNDTEST, GRUNDTEST_MINUTEN, testBereiche, testSchutz, koerperlich, karte, warnzeichenHeute } from './tests.js'
 
 const BESTAETIGT = ['erledigt', 'zu_einfach']
-export const REGELVERSION = '1.8'
+export const REGELVERSION = '1.9'
 export const WECHSEL_MINUTEN = 1
 const SEKUNDEN_JE_WDH = 4
 const EINRICHTEN_S = 60
 const U = REGELN.umfang
 const W = REGELN.wiedereinstieg
 const A = REGELN.aufbau
+const RU = REGELN.unterziel
+/** „Ziel“ des Unterziels neben den Nummern der Ziele (reihe): Es zählt wie ein Kraftziel. */
+const UZ = -1
 /** Nach mehr als 14 Tagen ohne die Übung beginnt sie wieder mit der Stufe leicht (dosierung.rueckkehr; Annahme, Verfahren 8), außer das
  * Bewegungsmuster wurde weiter trainiert (dann erst nach 28 Tagen). */
 export const RUECKKEHR_TAGE = W.leicht_nach_tagen_ohne_die_uebung
@@ -92,21 +96,19 @@ export function verlaufAusZeilen(z) {
     const kg = s.map(x => Number(x.last_kg)).filter((x, i) => s[i].last_kg != null && Number.isFinite(x))
     const planKg = !s.length && BESTAETIGT.includes(rm.get(u.id)) && u.daten.soll?.last_kg != null ? Number(u.daten.soll.last_kg) : null
     l.push({ id: u.id, uebung_id: u.daten.uebung_id, name: u.daten.name ?? null, soll: u.daten.soll || {}, reihenfolge: u.daten.reihenfolge, saetze: s.length,
-      eingetragen: s.map(x => ({ nr: x.nr, wiederholungen: x.wiederholungen ?? null, dauer_s: x.dauer_s ?? null })),
-      kg: kg.length ? Math.min(...kg) : planKg, verworfen: u.daten.heute?.verworfen || [], ausgelassen: !!u.daten.heute?.ausgelassen,
+      eingetragen: s.map(x => ({ nr: x.nr, wiederholungen: x.wiederholungen ?? null, dauer_s: x.dauer_s ?? null, ...(x.seite ? { seite: x.seite } : {}), ...(x.last_kg != null ? { last_kg: Number(x.last_kg) } : {}) })),
+      kg: kg.length ? Math.min(...kg) : planKg, verworfen: u.daten.heute?.verworfen || [], ausgelassen: !!u.daten.heute?.ausgelassen, ...(u.daten.heute?.unterziel ? { unterziel: u.daten.heute.unterziel } : {}), ...(u.daten.heute?.probe ? { probe: true } : {}),
       letzter_satz: s.map(x => x.erledigt_am).reduce((a, x) => (x && (!a || ms(x) > ms(a)) ? x : a), null), rueckmeldung_am: rmZeit.get(u.id) || null,
       antwort: rm.get(u.id) || null })
     uebungen.set(u.daten.einheit_id, l)
   }
   return (z.einheit || []).map(e => ({
-    id: e.id, quelle: e.daten.quelle, begonnen_am: e.daten.begonnen_am, beendet_am: e.daten.beendet_am,
+    id: e.id, quelle: e.daten.quelle, begonnen_am: e.daten.begonnen_am, beendet_am: e.daten.beendet_am, katalogstand: e.daten.katalogstand ?? null,
     uebungen: (uebungen.get(e.id) || []).sort((a, b) => a.reihenfolge - b.reihenfolge).map(u => ({ ...u, angebot: angebote.get(e.id + ':' + u.uebung_id) || null }))
   })).sort((a, b) => ms(a.begonnen_am) - ms(b.begonnen_am))
 }
 
 const begonnen = (u) => u.saetze > 0 || !!u.antwort
-/** Alle geplanten Sätze eingetragen (bei „je Seite“ beide Seiten); ohne Plan zählt, was da ist. Dann fehlt höchstens die Antwort. */
-const vollstaendig = (u) => u.saetze > 0 && u.saetze >= (vorgabeListe(u.soll) ? (u.soll.saetze || 1) * (u.soll.seitenweise ? 2 : 1) : 1)
 
 /** Frühere Belastungen als Ereignisse mit Bereichen und Zeitansatz (05, 08). */
 export function belastungsereignisse({ einheiten = [], sporttage = [], tests = [], katalog, jetzt, zone, profilOhneBouldern }) {
@@ -139,7 +141,7 @@ export function belastungsereignisse({ einheiten = [], sporttage = [], tests = [
       // Klasse je Bereich aus der fachlichen Prüfung bei der geplanten Stufe, höher bei mehr eingetragenen Sätzen oder Umfang (ohne
       // Angabe: regulär); leichte Bereiche zählen nicht.
       const jeKlasse = new Map()
-      for (const [b, kl] of klassenBei(c, u.antwort || u.soll?.stufe ? belastungsstufe(u.soll, u.eingetragen, c) : null)) { if (!jeKlasse.has(kl)) jeKlasse.set(kl, []); jeKlasse.get(kl).push(b) }
+      for (const [b, kl] of klassenBei(c, u.antwort || u.soll?.stufe ? belastungsstufe(u.soll, u.eingetragen, c, dosierungAlt(e.katalogstand, c)) : null, { frueher: true })) { if (!jeKlasse.has(kl)) jeKlasse.set(kl, []); jeKlasse.get(kl).push(b) }
       let n = 0
       for (const [kl, bereiche] of jeKlasse) {
         const x = { art: 'training', id: e.id + ':' + u.id + (n++ ? ':' + kl : ''), einheit_uebung_id: u.id, uebung_id: u.uebung_id, bereiche, klasse: kl, tag: tagE, zone,
@@ -257,11 +259,11 @@ export function eingabeAusZeilen(z, { uebungen, verfuegbar, version, jetzt, zone
     jetzt, zone, aktion: anfrage.aktion, minuten: anfrage.minuten ?? null, ziel_id: anfrage.ziel_id ?? null, heute, durchgang_id: anfrage.durchgang_id ?? null,
     profil: { bouldern: profil.bouldern, einschraenkungen: profil.einschraenkungen || [], beschwerden: profil.beschwerden || [], auflagen: profil.auflagen || [], erfahrung: profil.erfahrung ?? null, geburtsjahr: profil.geburtsjahr ?? null },
     // Sporttage in ihrer zeitlichen Folge: Welcher in einer Erklärung steht, hängt sonst an der Reihenfolge der Zeilen (App und Server lesen anders).
-    ziele: l('ziel').map(x => ({ id: x.id, ...x.daten })), sporttage: l('sporttag').map(x => ({ id: x.id, ...x.daten })).filter(s => !(s.datum < abTag))
+    ziele: l('ziel').map(x => ({ id: x.id, ...x.daten })), unterziele: l('unterziel').map(x => ({ id: x.id, ...x.daten })), sporttage: l('sporttag').map(x => ({ id: x.id, ...x.daten })).filter(s => !(s.datum < abTag))
       .sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : ms(a.beginn || 0) - ms(b.beginn || 0) || (a.id < b.id ? -1 : 1))),
     einheiten: verlaufAusZeilen(z).filter(e => !(ms(e.begonnen_am) < ab)),
     tests: l('test_ergebnis').map(x => ({ id: x.id, ...x.daten })).filter(t => !(ms(t.gemessen_am) < ab)), zustand,
-    katalog: { version, uebungen }, verfuegbar, ort_fehlt: !!anfrage.ort_fehlt, testauswahl: Array.isArray(anfrage.tests) ? anfrage.tests : null, pruefen: anfrage.pruefen || null, pruefen_stufen: anfrage.pruefen_stufen || null, pruefen_griff_frei: !!anfrage.pruefen_griff_frei, zielweg: anfrage.zielweg ?? null,
+    katalog: { version, uebungen }, verfuegbar, ort_fehlt: !!anfrage.ort_fehlt, testauswahl: Array.isArray(anfrage.tests) ? anfrage.tests : null, pruefen: anfrage.pruefen || null, pruefen_stufen: anfrage.pruefen_stufen || null, pruefen_griff_frei: !!anfrage.pruefen_griff_frei, zielweg: anfrage.zielweg ?? null, unterziel_wege: !!anfrage.unterziel_wege,
     andere: Array.isArray(anfrage.andere) ? anfrage.andere : null
   }
 }
@@ -306,9 +308,11 @@ export function entscheide(e) {
   // „Leicht“) und passt immer. Sie ist ein Angebot für heute, kein Ziel, und zählt nirgends als Kraftarbeit.
   const wegen = r.grund.werte?.haeufigster
   if (!['bereich', 'termin', 'termin_andere', 'vortag', 'bouldertag'].includes(wegen)) return r
-  const ruhig = rechnen({ ...e, ziel_id: null, ziele: [{ id: r.ziel.id, art: 'beweglichkeit', rang: 1, fokus: [], aktiv: true, abschluss: null }] })
+  const ruhig = rechnen({ ...e, ziel_id: null, unterziele: [], ziele: [{ id: r.ziel.id, art: 'beweglichkeit', rang: 1, fokus: [], aktiv: true, abschluss: null }] })
   if (ruhig.art !== 'VORSCHLAG') return r
-  return { ...ruhig, erholung: true, grund: grund(wegen === 'bereich' ? 'coach.grund.erholung' : 'coach.grund.ruhig_termin', { ziel: r.ziel.art }), ziel: { ...r.ziel, gewaehlt: r.ziel.id === e.ziel_id }, ausgeschlossen: r.ausgeschlossen, fehlende_auflagen: r.fehlende_auflagen }
+  // Auch die ruhige Einheit nennt das aktive Unterziel: Daran erkennt die App, ob sie noch zum Stand passt.
+  const u = aktivesUnterziel(e.unterziele || [])
+  return { ...ruhig, ...(u ? { unterziel: { id: u.id, uebung_id: u.uebung_id, name: u.name ?? u.uebung_id, dabei: false } } : {}), erholung: true, grund: grund(wegen === 'bereich' ? 'coach.grund.erholung' : 'coach.grund.ruhig_termin', { ziel: r.ziel.art }), ziel: { ...r.ziel, gewaehlt: r.ziel.id === e.ziel_id }, ausgeschlossen: r.ausgeschlossen, fehlende_auflagen: r.fehlende_auflagen }
 }
 
 function entscheideFuer(e) {
@@ -333,7 +337,7 @@ function entscheideFuer(e) {
   if (e.aktion !== 'verlauf' && warnzeichenHeute(e.tests || [], jetzt, zone)) return ende('STOPP', grund('tests.stopp_heute'), { hinweise: [grund('coach.hinweis.notruf')] })
   // Offene Beschwerden (beim Training gestoppt oder noch ärztlich zu klären) halten Vorschläge, Prüfung und Tests an, bis sie geklärt sind.
   if (e.aktion !== 'verlauf' && e.zustand?.beschwerden_ab) return ende('STOPP', grund('coach.grund.beschwerden_offen', { seit: lokal(e.zustand.beschwerden_ab, zone).datum }), { hinweise: [grund('coach.hinweis.notruf')] })
-  if (tag === 'NUR_ANSICHT' && !e.zielweg) return ende('NUR_ANSICHT', grund('coach.grund.ansicht'))
+  if (tag === 'NUR_ANSICHT' && !e.zielweg && !e.unterziel_wege) return ende('NUR_ANSICHT', grund('coach.grund.ansicht'))
   if (tag === 'STOPP') return ende('STOPP', grund('coach.grund.stopp'), { hinweise: [grund('coach.hinweis.notruf')] })
   if (tag === 'ZEIT_ERFRAGEN') return ende('ZEIT_ERFRAGEN', grund('coach.grund.zeit_fehlt'))
   if (tag === 'KEINE_ZEIT') return ende('KEINE_ZEIT', grund('coach.grund.keine_zeit'))
@@ -415,7 +419,7 @@ function entscheideFuer(e) {
     return ende('TEST', grund(tag === 'NUR_LEICHT_UNABHAENGIG_PRUEFEN' ? 'coach.grund.test_bouldertag' : 'coach.grund.test'), { test_minuten: GRUNDTEST_MINUTEN, aufgaben })
   }
   // Die Prüfung vor dem Start (Vorschlag, eigene Vorlage) braucht kein Ziel: Eignung hängt nicht vom Ziel ab (Paket A).
-  if (!ziele.length && !e.pruefen && !e.zielweg) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
+  if (!ziele.length && !e.pruefen && !e.zielweg && !e.unterziel_wege) return ende('ZIEL_ERFRAGEN', grund('coach.grund.ziel_fehlt'))
 
   // Verlauf je Ausführung (nur der Vergleichsabschnitt zählt für Stufen und Abwechslung).
   const imAbschnitt = einheiten.filter(x => !zustand.abschnitt_ab || ms(x.begonnen_am) >= ms(zustand.abschnitt_ab))
@@ -441,11 +445,11 @@ function entscheideFuer(e) {
       if (!u.uebung_id || !begonnen(u)) continue
       gemieden.delete(u.uebung_id)
       const l = termineJe.get(u.uebung_id) || []
-      // Bestätigtes zählt, wie es eingetragen ist; bei „Zu schwer“ und Abbruch zeigt der Plan, woran es lag.
-      const ganz = vollstaendig(u)
-      const soll = BESTAETIGT.includes(u.antwort) || (!u.antwort && ganz) || !vorgabeListe(u.soll) ? gemachtesSoll(u.soll, u.eingetragen, katalog.get(u.uebung_id)?.coach) : u.soll
-      gemacht.set(u, soll)
-      l.push({ tag: tagX, soll, geplant: u.soll?.stufe ?? belastungsstufe(u.soll, u.eingetragen, katalog.get(u.uebung_id)?.coach), antwort: u.antwort, angebot: u.angebot, start: x.begonnen_am, einheit_id: x.id, kg: u.kg ?? null, vollstaendig: ganz })
+      // Hat ein neuer Katalog die Dosierung seitdem geändert, zählt der Termin in der heutigen (gemacht.js).
+      const ganz = vollstaendig(u), coach = katalog.get(u.uebung_id)?.coach, { alt, fremd, soll, angebot } = terminHeute(x, u, coach)
+      // Für „bei ähnlichem Abstand zuletzt“ zählt, was damals wirklich gemacht wurde, in den Zahlen von damals.
+      gemacht.set(u, alt ? gemachtesSoll(u.soll, u.eingetragen, null) : soll)
+      l.push({ tag: tagX, soll, geplant: fremd ? soll?.stufe : alt ? stufeHeute(u.soll, u.eingetragen, coach) : u.soll?.stufe ?? (messgroessePasst(u.soll, coach, u.eingetragen) ? null : soll?.stufe) ?? belastungsstufe(u.soll, u.eingetragen, coach), ...(alt ? { alt, fremd, damals: vorgabeListe(u.soll), neu_leicht: jetztLeichter(u.soll, coach) } : {}), antwort: u.antwort, angebot, start: x.begonnen_am, einheit_id: x.id, kg: u.kg ?? null, vollstaendig: ganz })
       termineJe.set(u.uebung_id, l)
       const f = katalog.get(u.uebung_id)?.grund_id || u.uebung_id
       if (BESTAETIGT.includes(u.antwort)) vorstufe.set(f, Math.min(vorstufe.get(f) ?? Infinity, katalog.get(u.uebung_id)?.level ?? Infinity))
@@ -502,7 +506,7 @@ function entscheideFuer(e) {
   const verlaufVon = (m) => musterVerlauf.get(m) || LEER
 
   // Zurückgestellte Ausführungen und gesperrte Übergänge bleiben über einen Wiedereinstieg hinweg (10 §2); nur eine Neubewertung hebt sie auf.
-  const davor = zustand.abschnitt_ab ? termineJeUebung(einheiten.filter(x => ms(x.begonnen_am) < ms(zustand.abschnitt_ab)), { zone }) : null
+  const davor = zustand.abschnitt_ab ? termineJeUebung(einheiten.filter(x => ms(x.begonnen_am) < ms(zustand.abschnitt_ab)), { zone, katalog }) : null
   const staende = new Map()
   const bestaetigterTermin = (id) => [...(termineJe.get(id) || [])].reverse().find(t => BESTAETIGT.includes(t.antwort))
   const standVon = (id) => {
@@ -541,7 +545,7 @@ function entscheideFuer(e) {
   // Heute keine Schritte: müde, „Heute lieber ruhig“ oder mehrere Übungen in dieser Woche zu schwer (05 §5).
   const ruhigeWoche = schwerSieben >= RUHIG.anzahl
   const schritteHeute = !e.heute?.ruhig && !muede.has('allgemein') && !ruhigeWoche
-  const hochErlaubt = (zi) => HOCH_ERFAHRUNG.includes(profil.erfahrung) && HOCH_ZIELE.includes(arten[zi])
+  const hochErlaubt = (zi) => HOCH_ERFAHRUNG.includes(profil.erfahrung) && (zi === UZ || HOCH_ZIELE.includes(arten[zi]))
   /** Längste bestätigte Ausdauer der letzten 28 Tage mit einer anderen Übung, in Minuten (Übertrag auf das neue Gerät). */
   const ausdauerSonst = (id) => {
     let m = 0
@@ -580,17 +584,20 @@ function entscheideFuer(e) {
   }
   /**
    * Erster künftiger Termin, vor den Arbeit in dieser Stufe nicht passt, sonst null: ein Bouldertermin (Griff, Zug, Schultern), sonst eine
-   * geplante andere Aktivität mit denselben Bereichen. Mitarbeit braucht nur den Anteil der Frist.
+   * geplante andere Aktivität mit denselben Bereichen. Mitarbeit braucht nur den Anteil der Frist. voll: Die Stufe zählt auch, wenn die
+   * Übung sie nicht hat (Prüfsatz ohne Stufe hoch).
    */
-  const terminKonflikt = (c, stufe, bis) => {
+  const terminKonflikt = (c, stufe, bis, voll = false) => {
     if (!termine.length && !andereTermine.length) return null
-    const kl = klassenBei(c, stufe ?? undefined)
+    const kl = klassenBei(c, stufe ?? undefined, { frueher: voll })
     const zuNah = (t, bereiche) => (c.bereiche || []).some(b => bereiche.includes(b) && !passtVor(t, bis, kl.get(b) || 'leicht', istHaupt(c, b) ? 1 : ANTEIL_MIT))
     return termine.find(t => zuNah(t, BOULDER_BEREICHE)) || andereTermine.find(t => zuNah(t, t.bereiche)) || null
   }
   /** Schlüssel und Werte zu einem solchen Termin (Ausschlussgrund). */
   const terminGrund = (t) => (t.art === 'andere' ? ['termin_andere', { tag: t.datum, name: t.name || null }] : ['termin', { tag: t.datum }])
 
+  /** Stufe eines geplanten Solls für den Abstand zum Termin; in fremder Messgröße vorsichtig wie beim Start (pruefen_stufen). */
+  const stufeVon = (c, soll) => (c.dosierung && !messgroessePasst(soll, c) ? hoechste([soll.stufe ?? 'regulaer', stufeAusSoll(c.dosierung, soll)]) : soll.stufe)
   // Eignung je Ausführung; für alle anderen den Grund merken.
   const ausgeschlossen = {}
   // fuersZiel: dieselbe Zählung nur für Übungen, die zu einem Ziel passen (für den genannten Grund).
@@ -702,6 +709,28 @@ function entscheideFuer(e) {
       schritte: w.schritte.map(({ u, stand, tage }) => ({ id: u.id, name: u.name, level: u.level ?? null, stand, tage })) } })
   }
   const wege = reihe.map(z => (z.uebung_id ? wegZu(z.uebung_id) : null))
+  /** Weg zu einem Unterziel (unterziel.js) aus dem laufenden Vergleichsabschnitt. Ein geschaffter Schritt gilt für den nächsten als Vorstufe,
+   * für den ersten Schritt eines späteren Strangs die Grundlage, die dieser Strang verlangt. */
+  function wegZumUnterziel(z) {
+    const ab = zustand.abschnitt_ab ? ms(zustand.abschnitt_ab) : -Infinity
+    const koennen = Object.fromEntries(Object.entries(z.koennen || {}).filter(([, am]) => ms(am) >= ab))
+    const rechnen = () => unterzielWeg({ ...z, koennen }, { uebungen: katalog, einheiten: imAbschnitt, erfahrung: profil.erfahrung, zone, geht: u => !dauerGrund(u), weg: wegZu })
+    const w = rechnen()
+    if (w?.art !== 'fertigkeit') return w
+    const vorher = vorbereitet.size
+    for (const s of w.straenge) s.schritte.forEach((x, i) => { if (x.hand || (i > 0 ? s.schritte[i - 1].stand === 'geschafft' : s.grundlage)) for (const id of x.ids) vorbereitet.add(id) })
+    return vorbereitet.size > vorher ? rechnen() : w
+  }
+  if (e.unterziel_wege) {
+    // Jedes Unterziel für sich: Was die Person bei einem abgehakt hat, macht beim anderen keinen Schritt planbar.
+    const grundstand = new Set(vorbereitet), fuerSich = (z) => { const w = kurz(wegZumUnterziel(z)); vorbereitet.clear(); for (const id of grundstand) vorbereitet.add(id); return w }
+    const warum = (u) => { const g = dauerGrund(u); return g ? grund('einheiten.eignung.' + g[0], g[1] || {}) : null }
+    const schritt = (x) => ({ id: x.u.id, ids: x.ids, schluessel: x.ids[0], name: x.u.name, level: x.u.level ?? null, kriterium: x.kriterium, best: x.best, erreicht_am: x.erreicht_am ?? null, tage: x.tage ?? null, stand: x.stand, ...(x.wieder ? { wieder: true } : {}), hand: x.hand ?? null, fraglich: !!x.fraglich, ...(x.form ? { form: x.form } : {}), geht: x.geht, grund: x.geht ? null : warum(x.u), ziel: !!x.ziel })
+    const kurz = (w) => w && { art: w.art, fertigkeit: w.fertigkeit?.id ?? null, name: w.ziel.u.name, geschafft: w.geschafft, gesamt: w.gesamt, bereit: w.bereit, ziel: schritt(w.ziel),
+      straenge: w.straenge.map(s => ({ id: s.id, offen: s.offen, fertig: s.fertig, jetzt: s.jetzt, schritte: s.schritte.map(schritt) })) }
+    return ende('UNTERZIELE', grund('coach.grund.ansicht'), { wege: Object.fromEntries((e.unterziele || []).map(z => [z.id, fuerSich(z)])) })
+  }
+  const unterziel = aktivesUnterziel(e.unterziele || []), uWeg = unterziel && wegZumUnterziel(unterziel)
   for (const u of katalog.values()) {
     if (!u.coach || u.waehlbar === false) continue
     const r = eignungsGrund(u)
@@ -786,7 +815,8 @@ function entscheideFuer(e) {
   const hoechstens = bloeckeMax(e.minuten)
   /** Freie Minuten für einen Ausdauerblock: beim Hauptziel fast die ganze Zeit, beim Gewicht die Hälfte, als Nebenziel ein Drittel. */
   const ausdauerZeit = (zi) => {
-    const art = arten[zi]
+    // Ein Unterziel auf einem Ausdauergerät dient zugleich einem Hauptziel Ausdauer oder Gewicht und bekommt dann dessen Zeit.
+    const art = arten[zi === UZ && ['ausdauer', 'gewicht'].includes(arten[0]) ? 0 : zi]
     if (zi > 0) return Math.max(5, Math.floor(netto * A.ausdauer_anteil_als_nebenziel))
     return art === 'ausdauer' ? netto - 1 : art === 'gewicht' ? Math.max(5, e.minuten < 30 ? netto - 6 : Math.floor(netto / 2)) : Math.max(5, Math.floor(netto * A.ausdauer_anteil_als_nebenziel))
   }
@@ -828,7 +858,8 @@ function entscheideFuer(e) {
   // ---- Auswahl innerhalb eines Musters (10 Abschnitt 4) ----
   const geeignetJe = new Map(geeignet.map(u => [u.id, u]))
   const bis = terminBisWechsel(profil.erfahrung)
-  const zurStufeLeicht = (u) => !!u.coach.dosierung && ((termineJe.get(u.id) || []).at(-1)?.soll?.stufe ?? 'regulaer') !== 'leicht'
+  // Auch, wenn „Zu schwer“ noch der leichten Stufe einer älteren Dosierung galt und die heutige kleiner ist: Die kennt die Person nicht.
+  const zurStufeLeicht = (u) => { const l = (termineJe.get(u.id) || []).at(-1); return !!u.coach.dosierung && ((l?.soll?.stufe ?? 'regulaer') !== 'leicht' || !!l?.neu_leicht) }
   /** Nach „Zu schwer“ schon in der leichten Stufe: weiter nur mit einer leichteren Ausführung aus den Lernschritten. */
   const zuSchwer = (u) => { const s = standVon(u.id); return s.offen_schwer && !s.leichter && !zurStufeLeicht(u) }
   /** Leichtere Ausführung desselben Musters aus den Lernschritten, die nicht selbst gerade zu schwer war. */
@@ -894,7 +925,7 @@ function entscheideFuer(e) {
     const ersetzt = stamm.find(x => x.fertig)?.u ?? null
     // Neues nur, wenn es weitergeht: Eine Ergänzung beginnt erst nach den laufenden und nur, wenn dafür ein Platz frei ist. Ohne
     // jeden anderen Block bliebe die Einheit sonst leer.
-    if (bloecke.length && !kern(g, zi) && (!neueErgaenzungen || (!ersetzt && !laeuftIn(g, zi) && ergaenzungenVoll(zi)))) return []
+    if (bloecke.some(b => !b.unterziel) && !kern(g, zi) && (!neueErgaenzungen || (!ersetzt && !laeuftIn(g, zi) && ergaenzungenVoll(zi)))) return []
     // Ruhig heißt: nur Bekanntes, wie es war.
     const neue = schritteHeute || notfalls ? neueVon(g, zi, [], stamm.filter(x => x.fertig)) : []
     return [...neue.slice(0, 40).map(k => ({ u: k.u, rolle: 'neu', ersetzt })), ...stamm.filter(x => x.fertig && !x.sperre).map(x => ({ ...x, rolle: 'stamm' }))]
@@ -919,7 +950,7 @@ function entscheideFuer(e) {
     const ende = (x) => start + Math.max(e.minuten || 0, blockMinuten(x)) * 60000
     // Abstand zum nächsten Bouldertermin mit dem Soll, das tatsächlich geplant ist (die Eignung oben rechnet mit derselben
     // Vorgabe; hier zählt vor allem die leichtere Ausführung aus den Lernschritten).
-    const konflikt = terminKonflikt(c, soll.stufe, ende(soll))
+    const konflikt = terminKonflikt(c, stufeVon(c, soll), ende(soll))
     if (konflikt) { merk(...terminGrund(konflikt)); return null }
     // Ein Angebot erscheint nur, wenn auch die neue Stufe vor den nächsten Termin passt (07 §2: Zeit und Erholung vorher prüfen).
     let angebote = [plan.angebot, plan.alternativ].filter(o => o && !ohneAngebot && !(o.soll.stufe !== soll.stufe && terminKonflikt(c, o.soll.stufe, ende(o.soll))))
@@ -927,11 +958,14 @@ function entscheideFuer(e) {
     const feld = (o) => { const x = { ...o.soll }; if (c.seitenweise) x.seitenweise = true; return { angebot: vorgabeListe(x), angebot_soll: x, angebot_art: o.art } }
     // Der heutige Termin ist der nächste nach den bestätigten; eine abgeschlossene Übung oder ihr leichterer Ersatz zählt nicht mit.
     const stamm = w.a && !w.fertig && !w.statt ? { n: w.a.bestaetigt + 1, bis } : null
+    // Hat der Katalog die Übung seit dem letzten bestätigten Termin anders gezählt oder dosiert, sagt „Warum?“ das dazu.
+    const letzter = plan.art === 'vertraut' ? termineJe.get(u.id)?.findLast(x => BESTAETIGT.includes(x.antwort)) : null
+    const umgestellt = !!letzter?.alt && (letzter.fremd || JSON.stringify(letzter.damals) !== JSON.stringify(vorgabeListe(soll)))
     return {
       uebung_id: u.id, name: u.name, familie: u.grund_id || u.id, grunduebung: u.grunduebung || null, muster: g.muster, rolle: w.rolle, soll,
       minuten: Math.max(blockMinuten(soll), ...angebote.map(o => blockMinuten({ ...o.soll, ...(c.seitenweise ? { seitenweise: true } : {}) }))),
       art: w.statt ? 'leichtere_stufe' : plan.art, vorgabe: vorgabeListe(soll), stufe: soll.stufe ?? null,
-      ...(plan.ursache && !w.statt ? { ursache: plan.ursache } : {}), ...(plan.art === 'kennenlernen' && vorNeubeginn.has(u.id) ? { neubeginn: true } : {}), ...(plan.kennbar && !w.statt ? { kennbar: true } : {}),
+      ...(plan.ursache && !w.statt ? { ursache: plan.ursache } : umgestellt && !w.statt ? { ursache: 'umgestellt' } : {}), ...(plan.art === 'kennenlernen' && vorNeubeginn.has(u.id) ? { neubeginn: true } : {}), ...(plan.kennbar && !w.statt ? { kennbar: true } : {}),
       ...(angebote[0] ? feld(angebote[0]) : {}), ...(angebote[0]?.vorgewaehlt ? { angebot_vorgewaehlt: true } : {}), ...(angebote[1] ? { alternativ: feld(angebote[1]) } : {}),
       fortsetzung: w.rolle === 'stamm', ...(stamm ? { stamm } : {}), ...(w.ersetzt ? { ersetzt: w.ersetzt.name } : {}),
       ...(plan.zuletzt ? { zuletzt: plan.zuletzt } : {}), ...(plan.zuletzt_kg != null ? { zuletzt_kg: plan.zuletzt_kg } : {}),
@@ -1006,6 +1040,39 @@ function entscheideFuer(e) {
     return !!b && aufnehmen(Object.assign(b, { zielweg: { ziel: reihe[zi].id, uebung_id: w.ziel.id, name: w.ziel.name, ...(w.bereit ? { fehlt: dauerGrund(w.ziel)?.[1]?.fehlt || [] } : {}) } }), m, e.minuten)
   }
 
+  /**
+   * Unterziel (17_Unterziel): ein Schritt aus einem seiner Stränge, höchstens ein Block je Einheit. Fristen, Beschwerden, Geräte und Auflagen
+   * gelten wie sonst; geht der erste Strang heute nicht, kommt der nächste. erste: der Block, den das Hauptziel mindestens braucht.
+   */
+  function unterzielBlock(erste = null) {
+    if (!uWeg || bloecke.length >= hoechstens) return false
+    for (const x of kandidaten(uWeg, jetzt)) {
+      const u = x.schritt.u, m = geeignetJe.has(u.id) ? musterZu(u) : null
+      if (!m || e.ohne?.has(u.id) || erledigt.has(m.id) || (!schritteHeute && !termineJe.has(u.id))) continue
+      const b = blockAus({ id: m.id, muster: m.muster }, UZ, { u, rolle: 'unterziel' })
+      const freihalten = !erste || (u.coach.art === 'ausdauer' && katalog.get(erste.uebung_id).coach.art === 'ausdauer') ? 0 : erste.minuten + WECHSEL_MINUTEN
+      if (!b || !zeitMit(b, e.minuten - freihalten)[1]) continue
+      const naechster = x.strang.schritte[x.strang.jetzt], g = naechster && !naechster.geht ? dauerGrund(naechster.u) : null
+      // Ein Prüfsatz kann mehr sein als geplant: Er braucht vor dem nächsten Termin den Abstand der hohen Stufe.
+      const probe = schritteHeute && probeFaellig(x.schritt, b.soll, imAbschnitt, { jetzt, zone }) && !terminKonflikt(u.coach, 'hoch', start + (e.minuten || 0) * 60000, true)
+      Object.assign(b, { unterziel: { id: unterziel.id, uebung_id: unterziel.uebung_id, name: unterziel.name ?? uWeg.ziel.u.name, strang: x.strang.id, schritt: x.index + 1, von: x.strang.schritte.length, kriterium: x.schritt.kriterium, best: x.schritt.best?.satz ?? null,
+        ...(x.erhalten ? { erhalten: true } : {}), ...(probe ? { probe: true } : {}), ...(g?.[0] === 'auflage' ? { fehlt: g[1].fehlt } : {}) } })
+      // Ein Versuch je Übung: kein weiterer Schritt daneben.
+      if (probe) for (const k of ['angebot', 'angebot_soll', 'angebot_art', 'angebot_vorgewaehlt', 'alternativ', 'dritter']) delete b[k]
+      const saetze = saetzeFuerMarke(x.schritt, b.soll, u.coach, probe)
+      if (saetze > (b.soll.saetze || 1)) {
+        while (b.soll.saetze < saetze) b.soll = mitSatz(b.soll)
+        // Ein Angebot in derselben Stufe behält so viele Sätze: Wer es annimmt, soll die Marke noch erreichen können.
+        const heben = (x) => { while (x && x.stufe === b.soll.stufe && (x.saetze || 1) < saetze) x = mitSatz(x); return x }
+        for (const a of [b, b.alternativ]) if (a?.angebot_soll) { a.angebot_soll = heben(a.angebot_soll); a.angebot = vorgabeListe(a.angebot_soll) }
+        b.vorgabe = vorgabeListe(b.soll); b.minuten = Math.max(b.minuten, ...[b.soll, b.angebot_soll, b.alternativ?.angebot_soll].filter(Boolean).map(blockMinuten)); delete b.dritter
+        if (!zeitMit(b, e.minuten - freihalten)[1]) continue
+      }
+      if (aufnehmen(b, m, e.minuten)) return true
+    }
+    return false
+  }
+
   // Nebenziele (02_Ziele, 06 Abschnitt 1): ab 30 Minuten gehört ein Platz dem Ziel, das am längsten nichts bekommen hat, bei weniger
   // Zeit nur, wenn es eine Woche her ist. Trifft schon ein Block des Hauptziels das Nebenziel, ist es bedient.
   const bedient = (zi) => bloecke.some(b => (wege[zi]?.schritte[wege[zi].jetzt] ? b.zielweg?.ziel === reihe[zi].id : zielnutzen(katalog.get(b.uebung_id), reihe[zi]) >= 2))
@@ -1025,16 +1092,25 @@ function entscheideFuer(e) {
   // 0 · die Zielübung des Hauptziels, danach die des Nebenziels, das an der Reihe ist: Später wäre ihr Muster in langen Einheiten schon
   // vom Grundstock belegt.
   wegBlock(0)
+  // Das Unterziel teilt sich diesen Platz mit den Nebenzielen, bis die Zeit für beide reicht: zuerst, was länger nicht dran war. Unter 30
+  // Minuten kommt es wie sie nur nach einer Woche dran. Das Hauptziel behält immer Zeit für mindestens eine Übung.
+  const geteilt = (e.minuten || 0) < RU.mit_nebenziel_ab_minuten, uZuletzt = Math.max(-Infinity, ...einheiten.filter(x => unterziel && x.uebungen.some(u => u.unterziel === unterziel.id && begonnen(u))).map(x => ms(x.begonnen_am)))
+  const uDarf = !!uWeg && (e.minuten >= A.nebenziel_ab_minuten || start - uZuletzt >= (A.nebenziel_bei_weniger_zeit_nach_tagen * 24 - TOLERANZ_H) * STUNDE) && (!geteilt || !nebenziele.length || uZuletzt <= nebenziele[0].zuletzt)
+  const erste = uDarf && !bloecke.length ? ordnung(0).flatMap(g => auswahlVon(g, 0).slice(0, 1).map(w => blockAus(g, 0, w))).find(Boolean) : null
+  if (uDarf && unterzielBlock(erste) && geteilt) { reserve = 0; nebenziele.length = 0 }
   if (reserve && wege[nebenziele[0].zi]?.schritte.length && wegBlock(nebenziele[0].zi, 'nebenziel')) reserve = 0
+  /** Der Block des Unterziels zählt nicht als Übung für das Hauptziel. */
+  const fremde = () => bloecke.filter(b => b.unterziel).length
   // 1 · Grundstock des Hauptziels mit der Zeit, die das Nebenziel übrig lässt; passt so gar nichts, bekommt das Hauptziel alles.
   const grundstock = ordnung(0).filter(g => kern(g, 0) === 'ja')
-  if (!fuellen(0, e.minuten - reserve, { muster: grundstock, hoechstensBloecke: hoechstens - (reserve ? 1 : 0) }) && !fuellen(0, e.minuten - reserve, { hoechstensBloecke: 1 }) && reserve) fuellen(0, e.minuten, { hoechstensBloecke: 1 })
+  if (!fuellen(0, e.minuten - reserve, { muster: grundstock, hoechstensBloecke: hoechstens - (reserve ? 1 : 0) }) && !fuellen(0, e.minuten - reserve, { hoechstensBloecke: 1 + fremde() }) && reserve) fuellen(0, e.minuten, { hoechstensBloecke: 1 + fremde() })
   // Zu wenig Zeit oder Abstand für die nächste Stufe: dieselben Übungen in der bisherigen, kürzeren Vorgabe.
   notfalls = true
-  if (!bloecke.length) for (const g of ordnung(0)) {
+  if (bloecke.length === fremde()) for (const g of ordnung(0)) {
     if (auswahlVon(g, 0).some(w => { const b = blockAus(g, 0, w, { ohneAngebot: true }); return b && aufnehmen(b, g, e.minuten) })) break
   }
-  if (!bloecke.length) return keinBaustein()
+  // Passt nur etwas fürs Unterziel und dient das dem Hauptziel nicht, gibt es wie ohne Unterziel keinen Vorschlag.
+  if (!bloecke.length || (bloecke.length === fremde() && !bedient(0))) return keinBaustein()
   notfalls = false
   // 2 · Nebenziel, 3 · die zweite Stammübung eines Musters kennenlernen.
   if (reserve) for (const { zi } of nebenziele) {
@@ -1063,7 +1139,8 @@ function entscheideFuer(e) {
       }
     }
   }
-  // 5 · übrige Ziele.
+  // 5 · übrige Ziele, zuerst das Unterziel.
+  if (!bloecke.some(b => b.unterziel)) unterzielBlock()
   for (let zi = 1; zi < reihe.length; zi++) fuellen(zi, e.minuten, { rolle: 'nebenziel' })
   // 6 · Restzeit: ein dritter Satz, zuerst bei den Grundbewegungen und dort, wo er schon bestätigt ist; neue sind vorgewählt.
   let neueSaetze = schritteHoechstens()
@@ -1072,7 +1149,9 @@ function entscheideFuer(e) {
     const neu = b.dritter === 'moeglich'
     if (neu && (b.angebot || neueSaetze <= 0)) continue
     // Ein Schritt in derselben Stufe bekommt ihn auch; die hohe Stufe hat ihre eigene geprüfte Satzzahl.
-    const soll = mitSatz(b.soll), mehr = b.angebot && !neu ? [b, b.alternativ].filter(Boolean).map(({ angebot_soll: x }) => (x.stufe === soll.stufe ? mitSatz(x) : x)) : []
+    // Aus einem Satz werden zwei: Jetzt braucht es die Pause der Stufe.
+    const satzMehr = (x) => { const y = mitSatz(x); y.pause_s ??= katalog.get(b.uebung_id)?.coach?.dosierung?.stufen?.[y.stufe]?.pause_s; return y }
+    const soll = satzMehr(b.soll), mehr = b.angebot && !neu ? [b, b.alternativ].filter(Boolean).map(({ angebot_soll: x }) => (x.stufe === soll.stufe ? satzMehr(x) : x)) : []
     const minuten = Math.max(blockMinuten(soll), ...mehr.map(blockMinuten))
     if (arbeitsMinuten() - b.minuten + minuten + fix + festDazu(bloecke) > e.minuten) continue
     b.minuten = minuten
@@ -1087,7 +1166,7 @@ function entscheideFuer(e) {
   for (let zi = 0; zi < reihe.length; zi++) fuellen(zi, e.minuten, zi ? { rolle: 'nebenziel' } : {})
   for (const b of bloecke) delete b.dritter
 
-  const haupt = bloecke[0]
+  const haupt = bloecke.find(b => !b.unterziel) ?? bloecke[0]
   const reihenfolge = einheitOrdnen(bloecke.map(b => ({ b, muster: b.muster, grund: linieVon(b).grund, rolle: b.rolle })), arten[0]).map(x => x.b)
   bloecke.splice(0, bloecke.length, ...reihenfolge)
   const angebote = bloecke.filter(b => b.angebot).map(b => ({ uebung_id: b.uebung_id, von: b.vorgabe, zu: b.angebot, art: b.angebot_art }))
@@ -1135,6 +1214,12 @@ function entscheideFuer(e) {
     if (v) b.verlauf = v
   }
 
+  /** Das aktive Unterziel in dieser Einheit: dabei oder warum heute nicht (der Grund des Schritts, der dran wäre; platz: Er passte, war aber nicht an der Reihe). */
+  function unterzielStand() {
+    const x = uWeg && kandidaten(uWeg, jetzt)[0], g = x && !geeignetJe.has(x.schritt.u.id) ? eignungsGrund(x.schritt.u) : null
+    const dabei = bloecke.some(b => b.unterziel)
+    return { id: unterziel.id, uebung_id: unterziel.uebung_id, name: unterziel.name ?? uWeg?.ziel.u.name ?? unterziel.uebung_id, dabei, ...(!dabei && g ? { grund: grund('einheiten.eignung.' + g[0], g[1] || {}) } : {}), ...(!dabei && !g && x ? { platz: true } : {}) }
+  }
   const zielZiel = reihe[0]
   const hinweise = []
   // Kein eigener Hinweis zur Prüfung im Vorschlag (Entscheidung vom 20.12.2026); die Angabe steht auf der Übungsseite.
@@ -1153,7 +1238,7 @@ function entscheideFuer(e) {
     : ausgeschlossen.bereich ? grund('coach.grund.bereich_frueh', spaet ? { bereich: spaet.b, ab: new Date(spaet.p.ab).toISOString(), art: spaet.p.ereignis.art, tag: spaet.p.ereignis.tag, klasse: spaet.p.ereignis.klasse } : ausgeschlossen.bereich.beispiel) : null
   const g = grund(`coach.grund.${haupt.art}`, { ziel: zielZiel.art, name: haupt.name, fortsetzung: haupt.fortsetzung })
   return ende('VORSCHLAG', g, {
-    tag_grund: tagGrund, ziel: { id: zielZiel.id, art: zielZiel.art, gewaehlt: !!gewaehlt }, hinweise, ausgeschlossen, angebote,
+    tag_grund: tagGrund, ziel: { id: zielZiel.id, art: zielZiel.art, gewaehlt: !!gewaehlt }, hinweise, ausgeschlossen, angebote, ...(unterziel ? { unterziel: unterzielStand() } : {}),
     fehlende_auflagen: fehlendeAuflagen,
     einheit: { minuten: summe, fix: fix + mehrFest, wechsel: WECHSEL_MINUTEN, aufwaermen: aufwaermen(fix, mehrFest, bloecke, katalog), uebungen: bloecke }
   })

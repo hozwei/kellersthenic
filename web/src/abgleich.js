@@ -5,7 +5,7 @@ import { api } from './api.js'
 import { ereignisse, korb, metaLesen, metaSchreiben, neuAufbauen, offenFuer, sendestand, serverUebernehmen } from './speicher.js'
 
 // Eltern vor Kindern (wie der Server): so kommt beim Senden in Teilen nie ein Satz vor seiner Einheit an.
-const REIHE = ['profil', 'messwert', 'eigene_uebung', 'ziel', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'geraeteauswahl', 'sporttag', 'test_ergebnis', 'coach_zustand', 'entscheidung']
+const REIHE = ['profil', 'messwert', 'eigene_uebung', 'ziel', 'unterziel', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'geraeteauswahl', 'sporttag', 'test_ergebnis', 'coach_zustand', 'entscheidung']
 
 const ordnung = (a, b) => REIHE.indexOf(a.tabelle) - REIHE.indexOf(b.tabelle) || (a.zeit < b.zeit ? -1 : a.zeit > b.zeit ? 1 : 0)
 

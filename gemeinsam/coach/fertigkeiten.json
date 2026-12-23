@@ -1,0 +1,298 @@
+{
+ "version": "1.1",
+ "stand": "2026-12-23",
+ "verfahren": "17_Unterziel.md",
+ "quellen": {
+  "CAL-HF": {"anbieter": "Calisthenics.com", "titel": "Human Flag Progressions: 8 Steps From Flag Plank to Full Flag", "url": "https://calisthenics.com/how-to-do-human-flag-progressions/", "abgerufen": "2026-12-23"},
+  "CC-VS": {"anbieter": "Calisthenics Corner", "titel": "V-Sit: How to Do the Hold, Step-by-Step Progression", "url": "https://www.calisthenics-corner.com/skills/v-sit/", "abgerufen": "2026-12-23"},
+  "CP-AR": {"anbieter": "Calisthenics Progressions", "titel": "Archer Pull-Ups: Form, Levels and the Path to One Arm", "url": "https://calisthenicsprogressions.com/guides/archer-pull-up", "abgerufen": "2026-12-23"},
+  "CP-BL": {"anbieter": "Calisthenics Progressions", "titel": "Back Lever Progression: German Hang to Full Back Lever", "url": "https://calisthenicsprogressions.com/guides/back-lever-progression", "abgerufen": "2026-12-23"},
+  "CP-FL": {"anbieter": "Calisthenics Progressions", "titel": "Front Lever Progression: Tuck to Full, With Hold Times", "url": "https://calisthenicsprogressions.com/guides/front-lever-progression", "abgerufen": "2026-12-23"},
+  "CP-HF": {"anbieter": "Calisthenics Progressions", "titel": "Human Flag Progression: From Support Press to Full Flag", "url": "https://calisthenicsprogressions.com/guides/human-flag-progression", "abgerufen": "2026-12-23"},
+  "CP-HP": {"anbieter": "Calisthenics Progressions", "titel": "Handstand push-up progression: seven steps from the pike to a freestanding HSPU", "url": "https://calisthenicsprogressions.com/guides/handstand-push-up-progression", "abgerufen": "2026-12-23"},
+  "CP-HS": {"anbieter": "Calisthenics Progressions", "titel": "How to do a handstand: six steps from the wall to free balance", "url": "https://calisthenicsprogressions.com/guides/how-to-do-a-handstand", "abgerufen": "2026-12-23"},
+  "CP-KARTE": {"anbieter": "Calisthenics Progressions", "titel": "Calisthenics Skills Chart: Every Skill in Order", "url": "https://calisthenicsprogressions.com/guides/calisthenics-skills-chart", "abgerufen": "2026-12-23"},
+  "CP-MU": {"anbieter": "Calisthenics Progressions", "titel": "How to Do a Muscle-Up: The Steps and Numbers to Hit", "url": "https://calisthenicsprogressions.com/guides/how-to-do-a-muscle-up", "abgerufen": "2026-12-23"},
+  "CP-NC": {"anbieter": "Calisthenics Progressions", "titel": "Nordic curl progression: from the glute bridge to a full rep, with the number that moves you on", "url": "https://calisthenicsprogressions.com/guides/nordic-curl-progression", "abgerufen": "2026-12-23"},
+  "CP-OA": {"anbieter": "Calisthenics Progressions", "titel": "One-arm push-up progression: from the archer to a full rep on the floor", "url": "https://calisthenicsprogressions.com/guides/one-arm-push-up-progression", "abgerufen": "2026-12-23"},
+  "CP-OP": {"anbieter": "Calisthenics Progressions", "titel": "One-arm pull-up progression: every step from your first pull-up to one arm", "url": "https://calisthenicsprogressions.com/guides/one-arm-pull-up-progression", "abgerufen": "2026-12-23"},
+  "CP-PL": {"anbieter": "Calisthenics Progressions", "titel": "Planche progression: every step from the lean to the full planche, and the hold that moves you on", "url": "https://calisthenicsprogressions.com/guides/planche-progression", "abgerufen": "2026-12-23"},
+  "CP-PS": {"anbieter": "Calisthenics Progressions", "titel": "Pistol squat progression: nine steps from a supported squat to a free pistol, with the number for each", "url": "https://calisthenicsprogressions.com/guides/pistol-squat-progression", "abgerufen": "2026-12-23"},
+  "CP-PU": {"anbieter": "Calisthenics Progressions", "titel": "How to Do a Pull-Up: 4 Steps to Your First Rep", "url": "https://calisthenicsprogressions.com/guides/how-to-do-a-pull-up", "abgerufen": "2026-12-23"},
+  "CP-SH": {"anbieter": "Calisthenics Progressions", "titel": "Shrimp squat progression: from the Bulgarian split squat to the full shrimp, one number at a time", "url": "https://calisthenicsprogressions.com/guides/shrimp-squat", "abgerufen": "2026-12-23"},
+  "CX-DF": {"anbieter": "Calisthenics eXperience", "titel": "Dragon Flag Progression: 3 Stages With a Test for Each", "url": "https://www.calisthenicsexperience.com/en/blog/dragon-flag-progression-anti-extension-core", "abgerufen": "2026-12-23"},
+  "DR-MU": {"anbieter": "DIE RINGE", "titel": "How To Muscle Up: Your Guide to Ring and Bar Muscle-Ups", "url": "https://dieringe.com/blog/how-to-muscle-up", "abgerufen": "2026-12-23"},
+  "FV-BL": {"anbieter": "Fitness Volt", "titel": "Back Lever: Progression, Muscles Worked and How to Do It", "url": "https://fitnessvolt.com/back-lever-guide/", "abgerufen": "2026-12-23"},
+  "FV-FL": {"anbieter": "Fitness Volt", "titel": "Front Lever: Progression, How to Do It and Muscles Worked", "url": "https://fitnessvolt.com/front-lever-guide/", "abgerufen": "2026-12-23"},
+  "FV-HF": {"anbieter": "Fitness Volt", "titel": "Human Flag Progression: Steps, Pass Marks and How to Learn It", "url": "https://fitnessvolt.com/calisthenics/human-flag/", "abgerufen": "2026-12-23"},
+  "FV-HP": {"anbieter": "Fitness Volt", "titel": "Handstand Push-Up: Progression, Muscles Worked and How to Do It", "url": "https://fitnessvolt.com/handstand-pushup-guide/", "abgerufen": "2026-12-23"},
+  "FV-HS": {"anbieter": "Fitness Volt", "titel": "How to Do a Handstand: Progression and Pass Marks for Every Step", "url": "https://fitnessvolt.com/calisthenics/handstand/", "abgerufen": "2026-12-23"},
+  "FV-LS": {"anbieter": "Fitness Volt", "titel": "L-Sit: How to Do It, Progression and Muscles Worked", "url": "https://fitnessvolt.com/l-sit-exercise-guide/", "abgerufen": "2026-12-23"},
+  "FV-MU": {"anbieter": "Fitness Volt", "titel": "Bar Muscle-Up: Progression, Requirements and How to Get Your First Rep", "url": "https://fitnessvolt.com/bar-muscle-up/", "abgerufen": "2026-12-23"},
+  "FV-OA": {"anbieter": "Fitness Volt", "titel": "One-Arm Pull-Up: Progression, Assisted Variations and How to Do It", "url": "https://fitnessvolt.com/one-arm-pull-up/", "abgerufen": "2026-12-23"},
+  "FV-PL": {"anbieter": "Fitness Volt", "titel": "Planche Progression: Steps, Pass Marks and How Long It Takes", "url": "https://fitnessvolt.com/calisthenics/planche/", "abgerufen": "2026-12-23"},
+  "FV-PS": {"anbieter": "Fitness Volt", "titel": "Pistol Squat: How to Do It, Progression and Muscles Worked", "url": "https://fitnessvolt.com/pistol-squat/", "abgerufen": "2026-12-23"},
+  "GMB-MU": {"anbieter": "GMB Fitness", "titel": "How To Do A Strict Rings Muscle-Up", "url": "https://gmb.io/muscle-up/", "abgerufen": "2026-12-23"},
+  "GMB-PU": {"anbieter": "GMB Fitness", "titel": "How To Build Up To Pull-Ups: A 3-Step Bodyweight Progression", "url": "https://gmb.io/pull-ups/", "abgerufen": "2026-12-23"},
+  "HTC-DF": {"anbieter": "How to Calisthenics", "titel": "Dragon flag: tutorial and progression steps", "url": "https://howtocalisthenics.com/en/exercises/skill/dragon-flag/", "abgerufen": "2026-12-23"},
+  "PT-LS": {"anbieter": "PlayThenics", "titel": "L-Sit Progression: From Tuck to V-Sit, With Hold Standards", "url": "https://playthenics.com/blog/l-sit-progression", "abgerufen": "2026-12-23"}
+ },
+ "fertigkeiten": [
+  {"id": "human_flag", "uebung": "UEB-001033-A01", "zielwert": {"dauer_s": 5, "je_seite": true, "quelle": ["FV-HF"]}, "form": [4, "gestreckt"], "begleitung": true,
+   "straenge": [
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-000342", "UEB-001026"], "kriterium": {"dauer_s": 30}, "form": {"UEB-000342": [3, "frei"], "UEB-001026": [3, "frei"]}, "quelle": ["CAL-HF"], "beleg": "Shoulder check: 30 s dead hang, pain-free"},
+      {"uebungen": ["UEB-001087"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000043", "UEB-000336", "UEB-001027"], "kriterium": {"wiederholungen": 8}, "form": {"UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"], "UEB-001027": [3, "frei"]}, "quelle": ["CAL-HF", "FV-HF", "CP-HF"], "beleg": "8 strict pull-ups"}]},
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001287"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000031"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000031": [2, "boden"]}, "quelle": ["FV-HF", "CP-HF"], "beleg": "10 pike push-ups"},
+      {"uebungen": ["UEB-001288"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001288": [3, "bis_handstand"]}, "quelle": ["KATALOG", "CAL-HF"], "beleg": "Test der Fundstelle für den gestreckten Druckarm: 30 s chest-to-wall handstand; Katalog: oberes Ende der normalen Stufe 3–5, gezählt wird der ganze Weg"}]},
+    {"id": "rumpf_seite", "schritte": [
+      {"uebungen": ["UEB-001330"], "kriterium": {"wiederholungen": 12, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-001183"], "kriterium": {"dauer_s": 20, "je_seite": true, "saetze": 2}, "form": {"UEB-001183": [1, "knie_auf_bank"]}, "quelle": ["CAL-HF", "KATALOG"], "beleg": "Copenhagen plank 2 × 20 s/side; Katalog: Linie hält 20–30 s"},
+      {"uebungen": ["UEB-000228"], "kriterium": {"dauer_s": 45, "je_seite": true}, "quelle": ["CAL-HF"], "beleg": "Side plank 45 s per side, hips high (dort mit gestrecktem Arm)"}]},
+    {"id": "haltung", "ab": {"rumpf_seite": 3}, "schritte": [
+      {"uebungen": ["UEB-001033"], "kriterium": {"dauer_s": 20, "je_seite": true, "saetze": 3}, "form": {"UEB-001033": [3, "wenig_fussdruck"]}, "quelle": ["CAL-HF", "KATALOG"], "beleg": "Human Flag Plank 3 × 20 s per side with only light pressure through the foot"}]}],
+   "ziel_stufen": [{"id": "hocke", "kriterium": {"dauer_s": 8, "je_seite": true, "saetze": 3}, "quelle": ["CAL-HF"]}, {"id": "ein_bein", "kriterium": {"dauer_s": 8, "je_seite": true, "saetze": 3}, "quelle": ["CAL-HF"]}, {"id": "graetsche", "kriterium": {"dauer_s": 8, "je_seite": true, "saetze": 3}, "quelle": ["CAL-HF"]}]},
+  {"id": "klimmzug", "uebung": "UEB-000043", "zielwert": {"wiederholungen": 10, "quelle": ["CP-PU", "FV-MU"]}, "form": [3, "frei"],
+   "straenge": [
+    {"id": "griff", "schritte": [
+      {"uebungen": ["UEB-001026", "UEB-000342", "UEB-001007"], "kriterium": {"dauer_s": 20}, "form": {"UEB-001026": [3, "frei"], "UEB-000342": [3, "frei"], "UEB-001007": [3, "frei"]}, "quelle": ["CP-PU", "CP-MU"], "beleg": "A 20 s dead hang with straight elbows and no swing"},
+      {"uebungen": ["UEB-000341", "UEB-001026-A01", "UEB-001007-A01"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000341": [3, "frei"], "UEB-001026-A01": [3, "frei"], "UEB-001007-A01": [3, "frei"]}, "quelle": ["CP-PU", "GMB-PU"], "beleg": "10 clean scapular pulls in a row, elbows straight the whole time"}]},
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-001002", "UEB-000864", "UEB-000042"], "kriterium": {"wiederholungen": 8}, "quelle": ["CP-PU"], "beleg": "inverted rows in sets of 8 or more"},
+      {"uebungen": ["UEB-001087"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"}]},
+    {"id": "haltung", "ab": {"griff": 2}, "schritte": [
+      {"uebungen": ["UEB-000343"], "kriterium": {"wiederholungen": 6, "saetze": 2}, "form": {"UEB-000343": [3, "ganzer_weg"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8 controlled negatives, each lowering at least 3 seconds"}]}],
+   "ziel_stufen": []},
+  {"id": "handstand", "uebung": "UEB-000040", "zielwert": {"dauer_s": 10, "quelle": ["FV-HS"], "beleg": "First freestanding holds – Pass: 10 s freestanding handstand"}, "form": [4, "ohne_wand"], "hinweise": ["handgelenke"],
+   "straenge": [
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-000110", "UEB-001323"], "kriterium": {"dauer_s": 30}, "kriterium_je": {"UEB-001323": {"wiederholungen": 10, "je_seite": true}}, "quelle": ["FV-HS", "CP-HS"], "beleg": "Pass: 30 s plank; if you can hold a push-up plank for 30 seconds, begin at the wall plank; Schulter antippen: oberes Ende der normalen Stufe 6–10"}]},
+    {"id": "gleichgewicht", "schritte": [
+      {"uebungen": ["UEB-001284"], "kriterium": {"wiederholungen": 8}, "form": {"UEB-001284": [3, "huefte_ueber_schultern"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 5–8"},
+      {"uebungen": ["UEB-001272"], "kriterium": {"dauer_s": 20}, "form": {"UEB-001272": [4, "fuesse_frei"]}, "quelle": ["FV-PL", "CP-PL"], "beleg": "Pass: 20 s frog stand (crow); the frog stand trains the same finger balance close to the floor (CP-HS)"}]},
+    {"id": "haltung", "ab": {"rumpf": 1}, "schritte": [
+      {"uebungen": ["UEB-001048"], "kriterium": {"dauer_s": 10, "saetze": 3}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 6–10; die Fundstelle verlangt mehr: 40 to 60 seconds on the wall plank, body in one line. Then the legs go vertical."},
+      {"uebungen": ["UEB-001288"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001288": [3, "bis_handstand"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–5, gezählt wird der ganze Weg hinauf und zurück"},
+      {"uebungen": ["UEB-001283"], "kriterium": {"wiederholungen": 3, "je_seite": true}, "form": {"UEB-001283": [3, "aus_handstand"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 2–3; FV-HS ohne Zahl: Learn the cartwheel exit before going freestanding"},
+      {"uebungen": ["UEB-001281", "UEB-001085"], "kriterium": {"wiederholungen": 6, "saetze": 3}, "kriterium_je": {"UEB-001085": {"dauer_s": 10, "saetze": 3}}, "form": {"UEB-001281": [1, "fuss_an_wand"], "UEB-001085": [1, "fuss_an_wand"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 4–6 Lösungen, auf den Parallettes 6–10 s; die Fundstellen verlangen mehr: 15 to 20 seconds of wall balance with the feet light; Pass: 30 s chest-to-wall handstand"}]}],
+   "ziel_stufen": []},
+  {"id": "l_sitz", "uebung": "UEB-001328", "zielwert": {"dauer_s": 10, "quelle": ["FV-LS", "PT-LS"]}, "form": [3, "beine_gestreckt"],
+   "straenge": [
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-000202"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-001073", "UEB-001120"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001073": [3, "frei"], "UEB-001120": [3, "frei"]}, "quelle": ["FV-LS", "PT-LS"], "beleg": "Pass: 30 s support hold; a 30-second support hold on parallel bars or parallettes"}]},
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001325"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001325": [3, "beine_gestreckt"]}, "quelle": ["PT-LS", "KATALOG"], "beleg": "A 30-second hollow body hold; Katalog: 30 s gelingen ruhig"},
+      {"uebungen": ["UEB-001222"], "kriterium": {"wiederholungen": 10}, "quelle": ["PT-LS"], "beleg": "seated leg lifts (sit on the floor, legs straight, lift them for 10 × 2 s)"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001161", "UEB-001160"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"}]},
+    {"id": "haltung", "ab": {"druck": 2, "rumpf": 1}, "schritte": [
+      {"uebungen": ["UEB-001078", "UEB-001076"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001078": [4, "beine_gestreckt"], "UEB-001076": [3, "beine_gestreckt"]}, "quelle": ["PT-LS"], "beleg": "L-sit (parallettes): move on at 15–20 s"}]}],
+   "ziel_stufen": [{"id": "hocke", "kriterium": {"dauer_s": 30}, "quelle": ["FV-LS"]}, {"id": "ein_bein", "kriterium": {"dauer_s": 15, "je_seite": true}, "quelle": ["PT-LS", "KATALOG"]}]},
+  {"id": "pistole", "uebung": "UEB-000084", "zielwert": {"wiederholungen": 1, "je_seite": true, "quelle": ["FV-PS", "CP-PS"], "beleg": "Pass: 1 full pistol squat each leg, no hand support; Level 1: 1 reps"},
+   "straenge": [
+    {"id": "beine", "schritte": [
+      {"uebungen": ["UEB-000060"], "kriterium": {"wiederholungen": 20}, "quelle": ["FV-PS", "CP-PS"], "beleg": "Pass: 20 deep bodyweight squats, heels down; Parallel squat: 20 clean reps with heels flat"},
+      {"uebungen": ["UEB-001035", "UEB-001020"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "quelle": ["CP-PS"], "beleg": "Once all three sets reach eight clean reps, take the next step. That classic rule works on every one-leg step in the chain."},
+      {"uebungen": ["UEB-001035-A01", "UEB-000082"], "kriterium": {"wiederholungen": 8, "je_seite": true}, "quelle": ["FV-PS"], "beleg": "Pass: 8 Bulgarian split squats each leg"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001207", "UEB-001208"], "kriterium": {"dauer_s": 30, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s; FV-PS ohne Zahl: Stiff ankles are the most common reason the heel lifts"},
+      {"uebungen": ["UEB-001266"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"},
+      {"uebungen": ["UEB-001295"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "form": {"UEB-001295": [3, "volle_tiefe"]}, "quelle": ["CP-PS"], "beleg": "and cossack squat 3 x 8 per side (Bedingung vor der freien Pistole)"}]},
+    {"id": "haltung", "ab": {"beine": 3}, "schritte": [
+      {"uebungen": ["UEB-001034-A01", "UEB-001019-A01", "UEB-001109"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "form": {"UEB-001034-A01": [3, "volle_tiefe"], "UEB-001019-A01": [4, "volle_tiefe"], "UEB-001109": [2, "volle_tiefe"]}, "quelle": ["CP-PS"], "beleg": "Assisted pistol 3 x 8 per leg with light support"},
+      {"uebungen": ["UEB-001297"], "kriterium": {"wiederholungen": 5, "je_seite": true, "saetze": 3}, "form": {"UEB-001297": [3, "ohne_stuetze"]}, "quelle": ["KATALOG", "CP-PS"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–5; übertragen aus: Pistol negatives: lower over about 10 s, stand up on two legs, 3 x 3 to 5 per side"}]}],
+   "ziel_stufen": []},
+  {"id": "front_lever", "uebung": "UEB-001022-A01", "zielwert": {"dauer_s": 5, "quelle": ["FV-FL"]}, "form": [4, "gestreckt"], "begleitung": true,
+   "straenge": [
+    {"id": "griff", "schritte": [
+      {"uebungen": ["UEB-001007", "UEB-001026", "UEB-000342"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001007": [3, "frei"], "UEB-001026": [3, "frei"], "UEB-000342": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 15–30 s"},
+      {"uebungen": ["UEB-001007-A01", "UEB-000341", "UEB-001026-A01"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-001007-A01": [3, "frei"], "UEB-000341": [3, "frei"], "UEB-001026-A01": [3, "frei"]}, "quelle": ["CP-PU", "KATALOG"], "beleg": "10 clean scapular pulls in a row; Katalog: normale Stufe 6–10"}]},
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-001002", "UEB-000864", "UEB-000042"], "kriterium": {"wiederholungen": 10, "saetze": 3}, "quelle": ["CP-FL"], "beleg": "3 sets of 10 to 15 inverted rows keep the horizontal pull strong"},
+      {"uebungen": ["UEB-000303", "UEB-001095"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000043", "UEB-000336", "UEB-001027"], "kriterium": {"wiederholungen": 8}, "form": {"UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"], "UEB-001027": [3, "frei"]}, "quelle": ["FV-FL"], "beleg": "Pass: 8 strict pull-ups"}]},
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001325"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001325": [3, "beine_gestreckt"]}, "quelle": ["KATALOG"], "beleg": "der untere Rücken bleibt die ganze Haltezeit am Boden und 30 s gelingen ruhig"},
+      {"uebungen": ["UEB-000104"], "kriterium": {"wiederholungen": 10}, "quelle": ["CP-FL"], "beleg": "5 clean pull-ups, a 30 second inverted hang and 10 V-ups"}]},
+    {"id": "haltung", "ab": {"zug": 3, "rumpf": 2}, "schritte": [
+      {"uebungen": ["UEB-001022", "UEB-001050"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001022": [3, "gehockt"], "UEB-001050": [4, "gehockt"]}, "quelle": ["FV-FL", "CP-FL"], "beleg": "Pass: 30 s tuck front lever; One clean 30 second hold, back horizontal, arms straight"}]}],
+   "ziel_stufen": [{"id": "offene_hocke", "kriterium": {"dauer_s": 15}, "quelle": ["CP-FL"]}, {"id": "ein_bein", "kriterium": {"dauer_s": 10, "je_seite": true}, "quelle": ["FV-FL", "CP-FL"]}, {"id": "graetsche", "kriterium": {"dauer_s": 10}, "quelle": ["CP-FL"]}]},
+  {"id": "muscle_up_stange", "uebung": "UEB-001116", "zielwert": {"wiederholungen": 1, "quelle": ["FV-MU", "CP-MU"]}, "form": [3, "ohne_schwung"], "begleitung": true,
+   "straenge": [
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-001087"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000043", "UEB-000336", "UEB-001027"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"], "UEB-001027": [3, "frei"]}, "quelle": ["FV-MU", "CP-MU"], "beleg": "5 strict chest-to-bar pull-ups and 10 strict pull-ups; Our number: 10 strict pull-ups"},
+      {"uebungen": ["UEB-001127"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001127": [1, "untere_brust"]}, "quelle": ["FV-MU", "CP-MU"], "beleg": "5 strict chest-to-bar pull-ups; 3 to 5 explosive pull-ups from a still hang, bar to the lower chest every rep, no kip"}]},
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001120", "UEB-001073"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001120": [3, "frei"], "UEB-001073": [3, "frei"]}, "quelle": ["CP-MU", "KATALOG"], "beleg": "Dip negative: start it when support hold 30 s; Katalog: normale Stufe 15–30 s"},
+      {"uebungen": ["UEB-001098"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000028", "UEB-001070"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000028": [3, "frei"], "UEB-001070": [2, "frei"]}, "quelle": ["CP-MU"], "beleg": "aim for a dip set of 10 and 5 straight-bar dips"},
+      {"uebungen": ["UEB-001121"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001121": [3, "frei"]}, "quelle": ["FV-MU", "CP-MU"], "beleg": "Pass: 5 straight-bar dips"}]},
+    {"id": "haltung", "ab": {"zug": 2, "druck": 4}, "schritte": [
+      {"uebungen": ["UEB-001118"], "kriterium": {"wiederholungen": 3}, "form": {"UEB-001118": [3, "ganzer_ablauf"]}, "quelle": ["FV-MU"], "beleg": "Pass: 3 clean low-bar transitions, feet on the floor; Pass: 3 clean jumping bar muscle-ups"},
+      {"uebungen": ["UEB-001090"], "kriterium": {"wiederholungen": 4}, "form": {"UEB-001090": [2, "ganzer_ablauf"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 2–4"}]}],
+   "ziel_stufen": []},
+  {"id": "muscle_up_ringe", "uebung": "UEB-001021-A01", "zielwert": {"wiederholungen": 1, "quelle": ["CP-MU"]}, "form": [3, "ohne_schwung"], "begleitung": true,
+   "straenge": [
+    {"id": "griff", "schritte": [
+      {"uebungen": ["UEB-001125"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001125": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 10–15 s"},
+      {"uebungen": ["UEB-001125-A01"], "kriterium": {"wiederholungen": 10}, "quelle": ["DR-MU", "KATALOG"], "beleg": "False Grip Rows 1 × 5–10; Katalog: normale Stufe 6–10"},
+      {"uebungen": ["UEB-001125-A03"], "kriterium": {"wiederholungen": 6}, "form": {"UEB-001125-A03": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–6"}]},
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-001002", "UEB-000864", "UEB-000042"], "kriterium": {"wiederholungen": 8}, "quelle": ["CP-PU"], "beleg": "inverted rows in sets of 8 or more"},
+      {"uebungen": ["UEB-000343"], "kriterium": {"wiederholungen": 6, "saetze": 2}, "form": {"UEB-000343": [3, "ganzer_weg"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8 controlled negatives, each lowering at least 3 seconds"},
+      {"uebungen": ["UEB-001008", "UEB-000043", "UEB-000336"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001008": [3, "frei"], "UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"]}, "quelle": ["GMB-MU", "DR-MU"], "beleg": "5 snappy full range of motion pull-ups; at least 5 clean reps with full arm extension"}]},
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001013"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001013": [3, "frei"]}, "quelle": ["CP-MU", "KATALOG"], "beleg": "Dip negative: start it when support hold 30 s; Katalog: normale Stufe 10–15 s"},
+      {"uebungen": ["UEB-000028", "UEB-001070"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000028": [3, "frei"], "UEB-001070": [2, "frei"]}, "quelle": ["CP-MU"], "beleg": "On the dip side, aim for a dip set of 10"},
+      {"uebungen": ["UEB-001014"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001014": [4, "frei"]}, "quelle": ["GMB-MU", "DR-MU"], "beleg": "5 good full range of motion dips; at least 5 clean reps"}]},
+    {"id": "haltung", "ab": {"griff": 1, "zug": 3, "druck": 3}, "schritte": [
+      {"uebungen": ["UEB-001021"], "kriterium": {"wiederholungen": 4}, "form": {"UEB-001021": [3, "ganzer_ablauf"]}, "quelle": ["KATALOG", "DR-MU"], "beleg": "oberes Ende der normalen Stufe 2–4; Assisted Muscle Ups 2-3 × 2-5"},
+      {"uebungen": ["UEB-001021-A02"], "kriterium": {"wiederholungen": 3, "saetze": 2}, "form": {"UEB-001021-A02": [3, "frei"]}, "quelle": ["KATALOG", "CP-MU", "DR-MU"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 2–3; 3 to 5 sets of 1 to 3, capped at 10 negative reps per session; Negative Muscle Ups 2-3 × 2-5"}]}],
+   "ziel_stufen": []},
+  {"id": "dragon_flag", "uebung": "UEB-000106", "zielwert": {"wiederholungen": 1, "quelle": ["CX-DF"]},
+   "straenge": [
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001325"], "kriterium": {"dauer_s": 45}, "form": {"UEB-001325": [3, "beine_gestreckt"]}, "quelle": ["CX-DF"], "beleg": "Hollow Body Hold: hold 45 seconds"},
+      {"uebungen": ["UEB-000097"], "kriterium": {"wiederholungen": 15}, "quelle": ["CX-DF", "HTC-DF"], "beleg": "Leg Raise: 15 reps; Lying leg raise 3 sets × 8–15 reps"},
+      {"uebungen": ["UEB-000346", "UEB-000105"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000346": [3, "beine_gestreckt"], "UEB-000105": [2, "beine_gestreckt"]}, "quelle": ["HTC-DF"], "beleg": "Before you start: Hanging leg raise 10 reps"}]},
+    {"id": "haltung", "schritte": [
+      {"uebungen": ["UEB-001028-A02"], "kriterium": {"wiederholungen": 10}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10"},
+      {"uebungen": ["UEB-000023", "UEB-000212"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-001043"], "kriterium": {"wiederholungen": 6, "saetze": 3}, "quelle": ["HTC-DF"], "beleg": "negativ 3 × 6"},
+      {"uebungen": ["UEB-001043-A01"], "kriterium": {"wiederholungen": 6, "saetze": 3}, "quelle": ["HTC-DF"], "beleg": "Tuck dragon flag 3 sets × 4–8 reps"}]}],
+   "ziel_stufen": []},
+  {"id": "planche", "uebung": "UEB-001277", "zielwert": {"dauer_s": 5, "quelle": ["FV-PL", "KATALOG"], "beleg": "Pass: 5 s straddle planche; Katalog: Halte die Stufe 5–10 s mit gestreckten Armen und waagerechter Linie"}, "form": [3, "graetsche_gestreckt"], "hinweise": ["handgelenke"],
+   "straenge": [
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-000003"], "kriterium": {"wiederholungen": 20}, "form": {"UEB-000003": [3, "boden"]}, "quelle": ["FV-PL", "CP-PL"], "beleg": "Pass: 20 strict push-ups; Get 20 strict push-ups with locked elbows before the planche lean"},
+      {"uebungen": ["UEB-001081"], "kriterium": {"wiederholungen": 8, "saetze": 3}, "form": {"UEB-001081": [3, "haende_taille"]}, "quelle": ["CP-PL"], "beleg": "hands at the waist, lean kept for every rep, 3 x 8 to move on"}]},
+    {"id": "gleichgewicht", "schritte": [
+      {"uebungen": ["UEB-001272"], "kriterium": {"dauer_s": 20}, "form": {"UEB-001272": [4, "fuesse_frei"]}, "quelle": ["FV-PL", "CP-PL"], "beleg": "Pass: 20 s frog stand (crow); Tabelle CP-PL: Frog stand, Our move-on 20 s"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001169"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s; CP-PL ohne Zahl: A wide, comfortable straddle makes the straddle planche easier"}]},
+    {"id": "haltung", "ab": {"druck": 1}, "schritte": [
+      {"uebungen": ["UEB-001274", "UEB-001080"], "kriterium": {"dauer_s": 10, "saetze": 3}, "form": {"UEB-001274": [3, "tiefe_vorlage"], "UEB-001080": [3, "tiefe_vorlage"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 6–10 s; die Fundstelle verlangt mehr: Pass: 30 s planche lean, arms locked"},
+      {"uebungen": ["UEB-001275"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001275": [3, "huefte_hoch"]}, "quelle": ["KATALOG"], "beleg": "Wechselkriterium: Führe die Stufe 5-mal mit gestreckten Armen und ohne Absprung sauber aus"},
+      {"uebungen": ["UEB-001101"], "kriterium": {"dauer_s": 10, "saetze": 3}, "form": {"UEB-001101": [2, "fuesse_frei"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 6–10; die Fundstelle verlangt mehr: Wechselkriterium: Die Stufe gelingt 30 s mit gestreckten Armen und Hüfte auf Schulterhöhe"},
+      {"uebungen": ["UEB-001276"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001276": [2, "weite_hocke"]}, "quelle": ["CP-PL", "KATALOG"], "beleg": "Advanced tuck: Our move-on 10 to 15 s; Katalog: Die weite Hockplanche bleibt 15 s mit gestreckten Armen"}]}],
+   "ziel_stufen": [{"id": "ein_bein", "kriterium": {"dauer_s": 10, "je_seite": true}, "quelle": ["KATALOG", "CP-PL"]}]},
+  {"id": "back_lever", "uebung": "UEB-001124-A03", "zielwert": {"dauer_s": 5, "quelle": ["FV-BL"]}, "form": [4, "gestreckt"], "begleitung": true,
+   "straenge": [
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-001007", "UEB-001026", "UEB-000342"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001007": [3, "frei"], "UEB-001026": [3, "frei"], "UEB-000342": [3, "frei"]}, "quelle": ["CP-BL"], "beleg": "a 30 second dead hang, 8 to 10 skin the cats and 10 knee raises"},
+      {"uebungen": ["UEB-000343"], "kriterium": {"wiederholungen": 6, "saetze": 2}, "form": {"UEB-000343": [3, "ganzer_weg"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8 controlled negatives, each lowering at least 3 seconds"},
+      {"uebungen": ["UEB-001008", "UEB-000043", "UEB-000336"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001008": [3, "frei"], "UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"]}, "quelle": ["FV-BL", "CP-BL"], "beleg": "Pass: 5 strict pull-ups; 5 strict pull-ups and a pain-free 30 second German hang"}]},
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001325"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001325": [3, "beine_gestreckt"]}, "quelle": ["KATALOG"], "beleg": "der untere Rücken bleibt die ganze Haltezeit am Boden und 30 s gelingen ruhig"},
+      {"uebungen": ["UEB-001009", "UEB-000345", "UEB-001028-A01"], "kriterium": {"wiederholungen": 10}, "quelle": ["CP-BL"], "beleg": "10 knee raises"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001239-A01"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"},
+      {"uebungen": ["UEB-001239-A02"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"},
+      {"uebungen": ["UEB-001239"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001239": [3, "wenig_fussdruck"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 10–15 s; die Fundstellen verlangen mehr: Pass: 30 s German hang without pain; Keep your toes on the floor behind you on low rings"}]},
+    {"id": "haltung", "ab": {"zug": 3, "beweglichkeit": 3}, "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001124-A01"], "kriterium": {"dauer_s": 10}, "form": {"UEB-001124-A01": [3, "beine_gestreckt"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10 s"},
+      {"uebungen": ["UEB-001124-A02"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001124-A02": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–5"},
+      {"uebungen": ["UEB-001124"], "kriterium": {"dauer_s": 10, "saetze": 3}, "form": {"UEB-001124": [4, "weite_hocke"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 6–10; die Fundstelle verlangt mehr: Pass: 30 s tuck back lever; 30 seconds, back flat to the floor, arms locked"}]}],
+   "ziel_stufen": [{"id": "offene_hocke", "kriterium": {"dauer_s": 15}, "quelle": ["CP-BL"]}, {"id": "ein_bein", "kriterium": {"dauer_s": 10, "je_seite": true}, "quelle": ["CP-BL"]}, {"id": "graetsche", "kriterium": {"dauer_s": 10}, "quelle": ["CP-BL"]}]},
+  {"id": "handstand_liegestuetz", "uebung": "UEB-000039", "zielwert": {"wiederholungen": 1, "quelle": ["FV-HP", "CP-HP"], "beleg": "Pass: 1 strict wall handstand push-up; Level 1: 1 reps"}, "form": [3, "wand_ganzer_weg"], "hinweise": ["handgelenke"],
+   "straenge": [
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001287"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000031"], "kriterium": {"wiederholungen": 8, "saetze": 3}, "form": {"UEB-000031": [3, "fuesse_erhoeht"]}, "quelle": ["CP-HP"], "beleg": "Pike push-up: 3 sets of 8. Decline pike push-up: feet on a box, hips stacked over the shoulders, 3 sets of 8"}]},
+    {"id": "gleichgewicht", "schritte": [
+      {"uebungen": ["UEB-001284"], "kriterium": {"wiederholungen": 8}, "form": {"UEB-001284": [3, "huefte_ueber_schultern"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 5–8"}]},
+    {"id": "haltung", "ab": {"gleichgewicht": 1}, "schritte": [
+      {"uebungen": ["UEB-001048"], "kriterium": {"dauer_s": 10, "saetze": 3}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 6–10; die Fundstelle verlangt mehr: 40 to 60 seconds on the wall plank, body in one line. Then the legs go vertical."},
+      {"uebungen": ["UEB-001288"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001288": [3, "bis_handstand"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–5, gezählt wird der ganze Weg hinauf und zurück"},
+      {"uebungen": ["UEB-001283"], "kriterium": {"wiederholungen": 3, "je_seite": true}, "form": {"UEB-001283": [3, "aus_handstand"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 2–3; FV-HS ohne Zahl: Learn the cartwheel exit before going freestanding"},
+      {"uebungen": ["UEB-001281", "UEB-001085"], "kriterium": {"wiederholungen": 6, "saetze": 3}, "kriterium_je": {"UEB-001085": {"dauer_s": 10, "saetze": 3}}, "form": {"UEB-001281": [1, "fuss_an_wand"], "UEB-001085": [1, "fuss_an_wand"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 4–6 Lösungen, auf den Parallettes 6–10 s; die Fundstellen verlangen mehr: 15 to 20 seconds of wall balance with the feet light; Pass: 30 s chest-to-wall handstand"}]}],
+   "ziel_stufen": [{"id": "negativ", "kriterium": {"wiederholungen": 5, "saetze": 2}, "quelle": ["CP-HP"]}]},
+  {"id": "einarmiger_klimmzug", "uebung": "UEB-001128", "zielwert": {"wiederholungen": 1, "je_seite": true, "quelle": ["FV-OA", "CP-OP"]}, "form": [4, "ohne_hilfshand"], "hinweise": ["zusatzgewicht"],
+   "straenge": [
+    {"id": "griff", "schritte": [
+      {"uebungen": ["UEB-001026", "UEB-000342", "UEB-001007"], "kriterium": {"dauer_s": 45}, "form": {"UEB-001026": [3, "frei"], "UEB-000342": [3, "frei"], "UEB-001007": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "Lernschritt zum einarmigen Hang: Der beidarmige aktive Hang gelingt über 30–45 s ohne Beschwerden"},
+      {"uebungen": ["UEB-001134"], "kriterium": {"dauer_s": 8, "je_seite": true, "saetze": 2}, "form": {"UEB-001134": [3, "ein_arm"]}, "quelle": ["KATALOG"], "beleg": "zwei Sätze am unteren Ende der normalen Stufe 8–12 s, weil der Coach Hängen am Board nie von selbst steigert; die Fundstelle verlangt mehr: one-arm hang about 30 s; hang from one hand for 20 to 30 s"},
+      {"uebungen": ["UEB-001156"], "kriterium": {"wiederholungen": 5, "je_seite": true}, "form": {"UEB-001156": [3, "ein_arm"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–5"}]},
+    {"id": "zug", "schritte": [
+      {"uebungen": ["UEB-000343"], "kriterium": {"wiederholungen": 6, "saetze": 2}, "form": {"UEB-000343": [3, "ganzer_weg"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8 controlled negatives, each lowering at least 3 seconds"},
+      {"uebungen": ["UEB-000344"], "kriterium": {"dauer_s": 10}, "form": {"UEB-000344": [3, "neunzig"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10 s"},
+      {"uebungen": ["UEB-000043", "UEB-000336", "UEB-001027"], "kriterium": {"wiederholungen": 12}, "form": {"UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"], "UEB-001027": [3, "frei"]}, "quelle": ["FV-OA", "KATALOG"], "beleg": "Pass: 12 strict pull-ups; Katalog UEB-001130: mindestens 12 strikte Klimmzüge; die Fundstellen nennen für die freie Wiederholung rund 15"},
+      {"uebungen": ["UEB-001131", "UEB-001008-A01"], "kriterium": {"wiederholungen": 5, "je_seite": true}, "form": {"UEB-001131": [2, "hilfsarm_gestreckt"]}, "quelle": ["FV-OA", "CP-AR"], "beleg": "Pass: 5 archer pull-ups each side; 5 clean reps per side, helper arm straight"}]},
+    {"id": "haltung", "ab": {"griff": 2, "zug": 4}, "schritte": [
+      {"uebungen": ["UEB-001129"], "kriterium": {"wiederholungen": 3, "je_seite": true}, "form": {"UEB-001129": [1, "hand_am_arm"]}, "quelle": ["CP-OP", "FV-OA"], "beleg": "Strap or towel assist, 3 x 3 per side; the free hand holds the other wrist, the lower the hand, the less it helps"},
+      {"uebungen": ["UEB-001130"], "kriterium": {"dauer_s": 10, "je_seite": true}, "form": {"UEB-001130": [4, "ein_arm"]}, "quelle": ["FV-OA", "CP-OP"], "beleg": "Pass: 10 s one-arm negative on each arm; Levels 3 / 5 / 10 s per side"}]}],
+   "ziel_stufen": []},
+  {"id": "einarmiger_liegestuetz", "uebung": "UEB-000017", "zielwert": {"wiederholungen": 1, "je_seite": true, "quelle": ["CP-OA"], "beleg": "One-arm push-up, Level 1: 1 reps. Each side."}, "form": [3, "boden"],
+   "straenge": [
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001031", "UEB-000872"], "kriterium": {"wiederholungen": 12}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-000003"], "kriterium": {"wiederholungen": 20}, "form": {"UEB-000003": [3, "boden"]}, "quelle": ["CP-OA"], "beleg": "Around 20 clean push-ups is a good base"},
+      {"uebungen": ["UEB-000007"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 2}, "form": {"UEB-000007": [2, "boden"]}, "quelle": ["CP-OA"], "beleg": "Side-staggered push-up, 2 x 8 per side; im Katalog nach vorn versetzt"},
+      {"uebungen": ["UEB-000024"], "kriterium": {"wiederholungen": 8, "saetze": 3}, "form": {"UEB-000024": [2, "boden"]}, "quelle": ["CP-OA"], "beleg": "It asks 3 x 8 diamond push-ups to start archers"}]},
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001323"], "kriterium": {"wiederholungen": 10, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10"},
+      {"uebungen": ["UEB-000111"], "kriterium": {"wiederholungen": 10, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10"}]},
+    {"id": "haltung", "ab": {"druck": 4}, "schritte": [
+      {"uebungen": ["UEB-001342"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "form": {"UEB-001342": [3, "brust_zur_hand"]}, "quelle": ["CP-OA"], "beleg": "3 sets of 8 archer reps per side, assisting arm straight, chest to the hand"}]}],
+   "ziel_stufen": [{"id": "hand_erhoeht", "kriterium": {"wiederholungen": 8, "saetze": 3, "je_seite": true}, "quelle": ["CP-OA"]}, {"id": "graetsche", "kriterium": {"wiederholungen": 5, "je_seite": true}, "quelle": ["CP-OA"]}]},
+  {"id": "v_sitz", "uebung": "UEB-001329", "zielwert": {"dauer_s": 10, "quelle": ["PT-LS", "CC-VS"]}, "form": [3, "beine_gestreckt"],
+   "straenge": [
+    {"id": "druck", "schritte": [
+      {"uebungen": ["UEB-001073", "UEB-001120"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001073": [3, "frei"], "UEB-001120": [3, "frei"]}, "quelle": ["FV-LS", "PT-LS"], "beleg": "Pass: 30 s support hold; a 30-second support hold on parallel bars or parallettes"}]},
+    {"id": "rumpf", "schritte": [
+      {"uebungen": ["UEB-001325"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001325": [3, "beine_gestreckt"]}, "quelle": ["PT-LS", "KATALOG"], "beleg": "A 30-second hollow body hold; Katalog: 30 s gelingen ruhig"},
+      {"uebungen": ["UEB-001222"], "kriterium": {"wiederholungen": 15}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 10–15"},
+      {"uebungen": ["UEB-000346", "UEB-000105"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000346": [3, "beine_gestreckt"], "UEB-000105": [2, "beine_gestreckt"]}, "quelle": ["CC-VS"], "beleg": "Compression: Hanging leg raises, 10 clean reps"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001161", "UEB-001160"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"}]},
+    {"id": "haltung", "ab": {"druck": 1}, "schritte": [
+      {"uebungen": ["UEB-001078", "UEB-001076"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001078": [4, "beine_gestreckt"], "UEB-001076": [3, "beine_gestreckt"]}, "quelle": ["PT-LS"], "beleg": "L-sit (parallettes): move on at 15–20 s"},
+      {"uebungen": ["UEB-001328"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001328": [3, "beine_gestreckt"]}, "quelle": ["CC-VS", "PT-LS", "KATALOG"], "beleg": "L-Sit: Hold for 15 seconds with straight legs; L-sit (floor) 10–15 s; Katalog: 15–20 s"},
+      {"uebungen": ["UEB-001079"], "kriterium": {"dauer_s": 10}, "form": {"UEB-001079": [4, "beine_gestreckt"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10 s"}]}],
+   "ziel_stufen": [{"id": "hocke", "kriterium": {"dauer_s": 10, "saetze": 3}, "quelle": ["CC-VS"]}]},
+  {"id": "nordic_curl", "uebung": "UEB-000059", "zielwert": {"wiederholungen": 1, "quelle": ["CP-NC"], "beleg": "Nordic curl, Level 1: 1 reps. A full rep: hips extended all the way down and all the way up, no push from the hands"}, "form": [3, "ohne_armhilfe"],
+   "straenge": [
+    {"id": "beine", "schritte": [
+      {"uebungen": ["UEB-000215"], "kriterium": {"wiederholungen": 20}, "quelle": ["CP-NC"], "beleg": "20 controlled glute bridges. Then the hamstring slide starts."},
+      {"uebungen": ["UEB-001313", "UEB-001018"], "kriterium": {"wiederholungen": 8, "saetze": 3}, "form": {"UEB-001313": [3, "becken_oben"]}, "quelle": ["CP-NC"], "beleg": "The rule on every step after the bridge: … move on at 3 sets of 8"},
+      {"uebungen": ["UEB-001018-A01"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "form": {"UEB-001018-A01": [2, "ein_bein"]}, "quelle": ["CP-NC"], "beleg": "3 x 8 single-leg slides per leg with the hips up and level. Now you kneel."}]},
+    {"id": "haltung", "ab": {"beine": 3}, "schritte": [
+      {"uebungen": ["UEB-001040-A01"], "kriterium": {"wiederholungen": 10}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 6–10"},
+      {"uebungen": ["UEB-001108"], "kriterium": {"wiederholungen": 8, "saetze": 3}, "form": {"UEB-001108": [3, "leichtes_band"]}, "quelle": ["CP-NC"], "beleg": "3 sets of 5 to 8 … At 3 x 8, change to a lighter band"},
+      {"uebungen": ["UEB-001040"], "kriterium": {"wiederholungen": 6, "saetze": 3}, "form": {"UEB-001040": [3, "spaet_abfangen"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8"}]}],
+   "ziel_stufen": []},
+  {"id": "shrimp_kniebeuge", "uebung": "UEB-001299", "zielwert": {"wiederholungen": 5, "je_seite": true, "quelle": ["CP-SH"], "beleg": "5 clean reps per leg on the full shrimp"}, "form": [3, "fuss_gehalten"],
+   "straenge": [
+    {"id": "beine", "schritte": [
+      {"uebungen": ["UEB-000060"], "kriterium": {"wiederholungen": 20}, "quelle": ["CP-PS"], "beleg": "Parallel squat: 20 clean reps with heels flat"},
+      {"uebungen": ["UEB-001035", "UEB-001020"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "quelle": ["CP-SH"], "beleg": "The move-on rule for every step up to the intermediate shrimp is the same: … change step at 3 x 8"},
+      {"uebungen": ["UEB-001035-A01", "UEB-000082"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "quelle": ["CP-SH"], "beleg": "Bulgarian split squat: 3 sets of 8 per leg, back knee within a few centimetres of the floor, front heel down"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001220"], "kriterium": {"dauer_s": 30, "je_seite": true, "saetze": 2}, "quelle": ["CP-SH"], "beleg": "a standing quad stretch for the rear leg, 2 x 30 seconds per side, because the rear leg needs that range"}]},
+    {"id": "haltung", "ab": {"beine": 3}, "schritte": [
+      {"uebungen": ["UEB-001034-A04"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "quelle": ["CP-SH"], "beleg": "The move-on rule for every step up to the intermediate shrimp is the same: … change step at 3 x 8"},
+      {"uebungen": ["UEB-000514"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "quelle": ["CP-SH"], "beleg": "3 sets of 8 per leg; Holding 1 to 2 kg out in front shifts your weight onto the toes. Im Katalog endet der Weg kurz vor dem Bodenkontakt"}]}],
+   "ziel_stufen": []},
+  {"id": "drachenkniebeuge", "uebung": "UEB-001296", "zielwert": {"wiederholungen": 1, "je_seite": true, "quelle": ["CP-KARTE"], "beleg": "Dragon squat | Pistol squat, Cossack squat | End of chain | 1 / 3 / 5 reps each side"}, "form": [4, "ohne_hand"],
+   "straenge": [
+    {"id": "beine", "schritte": [
+      {"uebungen": ["UEB-001035-A01", "UEB-000082"], "kriterium": {"wiederholungen": 8, "je_seite": true}, "quelle": ["FV-PS"], "beleg": "Pass: 8 Bulgarian split squats each leg"},
+      {"uebungen": ["UEB-001034-A01", "UEB-001019-A01", "UEB-001109"], "kriterium": {"wiederholungen": 8, "je_seite": true, "saetze": 3}, "form": {"UEB-001034-A01": [3, "volle_tiefe"], "UEB-001019-A01": [4, "volle_tiefe"], "UEB-001109": [2, "volle_tiefe"]}, "quelle": ["CP-PS"], "beleg": "Assisted pistol 3 x 8 per leg with light support"},
+      {"uebungen": ["UEB-001297"], "kriterium": {"wiederholungen": 5, "je_seite": true}, "form": {"UEB-001297": [4, "ohne_stuetze"]}, "quelle": ["CP-PS", "CP-KARTE"], "beleg": "When to move on: 5 clean reps per side is level 3 (volle Pistole, letzte Stufe der Übung)"},
+      {"uebungen": ["UEB-001299"], "kriterium": {"wiederholungen": 5, "je_seite": true}, "form": {"UEB-001299": [3, "fuss_gehalten"]}, "quelle": ["CP-SH"], "beleg": "5 clean reps per leg on the full shrimp before you branch out; FV-DS ohne Zahl: If you haven't mastered pistols and shrimp squats, you should avoid trying dragon squats"}]},
+    {"id": "beweglichkeit", "von_vorn": true, "schritte": [
+      {"uebungen": ["UEB-001266"], "kriterium": {"dauer_s": 30}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"},
+      {"uebungen": ["UEB-001194", "UEB-001197"], "kriterium": {"dauer_s": 30, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 20–30 s"},
+      {"uebungen": ["UEB-001295"], "kriterium": {"wiederholungen": 8, "je_seite": true}, "form": {"UEB-001295": [3, "volle_tiefe"]}, "quelle": ["CP-KARTE"], "beleg": "Cossack squat | Side-to-side squat | Pistol squat, Dragon squat | 1 / 5 / 8 reps each side"}]},
+    {"id": "haltung", "ab": {"beine": 3}, "schritte": [
+      {"uebungen": ["UEB-001179"], "kriterium": {"wiederholungen": 12, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "Lernschritt zum Beinheben in der Drachenstellung; oberes Ende der normalen Stufe 8–12"},
+      {"uebungen": ["UEB-001180"], "kriterium": {"wiederholungen": 8, "je_seite": true}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 5–8"},
+      {"uebungen": ["UEB-001110"], "kriterium": {"wiederholungen": 12, "je_seite": true}, "form": {"UEB-001110": [2, "ohne_hand"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 8–12"}]}],
+   "ziel_stufen": []}
+ ]
+}

@@ -162,6 +162,8 @@ test('E1 Rückblick sieben Tage: bestätigte Sätze und Tage je Körperbereich',
   assert.deepEqual(bereiche, [{ bereich: 'zug', haupt: 7, mit: 0, tage: 3 }, { bereich: 'rumpf', haupt: 0, mit: 7, tage: 0 }])
   const dehnen = { ...a, coach: { ...a.coach, art: 'beweglichkeit' } }
   assert.deepEqual(A.bereichsSaetze({ ...woche, katalog: new Map([[a.id, dehnen]]) }), [], 'Dehnen sind keine Kraftsätze')
+  const kontrolle = { ...mit(a), coach: { ...mit(a).coach, art: 'kontrolle' } }
+  assert.equal(A.bereichsSaetze({ ...woche, katalog: new Map([[a.id, kontrolle]]) }).length, 2, 'langsame, kontrollierte Kraftarbeit zählt mit')
 })
 
 test('E1 persönlicher Abstand: prüfen ab derselben Endgrenze, nur gewählte Art der Vorbelastung, keine Addition', () => {

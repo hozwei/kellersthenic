@@ -1,5 +1,5 @@
 {
-  "version": "1.8",
+  "version": "1.9",
   "stand": "2026-12-22",
   "geltung": "Fachkonzept für erwachsene Freizeitaktive. Keine individuelle Trainingsfreigabe.",
   "herkunft": "Die Zahlen steuern Vorschläge der Webapp. Befunde und Entwurfsentscheidungen sind in 05_Studienabgleich.md getrennt.",
@@ -283,6 +283,23 @@
     "bestaetigte_tage_ohne_zu_einfach": 4,
     "bestaetigte_tage_nach_zu_schwer": 2,
     "bloecke_je_ziel_und_einheit_max": 1
+  },
+  "unterziel": {
+    "verfahren": "17_Unterziel.md",
+    "offen_max": 10,
+    "aktiv_max": 1,
+    "bloecke_je_einheit_max": 1,
+    "mit_nebenziel_ab_minuten": 45,
+    "probe_nach_tagen": 21,
+    "probe_ab_anteil": 0.66,
+    "probe_hoechstens_fach": 2,
+    "probe_ab_lastanteil": 0.9,
+    "probe_pause_tage": 28,
+    "probe_nie_bei_arbeit": ["finger"],
+    "probe_ueber_normal_bei_arbeit": ["kraft", "kraft_klein", "halten", "kraftausdauer"],
+    "probe_ueber_normal_nie_bei_auflage": ["A-FINGER", "A-ANLEITUNG", "A-HILFE"],
+    "probe_nie": ["UEB-001040", "UEB-001108", "UEB-001280", "UEB-001281"],
+    "erhalten_nach_tagen": 7
   },
   "abwechslung": {
     "verfahren": "10_Belastung_und_Abwechslung.md",

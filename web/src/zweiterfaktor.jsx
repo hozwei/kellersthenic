@@ -126,7 +126,7 @@ export function CodeEingabe({ angemeldet, zurueck }) {
         ? <Feld key="wh" label={t('totp.wh_code')} value={code} onInput={e => setCode(e.currentTarget.value)} autocomplete="off" autocapitalize="none" spellcheck={false} maxLength={40} required />
         : <Feld key="app" label={t('totp.code')} value={code} onInput={e => setCode(e.currentTarget.value)} inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required autoFocus />}
     </form>
-    <div class="daumen daumen-frei"><Meldung fehler={fehler} />
+    <div class="daumen daumen-frei daumen-formular"><Meldung fehler={fehler} />
       <button class="hauptknopf" form="code" aria-busy={laeuft || undefined}>{t('anmelden.los')}</button>
       <button type="button" class="stillknopf" onClick={() => { setWh(!wh); setCode(''); setFehler(null) }}>{t(wh ? 'totp.mit_app' : 'totp.mit_wh')}</button>
       <button type="button" class="stillknopf" onClick={() => zurueck(null)}>{t('allgemein.abbrechen')}</button>

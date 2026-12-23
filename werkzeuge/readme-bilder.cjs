@@ -1,4 +1,4 @@
-// Bildschirmfotos für die README (docs/bilder/): ein Konto mit sieben Wochen Training, Bouldern und einer Zielübung, davon acht
+// Bildschirmfotos für die README (docs/bilder/): ein Konto mit sieben Wochen Training, Bouldern und einem Unterziel, davon acht
 // Seiten im Handyformat und eine am Rechner. Alle Daten sind erfunden. Datum und Uhrzeit stehen fest, und den Vorschlag plant die
 // App auf dem Gerät: Ein späterer Lauf gibt dieselben Bilder, solange sich App und Katalog nicht ändern.
 // Aufruf: node readme-bilder.cjs http://127.0.0.1:18080 <ordner>   (frischer Server mit echtem Katalog, Modell-Paket und dem ersten
@@ -16,7 +16,7 @@ const neueId = () => '00000000-0000-4000-8000-' + (++nummer).toString(16).padSta
 // ---- Beispieldaten ----
 const U = { goblet: 'UEB-000502', split: 'UEB-000508', bank: 'UEB-000370', liegestuetz: 'UEB-000003', kreuzheben: 'UEB-000531', bruecke: 'UEB-000216',
   latzug: 'UEB-000296', negativ: 'UEB-000343', planke: 'UEB-000110', pallof: 'UEB-001044-A01', dehnen: 'UEB-001047' }
-const ZIELUEBUNG = 'UEB-000043' // Klimmzug
+const KLIMMZUG = 'UEB-000043'
 const AUFLAGEN = ['A-ABLAGE', 'A-ANLEITUNG', 'A-FINGER', 'A-FIXPUNKT', 'A-SCHNELL', 'A-SPRUNG', 'A-VORSTUFE'] // bestätigt, sonst fragt der Vorschlag danach
 const LEICHT = 'zu_einfach'
 /** Einheiten: [Tag, Beginn, Minuten, [Übung, Sätze, Wiederholungen oder Sekunden, kg, Antwort] …]; ohne Antwort „erledigt“. */
@@ -50,7 +50,8 @@ function zeilen(ich, keller, katalog) {
   const aus = [], dazu = (tabelle, id, daten, am) => { aus.push({ tabelle, id, daten, geaendert_geraet: am.toISOString() }); return id }
   const anfang = zeit('2026-11-01', '10:00')
   dazu('profil', ich.id, { geburtsjahr: null, groesse_cm: null, erfahrung: 'regelmaessig', bouldern: true, einschraenkungen: [], beschwerden: [], auflagen: AUFLAGEN, notiz: null, messwerte: [], hoehepunkte: {} }, anfang)
-  const ziel = dazu('ziel', neueId(), { art: 'kraft', text: 'Drei saubere Klimmzüge ohne Hilfe', beobachtung: '3 Wiederholungen am Stück', fokus: [], rang: 1, aktiv: true, abschluss: null, uebung_id: ZIELUEBUNG }, anfang)
+  dazu('ziel', neueId(), { art: 'kraft', text: null, beobachtung: null, fokus: [], rang: 1, aktiv: true, abschluss: null, uebung_id: null }, anfang)
+  const unterziel = dazu('unterziel', neueId(), { uebung_id: KLIMMZUG, name: 'Klimmzug', wiederholungen: 10, dauer_s: null, last_kg: null, rang: 1, aktiviert_am: anfang, geschafft_am: null, koennen: { 'UEB-000341': zeit('2026-12-14', '19:00') } }, anfang)
   dazu('vorlage', neueId(), { name: 'Kurz und kräftig', art: 'einheit', ort_id: keller, entwurf: false, notiz: null, fassung: 1, ziel_id: null,
     bloecke: ['goblet', 'liegestuetz', 'latzug', 'planke'].map(kurz => ({ art: 'uebung', uebung_quelle: 'katalog', uebung_id: U[kurz], name: katalog.get(U[kurz]).name, soll: { saetze: 2, ...(kurz === 'planke' ? { dauer_s: 30 } : { wiederholungen: 8 }), pause_s: 90 } })) }, anfang)
   for (const [tag, beginn, minuten, ...uebungen] of EINHEITEN) {
@@ -79,7 +80,7 @@ function zeilen(ich, keller, katalog) {
       dazu('test_ergebnis', neueId(), { durchgang_id, test, seite, wert, einheit, status: 'abgeschlossen', bedingungen, gemessen_am: am, einheit_uebung_id: null, notiz: null }, am)
     }
   }
-  return { aus, ziel }
+  return { aus, unterziel }
 }
 
 /** Konto, Orte, Geräte und Beispieldaten über die Schnittstelle anlegen. Ergebnis: Kennung des Ziels. */
@@ -97,13 +98,13 @@ async function einrichten(ctx) {
   await api('PUT', '/ich/geraeteauswahl', { auswahl: orte.flatMap(o => o.geraete.flatMap(g => g.funktionen)).map(f => ({ ausfuehrung_id: f.id, gewaehlt: true, geaendert_geraet: zeit('2026-11-01', '09:00').toISOString() })) })
   const { katalog } = await api('GET', '/offline')
   const uebersicht = await api('GET', katalog.uebersicht)
-  const { aus, ziel } = zeilen(await api('GET', '/ich'), orte.find(o => o.name === 'Keller').id, new Map([...uebersicht.uebungen, ...uebersicht.weitere].map(u => [u.id, u])))
+  const { aus, unterziel } = zeilen(await api('GET', '/ich'), orte.find(o => o.name === 'Keller').id, new Map([...uebersicht.uebungen, ...uebersicht.weitere].map(u => [u.id, u])))
   for (let i = 0; i < aus.length; i += 200) {
     const { ergebnisse } = await api('POST', '/abgleich', { seit: 0, aenderungen: aus.slice(i, i + 200) })
     const schlecht = ergebnisse.findIndex(x => x.status !== 'ok')
     if (schlecht >= 0) throw Error('nicht übernommen: ' + JSON.stringify([aus[i + schlecht], ergebnisse[schlecht]]))
   }
-  return ziel
+  return unterziel
 }
 
 // ---- Aufnehmen ----
@@ -163,12 +164,13 @@ async function figurStellen(page) {
   const browser = await pw[process.env.ENGINE || 'webkit'].launch(process.env.GPU ? { args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
   try {
     const handy = await browser.newContext({ ...GERAET, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    const ziel = await einrichten(handy)
+    const unterziel = await einrichten(handy)
     const page = await oeffnen(handy)
     await zeitWaehlen(page); await bild(page, 'heute')
     await zeigen(page, 'fortschritt'); await bild(page, 'fortschritt')
     await zeigen(page, 'training'); await bild(page, 'training')
-    await zeigen(page, 'ziele/' + ziel); await bild(page, 'zieluebung')
+    await zeigen(page, 'ziele/u-' + unterziel); await bild(page, 'unterziel')
+    await zeigen(page, 'ziele/neu'); await page.locator('[data-waehlen="UEB-001033-A01"]').click(); await page.locator('main.seite, main').first().evaluate(s => { s.scrollTop = 0 }); await bild(page, 'unterziel-neu')
 
     const rechner = await browser.newContext({ ...GERAET, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, storageState: await handy.storageState() })
     const breit = await oeffnen(rechner)
@@ -177,18 +179,14 @@ async function figurStellen(page) {
 
     await zeigen(page, 'uebung/' + U.latzug); await figurStellen(page); await bild(page, 'uebung-3d')
 
-    // Vorschlag holen, starten und in der zweiten Übung bis zur Pause nach dem zweiten Satz trainieren
+    // Vorschlag holen, starten und in der zweiten Übung bis zum zweiten Satz trainieren
     await zeigen(page, 'start'); await zeitWaehlen(page)
     await tippen(page, '[data-vorschlagen]', '[data-starten]'); await bild(page, 'vorschlag')
     await uhr(page, '17:42'); await tippen(page, '[data-starten]', '[data-aufgewaermt]')
     await uhr(page, '17:48'); await tippen(page, '[data-aufgewaermt]', '[data-satz-ok]')
-    await uhr(page, '17:49'); await tippen(page, '[data-satz-ok]', '[data-weiter]')
-    await uhr(page, '17:52'); await tippen(page, '[data-weiter]', '[data-satz-ok]')
-    await uhr(page, '17:53'); await tippen(page, '[data-satz-ok]', '.antworten [data-antwort=erledigt]')
+    await uhr(page, '17:53'); await tippen(page, '[data-satz-ok]', '.antworten [data-antwort=erledigt]') // zum Kennenlernen ein Satz
     await tippen(page, '.antworten [data-antwort=erledigt]', '[data-satz-ok]')
     await uhr(page, '17:56'); await tippen(page, '[data-satz-ok]', '[data-weiter]')
     await uhr(page, '17:59'); await tippen(page, '[data-weiter]', '[data-satz-ok]'); await bild(page, 'einheit')
-    await tippen(page, '[data-satz-ok]', '[data-weiter]')
-    await uhr(page, '17:59:38'); await page.waitForTimeout(1500); await bild(page, 'pause')
   } finally { await browser.close() }
 })().catch(e => { console.error(e.message); process.exit(1) })

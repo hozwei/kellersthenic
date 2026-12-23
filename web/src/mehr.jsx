@@ -11,11 +11,13 @@ import { Abschnitt, Blatt, Buehne, Posten, Seite, Zeilenwahl, leistenfarbe, useA
 import { Hinweis } from './teile.jsx'
 import { geraeteZahl, useGeraete } from './geraete.jsx'
 import { useBouldern } from './tage.js'
+import { useUnterziele } from './unterziel-daten.js'
+import { unterzielName } from '../../gemeinsam/coach/unterziel.js'
 import { FARBWAHL, farbenAnwenden, farbwahl, farbwahlSetzen } from './farben.js'
 import { TEST_FOLGE, pausenton, pausentonSetzen, useTon, wachHalten, wachHaltenSetzen, wachMoeglich } from './signale.js'
 import { anzahl, datumText, tagVon, werteText, zahlText, zeitText, zielName } from './worte.js'
 
-const TABELLE = { eigene_uebung: 'eigene.titel', profil: 'nav.profil', messwert: 'messwert.titel', vorlage: 'training.meine', geraeteauswahl: 'nav.geraete', ziel: 'ziele.titel', sporttag: 'sporttage.titel', test_ergebnis: 'ziele.tests' }
+const TABELLE = { eigene_uebung: 'eigene.titel', profil: 'nav.profil', messwert: 'messwert.titel', vorlage: 'training.meine', geraeteauswahl: 'nav.geraete', ziel: 'ziele.titel', unterziel: 'unterziel.titel', sporttag: 'sporttage.titel', test_ergebnis: 'ziele.tests' }
 const bereichVon = (tabelle) => t(TABELLE[tabelle] || 'training.verlauf')
 /** Die unterlegene Fassung in Worten: Name, Text oder Werte; ohne lesbaren Inhalt leer. */
 function fassungText({ tabelle, unterlegen: d, unterlegen_geloescht: weg }) {
@@ -104,7 +106,7 @@ const Gruppe = ({ titel, unter, klasse, children }) => <Abschnitt titel={titel} 
 export function Mehr({ ich }) {
   const ziele = useZeilen('ziel'), profil = useZeilen('profil')?.[0]?.daten, tests = useZeilen('test_ergebnis'), eigene = useZeilen('eigene_uebung'), ausgeblendet = useAusgeblendet()
   const ix = useWert(indexLesen), { d } = useGeraete(), a = useAbgleich(), h = useHinweise(), anleitungen = useAnleitungen(), bouldert = useBouldern()
-  const [blatt, setBlatt] = useState(null), [eingereicht, setEingereicht] = useState(null)
+  const [blatt, setBlatt] = useState(null), [eingereicht, setEingereicht] = useState(null), uz = useUnterziele()?.aktiv
   const admin = ich.rolle === 'admin'
   useEffect(() => { if (admin) api('/eigene/pruefung?status=eingereicht').then(l => setEingereicht(l.length)).catch(() => {}) }, [admin])
   if (!ziele) return <Seite titel={t('nav.mehr')} rechts={ich.name}><p class="laden" role="status">{t('allgemein.laedt')}</p></Seite>
@@ -114,7 +116,8 @@ export function Mehr({ ich }) {
   const offen = h.konflikte.length + h.abgelehnt.length + h.haengen.length
   return <Seite titel={t('nav.mehr')} rechts={ich.name}>
     <Buehne><h1 class="frage">{t(haupt ? 'mehr.dafuer' : 'mehr.kein_ziel')}</h1><p class={text.length > 40 ? 'ansage ansage-lang' : 'ansage'}>{text}</p>
-      {neben.length > 0 && <p class="leise buehne-fuss">{t(neben.length === 1 ? 'mehr.nebenziel' : 'mehr.nebenziele', { liste: neben.map(z => zielName(z.daten)).join(', ') })}</p>}</Buehne>
+      {neben.length > 0 && <p class="leise buehne-fuss">{t(neben.length === 1 ? 'mehr.nebenziel' : 'mehr.nebenziele', { liste: neben.map(z => zielName(z.daten)).join(', ') })}</p>}
+      {uz && <p class="leise buehne-fuss">{t('unterziel.zeile', { name: unterzielName(uz) })}</p>}</Buehne>
     <div class="weiteres"><div class="spalten"><div>
       <Gruppe titel={t('mehr.coach')}>
         <Posten href="#ziele" titel={t('nav.ziele')} angabe={aktiv.length ? t('mehr.aktiv', { n: aktiv.length }) : t('mehr.keine')} />

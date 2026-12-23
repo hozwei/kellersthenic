@@ -1,6 +1,6 @@
 {
-  "version": "1.34",
-  "stand": "2026-12-22",
+  "version": "1.42",
+  "stand": "2026-12-23",
   "zaehleinheit": "Eine Grundübung je Bewegung und Aufgabe, unabhängig von Quelle, Griff, Gerät und Standort. Alle Ausführungs-IDs verweisen auf Katalog.json.",
   "grunduebungen": [
     {
@@ -3194,7 +3194,7 @@
             {
               "id": "UEB-000839",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000972",

@@ -16,7 +16,7 @@ import { Reiterseite } from './reiter.jsx'
 import { Vorschlaege } from './vorschlaege.jsx'
 import { Pruefangaben, Sicher } from './fachpruefung.jsx'
 import { AusblendenBlatt } from './einheit-blaetter.jsx'
-import { Ablauf, Achten, Aufbau, Drei, Stern, TrainierenKnopf, UebungNotizBlatt } from './uebung-teile.jsx'
+import { Ablauf, Achten, Aufbau, Drei, ImSatz, Stern, TrainierenKnopf, UebungNotizBlatt } from './uebung-teile.jsx'
 import { FilterBlatt, Gesetzte, LISTEN, Schnellwahl, filterLesen, filterMerken, gesetzt, suche, zuruecksetzen } from './uebungsfilter.jsx'
 import { BoardZeichnung } from './board.jsx'
 import { boardAus } from '../../gemeinsam/board.js'
@@ -209,6 +209,8 @@ export function Uebung({ id, ich }) {
   const ablauf = <Abschnitt titel={t('uebung.ablauf')}><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} />
         {u.stufen?.length > 0 && <><h3>{t('uebung.stufen')}</h3><ol class="zahlen">{u.stufen.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
         {u.wechselkriterium && <p class="leise">{u.wechselkriterium}</p>}</Abschnitt>
+  // Direkt unter dem Ablauf: was als Wiederholung zählt und wann der Satz endet
+  const imSatz = <ImSatz u={u} />
   const aufbau = <Aufbau u={u}><Orte id={uid} d={d} ix={ix} b={b} /></Aufbau>
   const muskelangaben = <><dl class="kennzeilen">
             <div><dt>{t('uebung.muskeln_primaer')}</dt><dd>{muskel(u.muskeln?.primaer) || '–'}</dd></div>
@@ -234,7 +236,7 @@ export function Uebung({ id, ich }) {
     </Buehne>
     <TrainierenKnopf quelle="katalog" id={uid} name={name} ort_id={ortLesen()} texte={b?.auflagen} />
     {breit ? <Reiterseite kennung={uid} oben={hinweis} reiter={[
-      ['ausfuehrung', t('uebung.reiter.ausfuehrung'), <div class="spalten spalten-text"><div>{ablauf}</div><div><Achten u={u} /><Sicher u={u} /><ul class="posten">{eigenes}</ul></div></div>],
+      ['ausfuehrung', t('uebung.reiter.ausfuehrung'), <div class="spalten spalten-text"><div>{ablauf}</div><div>{imSatz}<Achten u={u} /><Sicher u={u} /><ul class="posten">{eigenes}</ul></div></div>],
       ['aufbau', t('uebung.reiter.aufbau'), <div class="spalten spalten-text"><div>{aufbau}</div><div>{board && <ul class="posten">{griffe}</ul>}</div></div>],
       aehnlich && ['aehnlich', t('uebung.reiter.aehnlich'), <Verwandte g={aehnlich} breit />],
       reihe && ['verlauf', t('uebung.reiter.verlauf'), <div class="spalten spalten-text"><div><VerlaufInhalt r={reihe} /></div></div>],
@@ -243,6 +245,7 @@ export function Uebung({ id, ich }) {
       : <div class="weiteres" data-uebung-seite={uid}>
         {hinweis}
         {ablauf}
+        {imSatz}
         <Achten u={u} />
         {aufbau}
         <Sicher u={u} />

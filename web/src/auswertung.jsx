@@ -17,7 +17,7 @@ import { datumPlus } from '../../gemeinsam/coach/zeit.js'
 import { wegStand } from '../../gemeinsam/meilensteine.js'
 import { BEREICHE as KOERPERBEREICHE } from '../../gemeinsam/coach/katalog.js'
 
-const TABELLEN = ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'messwert', 'ziel', 'sporttag', 'profil', 'coach_zustand']
+const TABELLEN = ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'messwert', 'ziel', 'unterziel', 'sporttag', 'profil', 'coach_zustand']
 /** Zeilen der Auswertung, aktuell bei jeder Änderung (tabellen: feste Liste je Aufrufer); null, solange geladen wird. */
 function useDaten(tabellen = TABELLEN) {
   const z = tabellen.map(tab => useZeilen(tab))
@@ -26,13 +26,13 @@ function useDaten(tabellen = TABELLEN) {
 const Laedt = ({ titel, zurueck }) => <Seite titel={titel} zurueck={zurueck}><p class="laden">{t('allgemein.laedt')}</p></Seite>
 
 // ---- Eine Übung im Verlauf ----
-/** Reihe einer Übung als Kurven: Wiederholungen je Termin (sonst Dauer), dazu die höchste Last, falls erfasst. */
+/** Reihe einer Übung als Kurven: Wiederholungen je Termin, Dauer der Termine ohne Wiederholungen, dazu die höchste Last, falls erfasst. */
 function uebungsKurven(r) {
   const k = [], reihe = (feld) => r.punkte.filter(p => p[feld] !== null).map(p => ({ zeit: p.zeit, wert: p[feld] }))
-  const wdh = reihe('wdh'), dauer = reihe('dauer_s'), last = reihe('last_max')
+  const wdh = reihe('wdh'), dauer = r.punkte.filter(p => p.wdh === null && p.dauer_s !== null).map(p => ({ zeit: p.zeit, wert: p.dauer_s })), last = reihe('last_max')
   if (last.length > 1) k.push({ titel: t('auswertung.last_je_termin'), einheit: 'kg', reihen: [{ name: r.name, punkte: last }] })
   if (wdh.length > 1) k.push({ titel: t('auswertung.wdh_je_termin'), einheit: t('auswertung.wdh'), reihen: [{ name: r.name, punkte: wdh }] })
-  else if (dauer.length > 1) k.push({ titel: t('auswertung.dauer_je_termin'), einheit: 's', reihen: [{ name: r.name, punkte: dauer }] })
+  if (dauer.length > 1) k.push({ titel: t('auswertung.dauer_je_termin'), einheit: 's', reihen: [{ name: r.name, punkte: dauer }] })
   return k
 }
 const mitMass = (mass, wert) => (mass === 'last' ? kilo(wert) : mass === 'dauer' ? sekunden(wert) : mass === 'haenge' ? anzahl('fortschritt.haenge', wert) : t('training.wdh_n', { n: wert }))
@@ -53,8 +53,8 @@ export function VerlaufInhalt({ r }) {
 const VERLAUF = ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung']
 /** Reihe einer einzelnen Übung (Katalog oder eigene); undefined ohne Termin. */
 export function useReihe(quelle, uebungId) {
-  const z = useDaten(VERLAUF)
-  return useMemo(() => z && uebungsReihen({ ...z, einheit_uebung: z.einheit_uebung.filter(u => u.daten.uebung_quelle === quelle && u.daten.uebung_id === uebungId) }, { zone: zone() })[0], [z, quelle, uebungId])
+  const z = useDaten(VERLAUF), katalog = useKatalog()
+  return useMemo(() => z && uebungsReihen({ ...z, einheit_uebung: z.einheit_uebung.filter(u => u.daten.uebung_quelle === quelle && u.daten.uebung_id === uebungId) }, { zone: zone(), katalog })[0], [z, quelle, uebungId, katalog])
 }
 /** „Mein Verlauf“ auf der Seite einer Übung. */
 export function MeinVerlauf({ quelle, uebungId }) {
@@ -170,9 +170,9 @@ function TestAbschnitt({ reihen }) {
 }
 
 function Uebersicht({ ich }) {
-  const d = useTage(), z = useDaten(), k = useKoerper(ich), breit = useBreit()
+  const d = useTage(), z = useDaten(), k = useKoerper(ich), breit = useBreit(), katalog = useKatalog()
   const [blatt, setBlatt] = useState(null)
-  const { werte, tests } = useMemo(() => (z ? { werte: bestwerte(uebungsReihen(z, { zone: zone() })), tests: testReihen(z, { zone: zone() }) } : { werte: [], tests: [] }), [z])
+  const { werte, tests } = useMemo(() => (z ? { werte: bestwerte(uebungsReihen(z, { zone: zone(), katalog })), tests: testReihen(z, { zone: zone() }) } : { werte: [], tests: [] }), [z, katalog])
   if (!d || !z || !k) return <Laedt titel={t('nav.fortschritt')} />
   const zu = () => setBlatt(null), jahr = heuteDatum().slice(0, 4)
   // Zuerst, was sich verändert hat, dann das zuletzt Geübte
@@ -205,10 +205,10 @@ function Uebersicht({ ich }) {
 // ---- Alle Übungen ----
 const ORDNUNG = { zuletzt: (a, b) => (a.zuletzt < b.zuletzt ? 1 : -1), oft: (a, b) => b.r.punkte.length - a.r.punkte.length || a.r.name.localeCompare(b.r.name, 'de'), name: (a, b) => a.r.name.localeCompare(b.r.name, 'de') }
 function AlleUebungen() {
-  const z = useDaten(VERLAUF)
+  const z = useDaten(VERLAUF), katalog = useKatalog()
   const [nach, setNach] = useState('zuletzt')
   const [offen, setOffen] = useState(null)
-  const werte = useMemo(() => (z ? bestwerte(uebungsReihen(z, { zone: zone() })) : null), [z])
+  const werte = useMemo(() => (z ? bestwerte(uebungsReihen(z, { zone: zone(), katalog })) : null), [z, katalog])
   if (!werte) return <Laedt titel={t('fortschritt.alle_uebungen')} zurueck="fortschritt" />
   return <Seite titel={t('fortschritt.alle_uebungen')} zurueck="fortschritt">
     <Buehne><h1 class="ansage">{anzahl('fortschritt.uebung', werte.length)}</h1>
@@ -289,14 +289,14 @@ function HoehepunktBlatt({ ich, jahr, r, gespeichert, zu }) {
 }
 
 function Jahr({ ich }) {
-  const z = useDaten(), jahr = Number(heuteDatum().slice(0, 4))
+  const z = useDaten(), katalog = useKatalog(), jahr = Number(heuteDatum().slice(0, 4))
   const [zeitraum, setZeitraum] = useState('jahr')
   const [offen, setOffen] = useState(false)
   const d = useMemo(() => {
     if (!z) return null
     const grenzen = zeitraum === 'jahr' ? { von: `${jahr}-01-01`, bis: null } : zeitraum === 'vorjahr' ? { von: `${jahr - 1}-01-01`, bis: `${jahr - 1}-12-31` } : zeitraum === '90' ? { von: datumPlus(heuteDatum(), -90), bis: null } : { von: null, bis: null }
-    return { r: rueckblickDaten(z, { zone: zone(), ...grenzen }), profil: z.profil.find(p => p.id === ich.id) || null }
-  }, [z, zeitraum])
+    return { r: rueckblickDaten(z, { zone: zone(), ...grenzen, katalog }), profil: z.profil.find(p => p.id === ich.id) || null }
+  }, [z, zeitraum, katalog])
   if (!d) return <Laedt titel={t('auswertung.rueckblick')} zurueck="fortschritt" />
   const { r } = d, dasJahr = zeitraum === 'jahr' ? String(jahr) : zeitraum === 'vorjahr' ? String(jahr - 1) : null
   const gespeichert = dasJahr ? d.profil?.daten.hoehepunkte?.[dasJahr] || null : null, jetzt = hoehepunktText(hoehepunktAufloesen(gespeichert, r))

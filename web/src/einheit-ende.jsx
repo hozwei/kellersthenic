@@ -4,7 +4,8 @@ import { t } from './sprache.js'
 import { Hinweis, Symbol } from './teile.jsx'
 import { Blatt, Buehne, Halt, Posten, Seite, ansage, fest, fragen, useEinmal } from './seite.jsx'
 import { aendern, speichern, uuid7 } from './speicher.js'
-import { useVerlauf, useZeilen } from './bestand.js'
+import { indexLesen } from './offline.js'
+import { useKatalog, useVerlauf, useZeilen } from './bestand.js'
 import { antwortSetzen, einheitBeenden, einheitLoeschen, eintraege, laufendeEinheit, uebungDazu } from './einheit-daten.js'
 import { NotizBlatt, SaetzeBlatt } from './einheit-blaetter.jsx'
 import { UebungWaehlen } from './waehlen.jsx'
@@ -12,9 +13,10 @@ import { laeuftNoch } from './einheit-stand.jsx'
 import { EINHEIT_MAX_MIN, endeNach, endeUm, uhrVon, zeitpunkt } from './zeiten.js'
 import { amTagWort, anzahl, datumText, einheitMinuten, gemachtText, heuteDatum, tagLang, tagVon, tagWort, uhrText, zahlText } from './worte.js'
 import { blockMinuten } from '../../gemeinsam/coach/planung.js'
-import { artAus, bloeckeAusEinheit } from '../../gemeinsam/einheiten.js'
+import { artAus, bloeckeAusEinheit, sollFuerHeute } from '../../gemeinsam/einheiten.js'
 import { umfang } from '../../gemeinsam/umfang.js'
 import { erfolg } from '../../gemeinsam/auswertung.js'
+import { UnterzielErfolg } from './unterziel.jsx'
 
 const ZEICHEN = { erledigt: 'haken', zu_einfach: 'hoch', zu_schwer: 'tief' }
 const gemachtVon = (x, u) => umfang(u.daten.soll, x.saetze.get(u.id).map(z => z.daten), x.werte.get(u.id))
@@ -39,6 +41,7 @@ export function Ende({ x }) {
     {teile.length > 0 && <div class="weiteres">
       <p class="vorab leise">{fest(n ? t('einheit.bilanz', { uebungen: anzahl('einheit.uebungen', teile.length), saetze: anzahl('training.satz', n) }) : t('einheit.bilanz_kurz', { uebungen: anzahl('einheit.uebungen', teile.length) }))}</p>
       {gut && <p data-erfolg><b>{gut.art === 'last' ? t('einheit.erfolg.last', { name: gut.name, neu: zahlText(gut.neu), vorher: zahlText(gut.vorher), datum: datumText(tagVon(gut.am)) }) : anzahl('einheit.erfolg.' + gut.art, gut.neu - gut.vorher, { name: gut.name, datum: datumText(tagVon(gut.am)) })}</b></p>}
+      {eben && <UnterzielErfolg einheit={e.id} />}
       <ol class="route">{teile.map(u => { const w = werte.get(u.id), was = gemachtText(gemachtVon(x, u), u.daten.soll); return <Halt key={u.id} stand="fertig" marke={<Symbol name={ZEICHEN[w] || 'info'} />} titel={u.daten.name} data-eu={u.id}>
         <p>{was && fest(was + (w ? ' · ' : ''))}{w && <b class="kennung">{t('einheit.rm.' + w)}</b>}</p>
         {w && w !== 'erledigt' && u.daten.uebung_quelle === 'katalog' && <p class="folge">{t('einheit.folge.' + w)}</p>}
@@ -62,13 +65,13 @@ export function Ende({ x }) {
 
 /** „Etwas ändern“: Sätze und Antworten, Zeiten, weitertrainieren, als eigene Einheit behalten, löschen. */
 function AendernBlatt({ x, zu, oeffnen }) {
-  const { e, uebungen, werte } = x, vorlage = useZeilen('vorlage')?.find(v => v.id === e.daten.vorlage_id), [tun] = useEinmal(), [fehler, setFehler] = useState(null)
+  const { e, uebungen, werte } = x, vorlage = useZeilen('vorlage')?.find(v => v.id === e.daten.vorlage_id), katalog = useKatalog(), [tun] = useEinmal(), [fehler, setFehler] = useState(null)
   const weiter = (schliessen) => tun(async () => {
     if (await laufendeEinheit()) return setFehler(t('einheit.laeuft_schon'))
     schliessen(); await aendern('einheit', e.id, { beendet_am: null })
   })
   const behalten = () => tun(async () => {
-    const bloecke = bloeckeAusEinheit(uebungen, werte, [...x.saetze.values()].flat())
+    const bloecke = bloeckeAusEinheit(uebungen, werte, [...x.saetze.values()].flat(), sollFuerHeute(e.daten, katalog))
     if (!bloecke.length) return setFehler(t('einheit.nichts'))
     const id = uuid7()
     await speichern('vorlage', id, { name: (e.daten.name || t('training.frei_name')).slice(0, 60) + ' ' + datumText(tagVon(e.daten.begonnen_am)), art: artAus(bloecke, vorlage?.daten), ort_id: e.daten.ort_id ?? null, bloecke, entwurf: false, notiz: null, fassung: 1, ziel_id: null })
@@ -144,8 +147,8 @@ export function Vergessen({ x }) {
 export async function nachtragen(tag, uhr, minuten, name) {
   const a = zeitpunkt(tag, uhr), r = a ? endeNach(a, minuten) : { fehler: 'einheit.zeit_fehlt' }
   if (r.fehler) return t(r.fehler, { n: EINHEIT_MAX_MIN })
-  const id = uuid7()
-  await speichern('einheit', id, { quelle: 'frei', vorlage_id: null, vorlage_version: null, name: (name || t('training.frei_name')).slice(0, 80), ort_id: null, begonnen_am: a.toISOString(), beendet_am: r.ende.toISOString(), regelversion: null, katalogstand: null, notiz: null })
+  const id = uuid7(), ix = await indexLesen()
+  await speichern('einheit', id, { quelle: 'frei', vorlage_id: null, vorlage_version: null, name: (name || t('training.frei_name')).slice(0, 80), ort_id: null, begonnen_am: a.toISOString(), beendet_am: r.ende.toISOString(), regelversion: null, katalogstand: ix?.katalog?.version ?? null, notiz: null })
   location.hash = '#einheit/' + id
   return null
 }

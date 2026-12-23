@@ -15,6 +15,7 @@ import { Ende, Vergessen } from './einheit-ende.jsx'
 import { NochEinmal } from './vorlage.jsx'
 import { TauschBlatt, UebungWaehlen, useZuletzt } from './waehlen.jsx'
 import { AnleitungBlatt, UebungNotizBlatt, aufbauKurz, aufbauVon } from './uebung-teile.jsx'
+import { aufZeitBewegt } from './fachpruefung.jsx'
 import { hierBegonnen, wahlPruefen } from './tagespruefung.js'
 import { ansichtDa } from './doppeltipp.js'
 import { useNotiz } from './zustand.js'
@@ -24,6 +25,8 @@ import { useTermineVon } from './tage.js'
 import { boardAus } from '../../gemeinsam/board.js'
 import { BoardZeichnung } from './board.jsx'
 import { boardText, eignungText, gemachtText, heuteDatum, satzText, sekunden, sollText, tagKurz, uhrLauf, werteText, zahlText } from './worte.js'
+import { markeText, useWege } from './unterziel-daten.js'
+import { terminHeute } from '../../gemeinsam/coach/gemacht.js'
 import { datumPlus } from '../../gemeinsam/coach/zeit.js'
 import { widersprueche, zuSchwerBetroffen } from '../../gemeinsam/einheiten.js'
 import { pauseVon, satzVorgabe, zeitInMinuten } from '../../gemeinsam/ablauf.js'
@@ -265,7 +268,9 @@ function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, 
   const v = satzVorgabe(soll, zeilen, st.nr, st.seiten[0])
   // Ohne geplantes Gewicht steht das zuletzt geschaffte da, höchstens zwei Wochen alt; ohne jeden Plan auch dessen Zahl.
   // Ältere Werte füllen nichts aus; das erste „+“ beginnt dann beim Gewicht von damals.
-  const damals = geschafft?.umfang.werte[Math.min(st.nr, geschafft.umfang.werte.length) - 1], alt = geschafft?.frisch ? damals : null
+  // Auch frische nicht, wenn der Katalog die Übung seitdem anders zählt (21 Teilbögen statt acht ganzer Curls): Das Gewicht passt dann nicht mehr.
+  const coach = u.daten.uebung_quelle === 'katalog' ? katalog?.get(u.daten.uebung_id)?.coach : null, anders = !!coach && !!geschafft && terminHeute(geschafft, { soll: geschafft.soll, eingetragen: geschafft.saetze, antwort: geschafft.antwort }, coach).fremd
+  const damals = geschafft?.umfang.werte[Math.min(st.nr, geschafft.umfang.werte.length) - 1], alt = geschafft?.frisch && !anders ? damals : null
   const vor = { wiederholungen: v.wiederholungen ?? (frei ? alt?.wdh : null), dauer_s: v.dauer_s ?? (frei ? alt?.dauer_s : null), last_kg: v.last_kg ?? (soll.last_ab == null ? alt?.last : null) }
   const [wdh, setWdh] = useState(null), [kg, setKg] = useState(null), [zeit, setZeit] = useState({}), [alsZeit, setAlsZeit] = useState(null), [uhr, setUhr] = useState(() => { const m = merker('ks.uhr'); return m?.eu === u.id && m.nr === st.nr ? { art: 'lauf', ab: m.ab } : null })
   const halten = soll.dauer_s != null || (frei && (alsZeit ?? vor.dauer_s != null)), zahl = !soll.intervall && (soll.wiederholungen != null || !!soll.wdh_saetze?.length || (frei && !halten))
@@ -283,7 +288,9 @@ function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, 
   const seiten = getrennt && (dauer('links') ?? dauer('rechts')) !== null ? st.seiten.filter(s => dauer(s) !== null) : st.seiten
   const bestaetigen = tipp(async () => { merkerSetzen('ks.uhr', null); await satz(st.nr, seiten, ergebnis()) })
   /** Ziel der Uhr: die Zeit im Feld, nach einer Messung ihr Ziel (die Uhr noch einmal). */
-  const zielZeit = gemessen ? zeit.ziel : dauer(null) ?? vor.dauer_s
+  const pruefen = u.daten.heute?.probe && st.nr <= u.daten.heute.probe.saetze ? u.daten.heute.probe : null
+  // Beim Prüfsatz läuft sie bis zur Marke, solange niemand eine andere Zeit eintippt; wer früher aufhört, bekommt die gemessene Zeit.
+  const zielZeit = gemessen ? zeit.ziel : pruefen && zeit.beide === undefined ? Math.max(pruefen.wert, vor.dauer_s ?? 0) : dauer(null) ?? vor.dauer_s
   const starten = tipp(async () => {
     await ton.bereit()
     const s = zielZeit
@@ -318,6 +325,7 @@ function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, 
     <div class="daumen daumen-frei">
       {[u.daten.notiz, notiz].filter(Boolean).map((n, k) => <Hinweis key={'n' + k}>{n}</Hinweis>)}
       {leicht && <Hinweis>{t('einheit.leichter_satz')}</Hinweis>}
+      {pruefen && !gemessen && <Probe u={u} />}
       {minuten && soll.dauer_s >= LOCKER_AB_S && katalog?.get(u.daten.uebung_id)?.coach?.art === 'ausdauer' && <Hinweis>{t('einheit.ausdauer_locker')}</Hinweis>}
       {wh.map((h, k) => <Hinweis key={k}>{h}</Hinweis>)}
       {soll.last_ab != null && kg === null && vor.last_kg == null && <Hinweis>{t('einheit.schwerer', { n: zahlText(soll.last_ab) })}</Hinweis>}
@@ -333,9 +341,15 @@ function Satz({ x, u, st, etappen, pause, tipp, bereit, satz, ton, plan, timer, 
   </>
 }
 
+/** Prüfsatz fürs Unterziel: Im ersten Satz (bei „3 × 20 s“ in den ersten drei) die Marke versuchen, aufhören, solange es sauber ist. */
+function Probe({ u }) {
+  const d = useWege(), x = d?.wege?.[u.daten.heute.unterziel]?.straenge.flatMap(s => s.schritte).find(y => y.id === u.daten.uebung_id && y.kriterium)
+  return x ? <Hinweis data-probe>{fest(t('unterziel.probe', { marke: markeText(x.kriterium) }))}</Hinweis> : null
+}
+
 /** Uhr einer Haltezeit: Vorlauf, halten, Seitenwechsel auf Tipp (art 'halten'); ohne oder mit langer Zeit läuft sie aufwärts (art 'lauf'). */
 function Uhr({ uhr, setUhr, u, st, etappen, ton, ziel, fertig }) {
-  const wach = useWach(), jetzt = useRef(uhr)
+  const wach = useWach(), jetzt = useRef(uhr), zeigt = aufZeitBewegt(useKatalog()?.get(u.daten.uebung_id)?.coach) ? 'laeuft' : 'halten'
   jetzt.current = uhr
   const lauf = uhr.art === 'lauf'
   useSekunden(lauf)
@@ -381,7 +395,7 @@ function Uhr({ uhr, setUhr, u, st, etappen, ton, ziel, fertig }) {
     <Buehne klasse={'buehne-uhr' + (ph.art === 'halten' && !wort ? '' : ' buehne-bereit')} style={{ '--rest': ph.art === 'halten' && !wort ? rest / ph.s : 0 }} data-stufe="uhr" data-phase={wort ? 'unterbrochen' : ph.art}><div class="pegel" aria-hidden="true" />{etappen}
       <h1 class="frage" tabIndex={-1}><b>{name}</b> {titel(ph.seite)}</h1>
       {wort || rest === null ? <p class="uhr uhr-wort">{wort ? t('timer.unterbrochen') : t('timer.seite_wort.' + ph.seite)}</p> : <p class="uhr" role="timer"><Zeit s={rest} /></p>}
-      <p class="uhr-danach" aria-live="assertive">{wort ? t('einheit.uhr.unterbrochen') + (z.gespielt.includes(ph.nr) ? ' ' + t('einheit.uhr.geschafft', { n: sekunden(ph.s) }) + '.' : '') : ph.art === 'halten' ? (danach ? t('einheit.uhr.halten_danach', { seite: t('timer.seite.' + danach.seite) }) : t('einheit.uhr.halten')) : ph.art === 'wechsel' ? t('einheit.uhr.wechsel') : t('einheit.uhr.vorlauf')}</p></Buehne>
+      <p class="uhr-danach" aria-live="assertive">{wort ? t('einheit.uhr.unterbrochen') + (z.gespielt.includes(ph.nr) ? ' ' + t('einheit.uhr.geschafft', { n: sekunden(ph.s) }) + '.' : '') : ph.art === 'halten' ? (danach ? t('einheit.uhr.' + zeigt + '_danach', { seite: t('timer.seite.' + danach.seite) }) : t('einheit.uhr.' + zeigt)) : ph.art === 'wechsel' ? t('einheit.uhr.wechsel') : t('einheit.uhr.vorlauf')}</p></Buehne>
     <div class="daumen daumen-frei daumen-paar">
       <button type="button" class="nebenknopf" onClick={() => fertig(gehalten(z))}>{t('allgemein.abbrechen')}</button>
       {wort ? <button type="button" class="hauptknopf" onClick={() => { const r = T.fortsetzen(z, Date.now()); if (r.z.status === 'fertig') fertig(gehalten(r.z)); else setUhr({ ...uhr, z: r.z }) }}>{t('timer.fortsetzen')}</button>

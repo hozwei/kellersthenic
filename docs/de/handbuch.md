@@ -4,7 +4,7 @@
 
 Kellersthenic läuft im Browser, am Handy wie am Rechner. Du sagst, wie viel Zeit du hast, und der Coach stellt daraus eine Einheit mit deinen Geräten zusammen. Du kannst auch selbst wählen, was du trainierst.
 
-**Inhalt:** [Erster Start](#erster-start) · [Aufbau der App](#aufbau-der-app) · [Heute trainieren](#heute-trainieren) · [Während der Einheit](#während-der-einheit) · [Nach der Einheit](#nach-der-einheit) · [Wie der Coach plant](#wie-der-coach-plant) · [Selbst wählen](#selbst-wählen) · [Grifftraining mit Timer](#grifftraining-mit-timer) · [Übungen finden](#übungen-finden) · [Eigene Übungen](#eigene-übungen) · [Ziele und Zielübung](#ziele-und-zielübung) · [Bouldern und andere Aktivitäten](#bouldern-und-andere-aktivitäten) · [Beschwerden und Schonung](#beschwerden-und-schonung) · [Tests](#tests) · [Fortschritt und Export](#fortschritt-und-export) · [Geräte](#geräte) · [Ohne Netz und auf mehreren Geräten](#ohne-netz-und-auf-mehreren-geräten) · [Konto](#konto)
+**Inhalt:** [Erster Start](#erster-start) · [Aufbau der App](#aufbau-der-app) · [Heute trainieren](#heute-trainieren) · [Während der Einheit](#während-der-einheit) · [Nach der Einheit](#nach-der-einheit) · [Wie der Coach plant](#wie-der-coach-plant) · [Selbst wählen](#selbst-wählen) · [Grifftraining mit Timer](#grifftraining-mit-timer) · [Übungen finden](#übungen-finden) · [Eigene Übungen](#eigene-übungen) · [Ziele und Unterziele](#ziele-und-unterziele) · [Bouldern und andere Aktivitäten](#bouldern-und-andere-aktivitäten) · [Beschwerden und Schonung](#beschwerden-und-schonung) · [Tests](#tests) · [Fortschritt und Export](#fortschritt-und-export) · [Geräte](#geräte) · [Ohne Netz und auf mehreren Geräten](#ohne-netz-und-auf-mehreren-geräten) · [Konto](#konto)
 
 ## Erster Start
 
@@ -200,7 +200,7 @@ Fehlt etwas im Katalog, leg es unter **Mehr → Eigene Übungen** mit **Neue eig
 
 Eine eigene Übung steht nur in deiner Liste; Admins können sie ansehen. Mit **Zur Freigabe einreichen** schickst du sie einem Admin. Er gibt sie für alle frei oder lehnt sie mit Begründung ab.
 
-## Ziele und Zielübung
+## Ziele und Unterziele
 
 Unter **Mehr → Ziele** steht, wofür du trainierst. Ein Ziel genügt. Das erste ist dein Hauptziel, die übrigen sind Nebenziele.
 
@@ -209,9 +209,29 @@ Unter **Mehr → Ziele** steht, wofür du trainierst. Ein Ziel genügt. Das erst
 
 Tippe ein Ziel an, um es zu ändern, nach vorn zu holen oder zu pausieren. Mit **Ziel erreicht** schließt du es ab, behältst es bei oder entwickelst es weiter. **Klappt noch nicht** bietet eine andere Vorbereitung an.
 
-**Eine bestimmte Übung schaffen:** Willst du auf eine Übung hinarbeiten, zum Beispiel den Klimmzug, öffne das Ziel, tippe auf **Zielübung** und dann auf **Zielübung wählen**. Unter **Dein Weg zu** stehen die Schritte dorthin, höchstens vier Vorstufen und am Ende die Übung selbst, mit **Geschafft**, **Jetzt dran** oder **Kommt später**. Der Coach nimmt je Einheit höchstens einen dieser Schritte auf (**Auf dem Weg zu „…“**). Weiter geht es nach zwei bestätigten Tagen, wenn es dir einmal zu einfach war, sonst nach vier. Braucht der nächste Schritt eine Bestätigung, fragt die App danach.
+### Unterziel: etwas Bestimmtes schaffen
 
-Darunter steht, was der Coach noch wissen kann, alles freiwillig:
+Ein Unterziel ist etwas, das du einmal schaffen willst, zum Beispiel eine Human Flag oder zehn Klimmzüge am Stück. Dein Hauptziel geht immer vor.
+
+1. **Unterziel hinzufügen** antippen.
+2. Eine der bekannten Fertigkeiten wählen oder jede andere Übung suchen.
+3. Oben die Zahl einstellen: Wiederholungen oder Haltezeit, bei Übungen mit Gewicht auch das Gewicht. Dann **Das ist mein Unterziel**.
+
+Bis zu zehn passen in die Liste, höchstens eines ist aktiv. Öffnest du ein anderes und tippst auf **Jetzt daran arbeiten**, ruht das bisherige; sein Stand bleibt. Ein offener Vorschlag für heute wird sofort neu geplant. Mit **Weiter nach vorn** änderst du die Reihenfolge.
+
+**Dein Weg:** Der Berg zeigt, wie weit du bist. Schwierige Fertigkeiten haben mehrere Stränge, die Human Flag zum Beispiel Zug, Druck, Rumpf und Haltung. Jeder Schritt ist eine Übung mit einer Marke, etwa 45 Sekunden Seitstütz je Seite. Erreichst du sie im Training, ist der Schritt geschafft. Zählt nur eine bestimmte Ausführung, zum Beispiel der Klimmzug ohne Fußhilfe, fragt die App nach. Was du schon kannst, hakst du mit **Kann ich schon** ab.
+
+**Im Training:** Der Coach nimmt je Einheit höchstens einen Schritt auf und nennt dabei dein Unterziel. Ab 30 Minuten ist fast immer einer dabei, bei weniger Zeit einmal in der Woche. Hast du auch Nebenziele, wechseln sie sich bis 45 Minuten mit dem Unterziel ab. Liegt eine Marke über dem, was der Coach plant, schlägt er höchstens alle drei Wochen vor, sie im ersten Satz zu versuchen.
+
+**Nicht freigegeben:** Manche Übungen schlägt der Coach nie vor, weil sie Gelenke stark belasten oder ein Sturz droht, etwa die freie Fahne. Sie stehen trotzdem als Ziel im Weg. Du übst sie selbst, mit Matte und bei den riskanten nie ohne eine eingewiesene zweite Person.
+
+**Geschafft:** Hast du den Zielwert in einer Einheit erreicht, bietet die App am Ende **Abhaken** an. Abhaken kannst du auch jederzeit selbst, mit einem Tipp und mit **Rückgängig**. Danach ist das nächste deiner Liste aktiv. Was du geschafft hast, steht mit Datum unter **Geschaffte Unterziele**.
+
+Hast du früher bei einem Ziel eine **Zielübung** gewählt, gilt sie weiter. Im Ziel führst du sie mit **Als Unterziel weiterführen** in die neue Liste.
+
+### Was der Coach noch wissen kann
+
+Alles freiwillig, unten auf derselben Seite:
 
 - **Wunschtage und Zeiten:** Wochentage, Tage pro Woche und Zeitfenster. Ein Zeitfenster füllt an diesem Tag die Minuten vor. Das sind Vorlieben, kein Plan.
 - **Persönliche Abstände:** mehr Erholung für einzelne Übungen, 60 bis 120 Stunden. Kürzer als die Grundregel geht nicht.

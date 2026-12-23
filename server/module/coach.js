@@ -21,6 +21,7 @@ export async function zeilenLesen(db, ich) {
   const abfragen = {
     profil: 'SELECT * FROM profil WHERE benutzer_id = $1 AND geloescht_am IS NULL',
     ziel: 'SELECT * FROM ziel WHERE benutzer_id = $1 AND geloescht_am IS NULL',
+    unterziel: 'SELECT * FROM unterziel WHERE benutzer_id = $1 AND geloescht_am IS NULL',
     sporttag: `SELECT * FROM sporttag WHERE benutzer_id = $1 AND geloescht_am IS NULL AND datum >= current_date - ${TAGE}`,
     einheit: `SELECT * FROM einheit WHERE benutzer_id = $1 AND geloescht_am IS NULL AND begonnen_am >= now() - interval '${TAGE} days'`,
     einheit_uebung: `SELECT u.* FROM einheit_uebung u JOIN einheit e ON e.id = u.einheit_id WHERE u.benutzer_id = $1 AND u.geloescht_am IS NULL AND e.geloescht_am IS NULL AND e.begonnen_am >= now() - interval '${TAGE} days'`,

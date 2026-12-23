@@ -547,22 +547,52 @@ test('Katalog: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen
   const k = JSON.parse(readFileSync(KATALOG_DATEI, 'utf8')).filter(d => d.ordnung?.liste === 'Auswahl')
   const m = k.map(d => [d, C.coachMerkmale(d)])
   const zahl = (f) => m.filter(([, c]) => f(c)).length
-  assert.equal(k.length, 1214)
-  assert.deepEqual([zahl(c => c.pruefung === 'GEPRUEFT'), zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE'), zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN')], [697, 457, 60])
-  assert.equal(zahl(c => c.geprueft && c.dosierung?.stufen.leicht && Object.keys(c.last).length), 1154, 'jede freigegebene mit Stufe leicht und belasteten Bereichen')
+  assert.equal(k.length, 1213)
+  assert.deepEqual([zahl(c => c.pruefung === 'GEPRUEFT'), zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE'), zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN')], [697, 456, 60])
+  assert.equal(zahl(c => c.geprueft && c.dosierung?.stufen.leicht && Object.keys(c.last).length), 1153, 'jede freigegebene mit Stufe leicht und belasteten Bereichen')
   assert.equal(zahl(c => c.geprueft && !c.bereiche.length), zahl(c => c.geprueft && Object.values(c.last).every(s => Object.values(s).every(k => k === 'leicht'))), 'nur leichte Arbeit: keine Schutzbereiche')
   assert.equal(zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN' && !c.dosierung && !c.geprueft && Object.keys(c.last).length), 60, 'nicht freigegeben: Belastung ja, Dosierung nein')
-  assert.equal(zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE' && c.auflagen.length), 457)
+  assert.equal(zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE' && c.auflagen.length), 456)
   assert.ok(m.every(([, c]) => c.auflagen.every(a => C.AUFLAGEN.includes(a))))
   assert.equal(zahl(c => c.last.nacken), 10, 'Bereich nacken')
   assert.equal(zahl(c => c.bereiche.includes('finger_griff') || c.last.finger_griff), m.filter(([d]) => d.belastung.some(b => b.bereich === 'finger_griff')).length)
-  assert.equal(zahl(c => c.gruppe), 761, 'Vergleichsgruppen')
+  assert.equal(zahl(c => c.gruppe), 762, 'Vergleichsgruppen')
+  // Seit Katalog 1.35: Wandlauf zählt den ganzen Weg, negativer Muscle-up bleibt unter zehn Wiederholungen je Einheit; beide ohne Stufe hoch
+  for (const [id, oben] of [['UEB-001288', 5], ['UEB-001021-A02', 3]]) {
+    const [, c] = m.find(([d]) => d.id === id), s = c.dosierung.stufen
+    assert.deepEqual([c.arbeit, c.seitenweise, s.regulaer.saetze, s.regulaer.bereich[1], s.hoch ?? null], ['kraft', false, [2, 3], oben, null], id)
+  }
   assert.equal(zahl(c => c.dosierung?.intervall), 1)
-  // je Seite und Messgröße wie im Katalog; „Wechselseitig“ auf Zeit läuft in einem Durchgang und zählt einmal, außer bei einseitiger Last (Koffermarsch) und einzeln gelöstem Bein
+  // je Seite und Messgröße wie im Katalog; „Wechselseitig“ auf Zeit läuft in einem Durchgang und zählt einmal, außer bei einseitiger Last (Koffermarsch)
   assert.ok(m.every(([d, c]) => !c.dosierung || c.seitenweise === !!d.dosierung.je_seite))
   const aufZeit = m.filter(([d]) => d.seite === 'Wechselseitig' && ['haltezeit_s', 'dauer_min'].includes(d.dosierung?.messgroesse))
-  assert.equal(aufZeit.length, 8)
-  assert.deepEqual(aufZeit.filter(([d]) => d.dosierung.je_seite).map(([d]) => d.id), ['UEB-000552', 'UEB-001280'])
+  assert.equal(aufZeit.length, 11)
+  assert.deepEqual(aufZeit.filter(([d]) => d.dosierung.je_seite).map(([d]) => d.id), ['UEB-000552'])
+  // Seit Katalog 1.37: Bewegung auf Zeit statt in Wiederholungen je Seite, ganze Durchgänge beim Schreibmaschinen-Liegestütz und beim Kopfneigen
+  for (const id of ['UEB-000002', 'UEB-000012', 'UEB-000021', 'UEB-001314', 'UEB-001334', 'UEB-001343', 'UEB-001232']) {
+    const [, c] = m.find(([d]) => d.id === id)
+    assert.deepEqual([c.dosierung.messgroesse, c.seitenweise], [['UEB-001343', 'UEB-001232'].includes(id) ? 'wiederholungen' : 'haltezeit_s', false], id)
+  }
+  // Seit Katalog 1.39: Das Fersenlösen im Handstand zählt Lösungen je Seite und bleibt Haltearbeit; sechs Übungen mit weniger Wiederholungen, keine mit Stufe hoch
+  for (const [id, arbeit, je, saetze, bereich] of [['UEB-001280', 'halten', true, [2, 3], [3, 3]], ['UEB-001313', 'kraft', false, [2, 3], [6, 10]], ['UEB-001230', 'mobil', false, [2, 2], [3, 5]],
+    ['UEB-001119', 'kontrolle', false, [2, 3], [5, 8]], ['UEB-001348', 'kraft', false, [2, 3], [5, 8]], ['UEB-001284', 'kraft', false, [2, 3], [5, 8]], ['UEB-001350', 'kraft', false, [2, 2], [5, 8]]]) {
+    const [, c] = m.find(([d]) => d.id === id), s = c.dosierung.stufen
+    assert.deepEqual([c.dosierung.messgroesse, c.arbeit, c.seitenweise, s.regulaer.saetze, s.regulaer.bereich, s.hoch ?? null, c.dosierung_seit], ['wiederholungen', arbeit, je, saetze, bereich, null, '1.39'], id)
+  }
+  // Seit Katalog 1.41: 195 Dosierungen nach der Dauer eines Satzes und den Angaben im Text. 17 zählen Wiederholungen statt Haltezeit, Federn und die Standwaage auf der Line zählen Zeit; „hoch“ behalten nur Übungen mit einstellbarer Schwere
+  const neu = m.filter(([, c]) => c.dosierung_seit === '1.41')
+  assert.equal(neu.length, 195)
+  assert.deepEqual(neu.filter(([, c]) => c.dosierung.stufen.hoch).map(([d]) => d.id).sort(), ['UEB-000372', 'UEB-000570', 'UEB-000802', 'UEB-001004', 'UEB-001005', 'UEB-001006', 'UEB-001011', 'UEB-001012', 'UEB-001131', 'UEB-001145'])
+  for (const [id, art, arbeit, je, saetze, bereich] of [['UEB-001281', 'wiederholungen', 'halten', false, [2, 3], [4, 6]], ['UEB-001323', 'wiederholungen', 'kontrolle', true, [2, 3], [6, 10]],
+    ['UEB-001162', 'haltezeit_s', 'mobil', false, [2, 2], [15, 20]], ['UEB-001188', 'haltezeit_s', 'mobil', true, [2, 2], [10, 15]], ['UEB-000643', 'wiederholungen', 'kraft_klein', false, [1, 2], [21, 21]],
+    ['UEB-001018', 'wiederholungen', 'kraft', false, [2, 3], [6, 10]], ['UEB-001125', 'haltezeit_s', 'halten', false, [3, 4], [10, 15]],
+    ['UEB-000254', 'haltezeit_s', 'balance', true, [2, 3], [8, 15]], ['UEB-000237', 'wiederholungen', 'balance', true, [2, 3], [2, 5]], ['UEB-000604', 'wiederholungen', 'kraft', false, [2, 3], [4, 6]], ['UEB-001165', 'wiederholungen', 'kontrolle', false, [2, 2], [3, 5]]]) {
+    const [, c] = m.find(([d]) => d.id === id), s = c.dosierung.stufen.regulaer
+    assert.deepEqual([c.dosierung.messgroesse, c.arbeit, c.seitenweise, s.saetze, s.bereich, c.dosierung_seit], [art, arbeit, je, saetze, bereich, '1.41'], id)
+  }
+  // Die leichtere Pistole mit Absenken ist nicht strenger dosiert als die schwereren einbeinigen Kniebeugen
+  const oben = (id) => m.find(([d]) => d.id === id)[1].dosierung.stufen
+  for (const id of ['UEB-001157', 'UEB-001299']) assert.deepEqual([oben(id).regulaer.bereich, oben(id).hoch ?? null], [oben('UEB-001297').regulaer.bereich, null], id)
   // Kreuzheben, Schulterheben und aufrechtes Rudern: Auch an Führung, Kabel und Band hängt die Last in den Händen, der Griff arbeitet mit
   const inDenHaenden = m.filter(([d, c]) => ['GRU-005', 'GRU-031', 'GRU-032'].includes(d.ordnung.grund_id) && c.geprueft && c.geraet !== 'none')
   assert.ok(inDenHaenden.length > 20 && inDenHaenden.every(([, c]) => c.last.finger_griff?.regulaer === 'regulaer'))

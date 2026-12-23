@@ -104,7 +104,7 @@ function Anmelden({ angemeldet }) {
       <Feld label={t('anmelden.name')} value={name} onInput={e => setName(e.currentTarget.value)} autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck={false} required />
       <Feld label={t('anmelden.passwort')} type="password" value={passwort} onInput={e => setPasswort(e.currentTarget.value)} autocomplete="current-password" required />
     </form>
-    <div class="daumen daumen-frei">
+    <div class="daumen daumen-frei daumen-formular">
       {grund && /^oidc\.[a-z_]+$/.test(grund) && !fehler && <Hinweis art="fehler">{t('anmelden.' + grund)}</Hinweis>}
       {abmeldenVorgemerkt() && !fehler && <Hinweis>{t('abgleich.abmeldung_offen')}</Hinweis>}
       <Meldung fehler={fehler} />

@@ -38,7 +38,18 @@ const plus = (tag, n) => { const d = new Date(tag + 'T12:00:00Z'); d.setUTCDate(
   const quer = () => page.evaluate(() => [...document.querySelectorAll('.weiteres')].map(e => e.scrollWidth - e.clientWidth).reduce((a, b) => Math.max(a, b), document.documentElement.scrollWidth - innerWidth))
   /** Anteil der rechten Spalte, bis zu dem etwas steht. */
   const fuellung = () => page.evaluate(() => { const w = document.querySelector('.weiteres'), r = w.getBoundingClientRect(), u = Math.max(...[...w.querySelectorAll('*')].map(x => x.getBoundingClientRect()).filter(x => x.height > 0 && x.height < 900).map(x => x.bottom)); return Math.round((Math.min(u, r.bottom) - r.top) / r.height * 100) })
+  /** Formular am Rechner: Der Knopf steht direkt unter dem letzten Feld, an derselben Kante und gleich breit. */
+  const formular = (q, form) => q.evaluate(f => { const l = [...document.querySelectorAll(f + ' input:not([hidden])')].map(x => x.getBoundingClientRect()).filter(x => x.width), k = document.querySelector('.hauptknopf').getBoundingClientRect(), u = l.at(-1); return { darunter: Math.round(k.top - u.bottom), kante: Math.round(k.left - u.left), breite: Math.round(k.width - u.width) } }, form)
+  const passt = (m) => m.darunter >= 12 && m.darunter <= 60 && Math.abs(m.kante) <= 1 && Math.abs(m.breite) <= 1
+  const fremd = async (w, h) => { const c = await browser.newContext({ viewport: { width: w, height: h }, locale: 'de-DE', timezoneId: 'Europe/Berlin', colorScheme: 'light' }), q = await c.newPage(); q.setDefaultTimeout(15000); await q.goto(basis + '/'); await q.waitForSelector('#anmelden'); return q }
+  const fremdBild = async (q, n) => { bildLaeuft = true; await q.waitForTimeout(400); await q.screenshot({ path: `${aus}/desktop-${n}.png` }); bildLaeuft = false }
+  const anmelden = async (q, name, passwort) => { await q.fill('#anmelden input[autocomplete=username]', name); await q.fill('#anmelden input[type=password]', passwort); await q.keyboard.press('Enter'); await q.waitForSelector('#passwort') }
   try {
+    // ---- Anmeldung und neues Passwort ----
+    const g = await fremd(1770, 1110); let fm
+    for (const [w, h] of [[900, 700], [1280, 800], [1770, 1110]]) { await g.setViewportSize({ width: w, height: h }); fm = await formular(g, '#anmelden'); pruefe(`Anmeldung bei ${w} px: Knopf direkt unter den Feldern`, passt(fm), fm) }
+    await fremdBild(g, 'anmelden'); await anmelden(g, 'chef', 'Start-Passwort-1')
+    fm = await formular(g, '#passwort'); pruefe('Neues Passwort: Knopf direkt unter den Feldern', passt(fm), fm); await fremdBild(g, 'passwort'); await g.context().close()
     await api('POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
     await api('POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'Desktop-Test-Passwort-9' })
     const ich = await api('GET', '/ich'), geraete = (await api('GET', '/geraete')).orte.flatMap(o => o.geraete.flatMap(g => g.funktionen))
@@ -124,6 +135,13 @@ const plus = (tag, n) => { const d = new Date(tag + 'T12:00:00Z'); d.setUTCDate(
     const alles = (await api('POST', '/abgleich', { seit: 0, aenderungen: [] })).aenderungen, z0 = alles.find(z => z.tabelle === 'ziel'), pr = alles.find(z => z.tabelle === 'profil')
     await senden([{ tabelle: 'ziel', id: z0.id, daten: { ...z0.daten, aktiv: false } }, { tabelle: 'profil', id: ich.id, daten: { geburtsjahr: null, groesse_cm: null, erfahrung: null, einschraenkungen: [], beschwerden: [], auflagen: [], notiz: null, messwerte: [], hoehepunkte: {}, ...(pr?.daten || {}), bouldern: false } }]); await laden('start', '[data-woche]')
     pruefe('Ohne Ziel sagt die Wegkarte es, ohne Bouldern spricht die Woche nicht davon', /Noch kein Ziel gewählt/.test(await page.innerText('[data-weg]')) && !/Bouldern/.test(await page.innerText('[data-woche] .leise')), [await page.innerText('[data-weg]'), await page.innerText('[data-woche] .leise')])
+
+    // ---- Zweiter Faktor einrichten, mit einem frischen Konto ----
+    await api('POST', '/benutzer', { name: 'mia', anzeigename: 'Mia', passwort: 'Start-Passwort-2', rolle: 'benutzer' })
+    const m2 = await fremd(1280, 800); await anmelden(m2, 'mia', 'Start-Passwort-2')
+    for (const x of await m2.$$('#passwort input[autocomplete=new-password]')) await x.fill('Mia-Test-Passwort-77')
+    await m2.click('.hauptknopf'); await m2.waitForSelector('#totp .qr-link'); fm = await formular(m2, '#totp')
+    pruefe('Zweiter Faktor: Knopf direkt unter dem Code', passt(fm), fm); await fremdBild(m2, 'totp'); await m2.context().close()
 
     // ---- Andere Größen und dunkel ----
     for (const [w, h] of [[900, 700], [1200, 800], [1440, 900], [2560, 1300]]) { await page.setViewportSize({ width: w, height: h }); for (const s of ['start', 'uebungen', 'fortschritt', 'mehr', 'uebung/UEB-000510']) { await gehe(s, '.weiteres'); const l = await landschaft(); pruefe(`${w} px, ${s}: passt`, await quer() <= 0 && !(l?.hoch > 60 && l.ueberdeckt), [await quer(), l]); await bild(`${w}-${s.split('/')[0]}`)

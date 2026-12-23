@@ -190,6 +190,7 @@ export function TrainierenKnopf({ quelle, id, name, ort_id = null, texte }) {
 }
 
 /** Die Anleitung als Blatt über der laufenden Einheit: Ablauf und Aufbau sofort, die 3D-Ansicht erst auf Tipp. Ein anderer Griff darin zeigt dessen Anleitung. */
+export const ImSatz = ({ u }) => (u.dosierung?.hinweis ? <Abschnitt titel={t(u.dosierung.messgroesse === 'dauer_min' ? 'uebung.tempo' : 'uebung.satz')}><p data-hinweis-dosis>{u.dosierung.hinweis}</p></Abschnitt> : null)
 export function AnleitungBlatt({ id: geplant, name, zu }) {
   const [id, setId] = useState(geplant), { d, fehler } = useUebung(id, true)
   const [drei, setDrei] = useState(false), [phase, setPhase] = useState(null), steuerung = useRef(null)
@@ -202,7 +203,9 @@ export function AnleitungBlatt({ id: geplant, name, zu }) {
         : <button type="button" class="nebenknopf" data-drei onClick={() => setDrei(true)}>{t('uebung.3d_zeigen')}</button>)}
       {boardAus(id) && <BoardKasten {...boardAus(id)} />}
       <Abschnitt titel={t('uebung.ablauf')}><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} /></Abschnitt>
-      <Aufbau u={u} /><Achten u={u} />
+      <Aufbau u={u} />
+      <ImSatz u={u} />
+      <Achten u={u} />
       {u.sicherheit?.abbruch && <Abschnitt titel={t('uebung.sicherheit')}><p>{u.sicherheit.abbruch}</p></Abschnitt>}
       <ul class="posten"><Posten href={'#uebung/' + id} titel={t('uebung.ganze_seite')} /></ul>
     </>}

@@ -300,7 +300,7 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   assert.deepEqual(offen.map(x => x.id), [], 'jede Ausführung der Auswahl hat eine Gerätezuordnung')
   // Schritt 3e: die Übersicht im Speicher trägt die geprüften Felder (gleiche Merkmale wie aus der ganzen Ausführung)
   const auswahl = zeilen.filter(x => x.liste === 'Auswahl')
-  assert.equal(auswahl.filter(x => x.coach.geprueft && x.coach.dosierung).length, 1154)
+  assert.equal(auswahl.filter(x => x.coach.geprueft && x.coach.dosierung).length, 1153)
   assert.equal(auswahl.filter(x => x.coach.pruefung === 'NICHT_FREIGEGEBEN').length, 60)
   const { rows: [voll] } = await u.pool.query(`SELECT daten FROM katalog_uebung WHERE id = 'UEB-001060'`)
   assert.deepEqual(zeilen.find(x => x.id === 'UEB-001060').coach, { ...coachMerkmale(voll.daten), leichter: zeilen.find(x => x.id === 'UEB-001060').coach.leichter })
@@ -316,7 +316,7 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   assert.equal(b.auflagen['A-HILFE'].length > 20, true); assert.ok(b.belege['FP-ACSM-2011'].url.startsWith('https://'))
   const d = (await anfrage(u.app, 'GET', '/api/v1/katalog/uebungen/UEB-001060', { cookie: admin })).json
   assert.equal(d.uebung.sicherheit.einsatz.ergebnis, 'GEPRUEFT_MIT_AUFLAGE')
-  assert.deepEqual(Object.keys(einsatzFuerApp(voll.daten.sicherheit.einsatz)).length, 14)
+  assert.deepEqual(Object.keys(einsatzFuerApp(voll.daten.sicherheit.einsatz)).length, 15)
   t.diagnostic(`Katalog ${r.version}: ${r.neu} Ausführungen (${z.auswahl} in der Auswahl) in ${dauer} ms importiert`)
 })
 

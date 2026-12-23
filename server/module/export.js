@@ -14,6 +14,7 @@ import { t } from '../sprache.js'
 import { ausgabe, MESSGRUPPEN } from './abgleich.js'
 import { protokoll } from './sitzung.js'
 import { lokal, zoneGueltig } from '../../gemeinsam/coach/zeit.js'
+import { aktivesUnterziel } from '../../gemeinsam/coach/unterziel.js'
 import { umfang } from '../../gemeinsam/umfang.js'
 import { achse, fortschrittWorte, hoehepunktAufloesen, hoehepunktFuer, KURVENFARBEN, messGruppe, messReihen, rueckblickDaten, testReihen, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
 
@@ -27,7 +28,7 @@ const ABFRAGE = {
 }
 
 /** Tabellen, die CSV und PDF brauchen (nicht Geräteauswahl, Zustand und Entscheidungen des Coachs). */
-const TABELLEN_EXPORT = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'ziel', 'sporttag', 'test_ergebnis', 'coach_zustand']
+const TABELLEN_EXPORT = ['profil', 'messwert', 'eigene_uebung', 'vorlage', 'einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'ziel', 'unterziel', 'sporttag', 'test_ergebnis', 'coach_zustand']
 /**
  * Höchstens so viel liest ein Export am Stück (Prüfbericht S3): Zeilen und Byte in Text- und JSON-Feldern (Spalte groesse)
  * über alle Tabellen und Personen, geprüft vor dem Lesen; darüber export.zu_gross. 50.000 Zeilen sind mehrere Jahre
@@ -194,11 +195,11 @@ export function csvDateien(z, { bereiche, von, bis, zone, namen = new Map() }) {
       z.vorlage.map(({ daten: v }) => [v.name, v.art, v.fassung ?? 1, v.ziel_id ? zielName.get(v.ziel_id) ?? null : null, v.entwurf, v.bloecke.filter(b => b.art === 'uebung').map(b => b.name), v.notiz]))
   }
   if (bereiche.includes('fortschritt')) {
-    f['fortschritt.csv'] = csv(['uebung', 'uebung_quelle', 'uebung_id', 'termine', 'erster_tag', 'erste_wdh', 'erste_last', 'letzter_tag', 'letzte_wdh', 'letzte_last', 'zu_einfach', 'zu_schwer'],
+    f['fortschritt.csv'] = csv(['uebung', 'uebung_quelle', 'uebung_id', 'termine', 'erster_tag', 'erste_wdh', 'erste_last', 'letzter_tag', 'letzte_wdh', 'letzte_last', 'zu_einfach', 'zu_schwer', 'erste_dauer_s', 'letzte_dauer_s'],
       uebungsReihen(z, { zone, von, bis }).map(r => {
         const a = r.punkte[0], b = r.punkte.at(-1)
         return [r.name, t('export.uebung_quelle.' + r.quelle), r.uebung_id, r.punkte.length, tagText(a.tag), a.wdh, a.last_max, tagText(b.tag), b.wdh, b.last_max,
-          r.punkte.filter(p => p.antwort === 'zu_einfach').length, r.punkte.filter(p => p.antwort === 'zu_schwer').length]
+          r.punkte.filter(p => p.antwort === 'zu_einfach').length, r.punkte.filter(p => p.antwort === 'zu_schwer').length, a.dauer_s, b.dauer_s]
       }))
   }
   if (bereiche.includes('tests')) {
@@ -209,9 +210,12 @@ export function csvDateien(z, { bereiche, von, bis, zone, namen = new Map() }) {
   }
   if (bereiche.includes('ziele')) {
     // Paket E1 (0012): Ausgangswert, Erfolge (Datum, Kriterium, Ausgangswert) und Beginn von „Andere Vorbereitung“; 0015: Zielübung
+    const aktiv = aktivesUnterziel(z.unterziel.map(x => ({ id: x.id, ...x.daten })))?.id
     f['ziele.csv'] = csv(['art', 'text', 'beobachtung', 'fokus', 'rang', 'aktiv', 'abschluss', 'ausgangswert', 'erfolge', 'vorbereitung_ab', 'uebung_id', 'uebung'],
       z.ziel.map(({ daten: x }) => [t('export.zielart.' + x.art), x.text, x.beobachtung, x.fokus, x.rang, x.aktiv, zeitText(x.abschluss, zone), x.ausgangswert ?? null,
         (x.erfolge || []).map(e => [zeitText(e.am, zone), e.kriterium, e.ausgangswert].filter(Boolean).join(' – ')).join(' | ') || null, zeitText(x.vorbereitung_ab ?? null, zone), x.uebung_id ?? null, x.uebung_id ? namen.get(x.uebung_id) ?? null : null]))
+    f['unterziele.csv'] = csv(['rang', 'name', 'wiederholungen', 'dauer_s', 'last_kg', 'aktiv', 'geschafft_am', 'uebung_id'],
+      [...z.unterziel].sort((a, b) => a.daten.rang - b.daten.rang).map(({ id, daten: x }) => [x.rang, x.name, x.wiederholungen, x.dauer_s, x.last_kg, id === aktiv, zeitText(x.geschafft_am, zone), x.uebung_id]))
     f['sporttage.csv'] = csv(['datum', 'art', 'name', 'beginn', 'ende', 'status', 'intensitaet', 'notiz', 'bereiche'],
       z.sporttag.filter(s => imTag(s.daten.datum)).sort((a, b) => (a.daten.datum < b.daten.datum ? -1 : 1)).map(({ daten: s }) =>
         [tagText(s.datum), s.art, s.name, zeitText(s.beginn, zone), zeitText(s.ende, zone), s.status, s.intensitaet, s.notiz, s.bereiche || []]))
@@ -325,7 +329,7 @@ function abschnitt(doc, titel) {
 }
 
 /** PDF-Bericht als Buffer. */
-export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche = BEREICHE }) {
+export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche = BEREICHE, katalog = null }) {
   const hat = (b) => bereiche.includes(b)
   const koerper = koerperdaten && hat('profil')
   const doc = new PDFDocument({ size: 'A4', margins: { top: 50, bottom: 50, left: 50, right: 50 }, bufferPages: true,
@@ -345,7 +349,7 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
     name, von: von ? tagText(von) : t('export.pdf.anfang'), bis: tagText(bis || heute), heute: tagText(heute) }), 50, 58)
   doc.y = 116
   // Einheiten liest der Export nur ab dem Zeitraum (vorfilter): ein Wiedereinstieg nach einer früheren Pause bleibt offen.
-  const r = rueckblickDaten(z, { zone, von, bis, vollstaendig: !von })
+  const r = rueckblickDaten(z, { zone, von, bis, vollstaendig: !von, katalog })
   // Übersicht als Kacheln; ohne Boulderbezug keine Boulderkachel (07_Jahresrueckblick)
   const kacheln = [['einheiten', r.einheiten], ['trainingstage', r.trainingstage], ['uebungen', r.uebungen_bestaetigt], ['saetze', r.saetze], ['bouldertage', r.bouldertage]]
     .filter(([k]) => k !== 'bouldertage' || r.boulderbezug)
@@ -430,10 +434,9 @@ export async function pdfBauen(z, { name, von, bis, zone, koerperdaten, bereiche
   for (const x of tests) { const k = [x.test, JSON.stringify(x.merkmale || []), x.einheit || ''].join('|'); if (!jeTest.has(k)) jeTest.set(k, []); jeTest.get(k).push(x) }
   if (hat('tests')) for (const liste of jeTest.values()) if (liste.some(x => x.punkte.length > 1)) kurven.push({ titel: testTitel({ ...liste[0], seite: null }), einheit: testEinheit(liste[0]).trim(), reihen: liste.slice(0, 2).map(x => ({ name: x.seite ? t('export.seite.' + x.seite) : testName(x.test), punkte: x.punkte })) })
   for (const u of (hat('training') || hat('fortschritt') ? uebungsReihen(z, { zone, von, bis }) : []).filter(u => u.punkte.length > 1).slice(0, 6)) {
-    const wdh = u.punkte.filter(p => p.wdh !== null)
-    const reihe = wdh.length > 1 ? { einheit: t('export.pdf.wdh'), punkte: wdh.map(p => ({ zeit: p.zeit, wert: p.wdh })) }
-      : { einheit: 's', punkte: u.punkte.filter(p => p.dauer_s !== null).map(p => ({ zeit: p.zeit, wert: p.dauer_s })) }
-    if (reihe.punkte.length > 1) kurven.push({ titel: t('export.pdf.kurve_uebung', { name: u.name }), einheit: reihe.einheit, reihen: [{ name: u.name, punkte: reihe.punkte }] })
+    // Wiederholungen und Sekunden nie in einer Kurve; zählt der Katalog die Übung seitdem anders, gibt es beide.
+    const wdh = u.punkte.filter(p => p.wdh !== null), zeit = u.punkte.filter(p => p.wdh === null && p.dauer_s !== null)
+    for (const reihe of [{ einheit: t('export.pdf.wdh'), punkte: wdh.map(p => ({ zeit: p.zeit, wert: p.wdh })) }, { einheit: 's', punkte: zeit.map(p => ({ zeit: p.zeit, wert: p.dauer_s })) }]) if (reihe.punkte.length > 1) kurven.push({ titel: t('export.pdf.kurve_uebung', { name: u.name }), einheit: reihe.einheit, reihen: [{ name: u.name, punkte: reihe.punkte }] })
   }
   // Körperdaten nur auf Wunsch, nur eingeschaltete Gruppen, ohne ausgeblendete Werte, je Messstelle und Seite (07_Entwicklung §4)
   const gruppen = z.profil[0]?.daten?.messwerte || []
@@ -574,10 +577,11 @@ export default async function (app) {
     const o = optionen(req)
     const [b] = await zielBenutzer(app, req)
     const { rows: [k] } = await pool.query('SELECT anzeigename FROM benutzer WHERE id = $1', [b.id])
+    const katalog = new Map((await app.katalogBestand.liste()).map(u => [u.id, u]))
     const pdf = await nacheinander('export', async () => {
       let z
       await exportLesen(pool, [b], o.zeitraum, (_, zeilen) => { z = zeilen })
-      return pdfBauen(z, { ...o, name: k.anzeigename })
+      return pdfBauen(z, { ...o, name: k.anzeigename, katalog })
     })
     if (b.id !== req.benutzer.id) await protokoll(pool, req.benutzer.id, 'export.fremd', b.id, { art: 'pdf', koerperdaten: o.koerperdaten })
     reply.header('Content-Disposition', `attachment; filename="kellersthenic-${dateiName(b.name)}-${heuteName(o.zone)}.pdf"`).header('Cache-Control', 'no-store').type('application/pdf')

@@ -10,10 +10,11 @@ import { useAlltag, zustandBerechnen, zustandSchreiben } from './zustand.js'
 import { Abschnitt, Blatt, Buehne, Halt, Posten, Seite, Stufenpunkte, ansage, fest, fragen, melden, useEinmal } from './seite.jsx'
 import { Auswahl, Feld, Hinweis, Symbol } from './teile.jsx'
 import { Sporttage } from './sporttage.jsx'
-import { UebungWaehlen } from './waehlen.jsx'
+import { NaechsteGipfel, UnterzielBuehne, UnterzielNeu, UnterzielWeg, zielwertFuer } from './unterziel.jsx'
+import { unterzielAnlegen, useUnterziele, useWege } from './unterziel-daten.js'
 import { useBouldern } from './tage.js'
 import { anzahl, datumJahr, datumText, eignungText, jetztIso, tagVon, zeitText, zielName, zone } from './worte.js'
-import { MIT_FOKUS, REGELN, ZIELARTEN, belastungsereignisse, endgrenze } from '../../gemeinsam/coach/index.js'
+import { MIT_FOKUS, REGELN, UNTERZIELE_MAX, ZIELARTEN, belastungsereignisse, endgrenze, unterzielName } from '../../gemeinsam/coach/index.js'
 import { ZIEL_ERFOLGE_MIN, zielErfolge, zielErreicht, zurueckgestellte } from '../../gemeinsam/coach/alltag.js'
 import { abstandPruefen } from '../../gemeinsam/coach/abstaende.js'
 
@@ -87,7 +88,7 @@ function MehrBlatt({ z, i, aktiv, uebung, oeffnen, zu }) {
       {z.daten.vorbereitung_ab && <div><dt>{t('ziele.vorbereitung')}</dt><dd>{t('ziele.seit', { datum: datumJahr(z.daten.vorbereitung_ab) })}</dd></div>}
     </dl>
     <ul class="posten">
-      <Posten tun={() => { schliessen(); location.hash = '#ziele/' + z.id }} titel={t('ziele.weg.titel')} zusatz={uebung || t('ziele.weg.noch_keine')} data-zieluebung />
+      {uebung && <Posten tun={() => { schliessen(); location.hash = '#ziele/' + z.id }} titel={t('ziele.weg.titel')} zusatz={uebung} data-zieluebung />}
       <Posten tun={() => { schliessen(); oeffnen('erreicht') }} titel={t('alltag.ziel.erreicht')} vorn={<Symbol name="haken" />} data-erreicht />
       <Posten tun={() => { schliessen(); oeffnen('klappt') }} titel={t('alltag.ziel.klappt_nicht')} data-klappt />
       <Posten tun={() => { schliessen(); oeffnen('aendern') }} titel={t('ziele.aendern')} data-bearbeiten />
@@ -101,8 +102,7 @@ const STAND = { geschafft: 'fertig', jetzt: 'jetzt' }, W = REGELN.zielweg
 function Zieluebung({ id, ich }) {
   const ziele = useZeilen('ziel'), profil = useZeilen('profil'), verlauf = useVerlauf(), begriffe = useWert(begriffeLesen)
   const [d, setD] = useState(null)
-  const [waehlt, setWaehlt] = useState(false)
-  const [tun, laeuft] = useEinmal()
+  const [tun, laeuft] = useEinmal(), katalog = useKatalog(), voll = useUnterziele()?.voll
   const z = ziele?.find(x => x.id === id), uebung = z?.daten.uebung_id || null
   useEffect(() => {
     let an = true
@@ -110,16 +110,18 @@ function Zieluebung({ id, ich }) {
     return () => { an = false }
   }, [uebung, profil, verlauf])
   if (!ziele || (uebung && !d)) return <Laedt titel={t('ziele.weg.titel')} zurueck="ziele" />
-  const setzen = async (neu) => { await aendern('ziel', id, { uebung_id: neu }); setWaehlt(false) }
+  const setzen = async (neu) => { await aendern('ziel', id, { uebung_id: neu }) }
+  /** Die Zielübung aus diesem Ziel lösen und als Unterziel weiterführen: Dort hat sie einen Zielwert und lässt sich abhaken. */
+  const umziehen = () => tun(async () => { if (voll || !katalog?.get(uebung)) return melden(t(voll ? 'unterziel.voll' : 'training.katalog_fehlt', { max: UNTERZIELE_MAX })); const r = await unterzielAnlegen({ uebung_id: uebung, name: w?.name || uebung, ...zielwertFuer(katalog.get(uebung)) }); await setzen(null); location.hash = '#ziele/u-' + r.id })
   const weg = async () => { const vorher = uebung; await setzen(null); melden(t('ziele.weg.entfernt'), () => setzen(vorher)) }
   const w = uebung && d.zielweg, name = w ? w.name : uebung, fehlt = w ? w.grund?.werte.fehlt || [] : [], fragt = w && w.bereit && fehlt.length > 0
   const auflage = (k) => begriffe?.auflagen?.[k] || k
   return <Seite titel={t('ziele.weg.titel')} bereich="profil" zurueck="ziele">
     {uebung ? <Buehne><h1 class="frage">{t(w && w.geschafft ? 'ziele.weg.stand.geschafft' : 'ziele.weg.dein_weg')}</h1><p class={ansage(name)}>{name}</p></Buehne>
-      : <Buehne><h1 class="ansage ansage-lang">{t(z ? 'ziele.weg.frage' : 'ziele.keins')}</h1>{z && <p class="leise buehne-fuss">{t('ziele.weg.text')}</p>}</Buehne>}
+      : <Buehne><h1 class="ansage ansage-lang">{t(z ? 'ziele.weg.keine' : 'ziele.keins')}</h1></Buehne>}
     {(fragt || (z && !uebung)) && <div class="daumen">{fragt
       ? <button type="button" class="hauptknopf" data-weg-bestaetigen aria-busy={laeuft || undefined} onClick={() => tun(() => auflagenBestaetigen(ich, fehlt))}>{t('ziele.weg.bestaetigen')}</button>
-      : <button type="button" class="hauptknopf" data-weg-waehlen onClick={() => setWaehlt(true)}>{t('ziele.weg.waehlen')}</button>}</div>}
+      : <a class="hauptknopf" href="#ziele/neu" data-weg-waehlen>{t('unterziel.hinzu')}</a>}</div>}
     {uebung && <div class="weiteres">
       {d.fehlt && <Hinweis>{t('training.katalog_fehlt')}</Hinweis>}
       {fragt && <Abschnitt titel={t('ziele.weg.vorher', { name })}>{fehlt.map(k => <p key={k}>{auflage(k)}</p>)}</Abschnitt>}
@@ -130,9 +132,8 @@ function Zieluebung({ id, ich }) {
         {!w.moeglich && <Hinweis>{t(w.schritte.length ? 'ziele.weg.endet' : 'ziele.weg.kein_weg', { name })} {eignungText(w.grund, begriffe?.auflagen)}</Hinweis>}
         {!fragt && w.moeglich && fehlt.length > 0 && <p class="leise">{t('ziele.weg.spaeter', { name, was: fehlt.map(auflage).join(' ') })}</p>}
         {w.geschafft && <p class="leise">{t('ziele.weg.erreicht')}</p>}</>}
-      <ul class="posten"><Posten tun={() => setWaehlt(true)} titel={t('ziele.weg.andere')} data-weg-andere /><Posten tun={weg} titel={t('ziele.weg.entfernen')} symbol="zu" data-weg-entfernen /></ul>
+      <ul class="posten"><Posten tun={umziehen} titel={t('ziele.weg.als_unterziel')} zusatz={t('ziele.weg.als_unterziel_text')} data-weg-umziehen /><Posten tun={weg} titel={t('ziele.weg.entfernen')} symbol="zu" data-weg-entfernen /></ul>
     </div>}
-    {waehlt && <UebungWaehlen titel={t('ziele.weg.waehlen')} nurKatalog zu={() => setWaehlt(false)} waehlen={x => setzen(x.uebung_id)} />}
   </Seite>
 }
 
@@ -218,9 +219,9 @@ function Abstaende() {
 }
 
 // ---- Zurückgestellte Übungen: bewusst neu bewerten (07 §2) ----
-const zurueckListe = (alltag, einheiten) => (alltag && einheiten ? zurueckgestellte({ einheiten, zustand: alltag.z, zone: zone() }) : [])
+const zurueckListe = (alltag, einheiten, katalog) => (alltag && einheiten ? zurueckgestellte({ einheiten, zustand: alltag.z, zone: zone(), katalog }) : [])
 function Zurueckgestellt() {
-  const alltag = useAlltag(), einheiten = useVerlauf(), katalog = useKatalog(), liste = zurueckListe(alltag, einheiten)
+  const alltag = useAlltag(), einheiten = useVerlauf(), katalog = useKatalog(), liste = zurueckListe(alltag, einheiten, katalog)
   if (!alltag || !einheiten) return <Laedt titel={t('alltag.neu.titel')} zurueck="ziele" />
   return <Seite titel={t('alltag.neu.titel')} bereich="profil" zurueck="ziele">
     <Buehne><h1 class="ansage ansage-lang">{t(liste.length ? 'ziele.neu_frage' : 'ziele.neu_keine')}</h1><p class="leise buehne-fuss">{t('alltag.neu.hinweis')}</p></Buehne>
@@ -234,6 +235,8 @@ function Zurueckgestellt() {
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/
 export function Ziele({ teil, ich }) {
   if (UUID.test(teil || '')) return <Zieluebung id={teil} ich={ich} />
+  if (teil === 'neu') return <UnterzielNeu />
+  if (teil?.startsWith('u-') && UUID.test(teil.slice(2))) return <UnterzielWeg id={teil.slice(2)} ich={ich} />
   if (teil === 'sporttage') return <Sporttage />
   if (teil === 'zeiten') return <Zeiten />
   if (teil === 'abstaende') return <Abstaende />
@@ -243,11 +246,12 @@ export function Ziele({ teil, ich }) {
 function Zielliste() {
   const ziele = useZeilen('ziel'), zustand = useZeilen('coach_zustand'), alltag = useAlltag(), einheiten = useVerlauf(), begriffe = useWert(begriffeLesen), katalog = useKatalog(), bouldert = useBouldern()
   const [blatt, setBlatt] = useState(null) // {art: 'mehr' | 'aendern' | 'erreicht' | 'klappt' | 'neu' | 'haupt', z}
-  if (!ziele || !zustand || !alltag) return <Laedt titel={t('ziele.titel')} />
+  const uz = useUnterziele(), wege = useWege()?.wege
+  if (!ziele || !zustand || !alltag || !uz) return <Laedt titel={t('ziele.titel')} />
   const aktiv = ziele.filter(z => z.daten.aktiv).sort((a, b) => a.daten.rang - b.daten.rang), pausiert = ziele.filter(z => !z.daten.aktiv && !z.daten.abschluss)
   const erreicht = ziele.flatMap(z => (z.daten.erfolge || []).map(e => ({ z, am: e.am, was: e.kriterium }))).sort((a, b) => (a.am < b.am ? 1 : -1))
   const haupt = aktiv[0], muskeln = begriffe?.muskeln || {}, zu = () => setBlatt(null), uebungVon = (z) => (z.daten.uebung_id ? katalog?.get(z.daten.uebung_id)?.name || z.daten.uebung_id : '')
-  const abschnitt = zustand.find(z => z.daten.schluessel === 'abschnitt')?.daten.daten, zurueck = zurueckListe(alltag, einheiten), w = alltag.z.wunsch
+  const abschnitt = zustand.find(z => z.daten.schluessel === 'abschnitt')?.daten.daten, zurueck = zurueckListe(alltag, einheiten, katalog), w = alltag.z.wunsch
   const wiederEinstieg = async () => {
     if (!await fragen({ titel: t('ziele.pause_knopf'), text: t('ziele.pause_frage'), ja: t('ziele.pause_ja') })) return
     const vorher = abschnitt || {}
@@ -255,11 +259,14 @@ function Zielliste() {
   }
   const text = haupt ? zielName(haupt.daten) : t('ziele.keins')
   return <Seite titel={t('ziele.titel')} bereich="profil" zurueck="mehr">
-    <Buehne><h1 class="frage">{t('mehr.dafuer')}</h1><p class={ansage(text)}>{text}</p>{haupt?.daten.beobachtung && <p class="leise buehne-fuss">{t('alltag.ziel.kriterium_kurz', { text: haupt.daten.beobachtung })}</p>}</Buehne>
-    <div class="daumen"><button type="button" class="hauptknopf" data-ziel-neu onClick={() => setBlatt({ art: 'neu' })}>{t('ziele.anlegen')}</button></div>
+    {uz.aktiv ? <UnterzielBuehne key={uz.aktiv.id} u={uz.aktiv} weg={wege?.[uz.aktiv.id]} />
+      : <Buehne><h1 class="frage">{t('mehr.dafuer')}</h1><p class={ansage(text)}>{text}</p>{haupt?.daten.beobachtung && <p class="leise buehne-fuss">{t('alltag.ziel.kriterium_kurz', { text: haupt.daten.beobachtung })}</p>}</Buehne>}
+    <div class="daumen">{haupt ? <a class="hauptknopf" href="#ziele/neu" data-unterziel-neu><Symbol name="plus" />{t('unterziel.hinzu')}</a> : <button type="button" class="hauptknopf" data-ziel-neu onClick={() => setBlatt({ art: 'neu' })}>{t('ziele.anlegen')}</button>}</div>
     <div class="weiteres weiteres-zwei">
-      {aktiv.length > 0 && <Abschnitt titel={t('ziele.deine')} unter={aktiv.length > 1 ? t('ziele.hinweis') : null}><ul class="posten">{aktiv.map((z, i) => <Posten key={z.id} data-ziel={z.id} titel={zielName(z.daten)}
-        zusatz={fest([t(i ? 'ziele.neben' : 'ziele.haupt', { n: i }), z.daten.text && artName(z), z.daten.fokus?.length && MIT_FOKUS.includes(z.daten.art) ? z.daten.fokus.map(m => muskeln[m] || m).join(', ') : '', uebungVon(z)].filter(Boolean).join(' · '))} tun={() => setBlatt({ art: 'mehr', z, i })} />)}</ul></Abschnitt>}
+      <NaechsteGipfel uz={uz} wege={wege} />
+      {aktiv.length > 0 && <Abschnitt titel={t('ziele.deine')} unter={t(aktiv.length > 1 ? 'ziele.hinweis' : uz.aktiv ? 'unterziel.haupt_vor' : 'unterziel.was_ist')}><ul class="posten">{aktiv.map((z, i) => <Posten key={z.id} data-ziel={z.id} titel={zielName(z.daten)}
+        zusatz={fest([t(i ? 'ziele.neben' : 'ziele.haupt', { n: i }), z.daten.text && artName(z), z.daten.fokus?.length && MIT_FOKUS.includes(z.daten.art) ? z.daten.fokus.map(m => muskeln[m] || m).join(', ') : '', uebungVon(z)].filter(Boolean).join(' · '))} tun={() => setBlatt({ art: 'mehr', z, i })} />)}
+        <Posten tun={() => setBlatt({ art: 'neu' })} titel={t('ziele.anlegen')} symbol="plus" data-ziel-neu /></ul></Abschnitt>}
       <Abschnitt titel={t('ziele.ausserdem')} unter={t('ziele.ausserdem_text')}><ul class="posten">
         <Posten href="#ziele/sporttage" titel={t(bouldert ? 'sporttage.titel' : 'sporttage.titel_ohne')} />
         <Posten href="#ziele/zeiten" titel={t('ziele.zeiten')} angabe={w?.haeufigkeit ? t(w.haeufigkeit === 1 ? 'ziele.woche_1' : 'ziele.woche_n', { n: w.haeufigkeit }) : null} />
@@ -269,6 +276,7 @@ function Zielliste() {
       {pausiert.length > 0 && <Abschnitt titel={t('ziele.pausiert')}><ul class="eintraege">{pausiert.map(z => <li key={z.id}><span>{zielName(z.daten)}{z.daten.text && <small>{artName(z)}</small>}</span>
         <button type="button" class="nebenknopf" onClick={() => aendern('ziel', z.id, { aktiv: true, rang: aktiv.length + 1 })}>{t('ziele.fortsetzen')}</button>
         <button type="button" class="tippfeld" aria-label={t('ziele.loeschen_was', { name: zielName(z.daten) })} onClick={async () => { if (await fragen({ titel: t('ziele.loeschen_frage'), ja: t('ziele.loeschen'), gefahr: true })) await speichern('ziel', z.id, null, { loeschen: true }) }}><Symbol name="zu" /></button></li>)}</ul></Abschnitt>}
+      {uz.geschafft.length > 0 && <Abschnitt titel={t('unterziel.erreichte')} data-geschaffte><ul class="posten">{uz.geschafft.slice(0, 30).map(u => <Posten key={u.id} href={'#ziele/u-' + u.id} vorn={<span class="halt-marke halt-fertig"><Symbol name="haken" /></span>} titel={unterzielName(u)} zusatz={t('unterziel.am', { datum: datumJahr(u.geschafft_am) })} />)}</ul></Abschnitt>}
       {erreicht.length > 0 && <Abschnitt titel={t('ziele.erreicht')}><ul class="eintraege">{erreicht.slice(0, 20).map((x, i) => <li key={i}><span>{zielName(x.z.daten)}<small>{[datumText(tagVon(x.am)), x.was].filter(Boolean).join(' · ')}</small></span></li>)}</ul></Abschnitt>}
     </div>
     {blatt?.art === 'mehr' && <MehrBlatt z={blatt.z} i={blatt.i} aktiv={aktiv} uebung={uebungVon(blatt.z)} oeffnen={art => setBlatt({ art, z: blatt.z, i: blatt.i })} zu={zu} />}

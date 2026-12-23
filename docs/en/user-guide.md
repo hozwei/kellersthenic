@@ -6,7 +6,7 @@ Kellersthenic runs in the browser, on the phone as on the computer. You say how 
 
 The app is in German. This guide gives each German name in „German quotation marks“, followed by what it means.
 
-**Contents:** [First start](#first-start) · [Layout of the app](#layout-of-the-app) · [Train today](#train-today) · [During the session](#during-the-session) · [After the session](#after-the-session) · [How the coach plans](#how-the-coach-plans) · [Choose yourself](#choose-yourself) · [Grip training with timer](#grip-training-with-timer) · [Find exercises](#find-exercises) · [Custom exercises](#custom-exercises) · [Goals and target exercise](#goals-and-target-exercise) · [Bouldering and other activities](#bouldering-and-other-activities) · [Complaints and protection](#complaints-and-protection) · [Tests](#tests) · [Progress and export](#progress-and-export) · [Equipment](#equipment) · [Without a network and on several devices](#without-a-network-and-on-several-devices) · [Account](#account)
+**Contents:** [First start](#first-start) · [Layout of the app](#layout-of-the-app) · [Train today](#train-today) · [During the session](#during-the-session) · [After the session](#after-the-session) · [How the coach plans](#how-the-coach-plans) · [Choose yourself](#choose-yourself) · [Grip training with timer](#grip-training-with-timer) · [Find exercises](#find-exercises) · [Custom exercises](#custom-exercises) · [Goals and sub-goals](#goals-and-sub-goals) · [Bouldering and other activities](#bouldering-and-other-activities) · [Complaints and protection](#complaints-and-protection) · [Tests](#tests) · [Progress and export](#progress-and-export) · [Equipment](#equipment) · [Without a network and on several devices](#without-a-network-and-on-several-devices) · [Account](#account)
 
 ## First start
 
@@ -202,7 +202,7 @@ If something is missing in the catalog, create it under „Mehr → Eigene Übun
 
 A custom exercise appears only in your list; admins can look at it. With „Zur Freigabe einreichen“ (submit for approval) you send it to an admin. They approve it for everyone or reject it with a reason.
 
-## Goals and target exercise
+## Goals and sub-goals
 
 „Mehr → Ziele“ (more, goals) shows what you train for. One goal is enough. The first is your main goal, the others are secondary goals.
 
@@ -211,9 +211,29 @@ A custom exercise appears only in your list; admins can look at it. With „Zur 
 
 Tap a goal to change it, move it up or pause it. With „Ziel erreicht“ (goal reached) you complete it, keep it or develop it further. „Klappt noch nicht“ (not working yet) offers a different preparation.
 
-**Work towards one exercise:** if you want to work towards a certain exercise, for example the pull-up, open the goal, tap „Zielübung“ (target exercise) and then „Zielübung wählen“ (choose target exercise). „Dein Weg zu“ (your way to) shows the steps, at most four preparatory ones and the exercise itself at the end, marked „Geschafft“ (done), „Jetzt dran“ (now) or „Kommt später“ (later). The coach includes at most one of these steps per session („Auf dem Weg zu „…““, on the way to …). The next step comes after two confirmed days if it was too easy for you once, otherwise after four. If the next step needs a confirmation, the app asks for it.
+### Sub-goal: achieve one certain thing
 
-Below you find what else the coach can know, all optional:
+A sub-goal is something you want to achieve once, for example a human flag or ten pull-ups in a row. Your main goal always comes first.
+
+1. Tap „Unterziel hinzufügen“ (add sub-goal).
+2. Choose one of the well-known skills or search for any other exercise.
+3. Set the number at the top: repetitions or hold time, and the weight for exercises with weight. Then „Das ist mein Unterziel“ (this is my sub-goal).
+
+The list holds up to ten, at most one is active. If you open another one and tap „Jetzt daran arbeiten“ (work on it now), the previous one rests; its progress is kept. An open suggestion for today is planned again at once. „Weiter nach vorn“ (move up) changes the order.
+
+**Your way:** the mountain shows how far you are. Difficult skills have several strands; the human flag has pull, push, core and the hold itself. Each step is an exercise with a mark, for example a side plank of 45 seconds per side. If you reach it in training, the step is done. If only a certain variant counts, for example the pull-up without help from the feet, the app asks. What you can already do you tick off with „Kann ich schon“ (I can do this).
+
+**In training:** the coach includes at most one step per session and names your sub-goal with it. From 30 minutes there is almost always one, with less time once a week. If you also have secondary goals, they alternate with the sub-goal below 45 minutes. If a mark is above what the coach plans, it suggests trying it in the first set, at most every three weeks.
+
+**Not approved:** the coach never suggests some exercises because they load joints heavily or a fall is likely, such as the free human flag. They are still shown as the goal. You practise them yourself, with a mat and, for the risky ones, never without an instructed second person.
+
+**Done:** if you reached the target in a session, the app offers „Abhaken“ (tick off) at the end. You can also tick it off yourself at any time, with one tap and with „Rückgängig“ (undo). Then the next one in your list becomes active. What you have achieved is listed with its date under „Geschaffte Unterziele“ (achieved sub-goals).
+
+If you chose a target exercise („Zielübung“) for a goal earlier, it stays valid. In the goal, „Als Unterziel weiterführen“ (continue as a sub-goal) moves it to the new list.
+
+### What else the coach can know
+
+All optional, further down on the same page:
 
 - „Wunschtage und Zeiten“ (preferred days and times): weekdays, days per week and time windows. A time window fills in the minutes on that day. These are preferences, not a plan.
 - „Persönliche Abstände“ (personal intervals): more recovery for single exercises, 60 to 120 hours. Shorter than the basic rule is not possible.

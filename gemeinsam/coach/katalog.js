@@ -104,7 +104,8 @@ export function bereicheAusMuskeln(d) {
  * last: Bereich → {Dosierstufe → Belastungsklasse} (Fristen nach der tatsächlich geplanten oder ausgeführten Stufe);
  * haupt: Bereiche mit Hauptarbeit (belastung[].haupt), sonst Bereiche der primären Muskeln: Nebenarbeit braucht nur die halbe Frist;
  * arbeit: Klasse der Prüfung (kraft, kraft_klein, halten, …), null ohne Prüfung; lastbar: Last in Stufen einstellbar;
- * klasse: höchste Klasse bei regulärer Dosis; dosierung: Stufen aus dem Katalog (null ohne Prüfung oder nicht freigegeben).
+ * klasse: höchste Klasse bei regulärer Dosis; dosierung: Stufen aus dem Katalog (null ohne Prüfung oder nicht freigegeben);
+ * dosierung_seit: Katalogversion, mit der sich die Dosierung zuletzt geändert hat, sonst null (frühere Termine: gemacht.js, dosierungAlt).
  */
 export function coachMerkmale(d) {
   const geraet = d.umgebung?.geraet
@@ -159,7 +160,7 @@ export function coachMerkmale(d) {
   return {
     bereiche, haupt, last, klasse, art: ART_AUS_KLASSE[pklasse ?? ''] ?? art, arbeit: pklasse, lastbar: LASTBAR.has(geraet) && !KOERPERLAST.includes(d.umgebung?.kraftstation?.station), geraet: geraet ?? null,
     dynamisch, schritt, seitenweise: dosierung ? dosierung.je_seite : /je seite|wechselseitig/i.test(d.seite || ''),
-    dosis, dosierung, schwerer: [...new Set(schwerer)],
+    dosis, dosierung, dosierung_seit: dosierung && typeof d.dosierung.seit === 'string' ? d.dosierung.seit : null, schwerer: [...new Set(schwerer)],
     pruefung, geprueft: GEPRUEFT.includes(pruefung), auflagen: liste([...(einsatz.auflagen || []).map(a => a?.kennung), ...(d.umgebung?.kraftstation?.station === FIXPUNKT ? ['A-FIXPUNKT'] : [])], /^A-[A-Z]{2,20}$/),
     aus: liste(einsatz.ausschluss_filter, /^B-[A-Z]{1,3}$/), klaeren: liste(einsatz.vorher_klaeren_filter, /^B-[A-Z]{1,3}$/),
     grund: pruefung === 'NICHT_FREIGEGEBEN' && typeof einsatz.grund === 'string' ? einsatz.grund.slice(0, 400) : null,
@@ -167,13 +168,16 @@ export function coachMerkmale(d) {
   }
 }
 
-/** Belastungsklasse je Bereich bei einer Dosierstufe (ohne leichte Bereiche). Unbekannte Stufe: regulär. */
-export function klassenBei(c, stufe) {
+/**
+ * Belastungsklasse je Bereich bei einer Dosierstufe (ohne leichte Bereiche). Unbekannte Stufe: regulär. frueher: Belastung aus dem
+ * Verlauf; gibt es die Stufe hoch in der heutigen Dosierung nicht mehr, war Hauptarbeit damals trotzdem hoch.
+ */
+export function klassenBei(c, stufe, { frueher = false } = {}) {
   const st = STUFEN.includes(stufe) ? stufe : 'regulaer'
   const je = new Map()
   for (const b of c.bereiche || []) {
     const s = c.last?.[b]
-    const k = s ? (s[st] ?? s.regulaer ?? s.leicht ?? c.klasse) : c.klasse
+    const k = s ? (s[st] ?? (frueher && st === 'hoch' && s.regulaer === 'regulaer' && c.haupt?.includes(b) ? 'hoch' : s.regulaer) ?? s.leicht ?? c.klasse) : c.klasse
     if (k && k !== 'leicht') je.set(b, k)
   }
   return je
@@ -210,6 +214,9 @@ export function stufeAusSoll(dosierung, soll) {
   const wert = dosierung.messgroesse === 'wiederholungen' ? Math.max(Number(soll.wiederholungen) || 0, ...(Array.isArray(soll.wdh_saetze) ? soll.wdh_saetze.map(Number) : []))
     : dosierung.messgroesse === 'haltezeit_s' ? Number(soll.dauer_s) || 0 : (Number(soll.dauer_s) || 0) / 60
   const saetze = Number(soll.saetze) || 0
+  // Nur Werte in einer anderen Messgröße (eigene Vorlage, frühere Dosierung): vorsichtig nach der Zahl der Sätze.
+  const wdh = soll.wiederholungen != null || !!soll.wdh_saetze?.length
+  if (dosierung.messgroesse === 'wiederholungen' ? !wdh && soll.dauer_s != null : wdh && soll.dauer_s == null) return stufeFremd(dosierung, saetze)
   let stufe = 'leicht', vorher = dosierung.stufen.leicht
   for (const s of ['regulaer', 'hoch']) {
     const x = dosierung.stufen[s]
@@ -218,6 +225,12 @@ export function stufeAusSoll(dosierung, soll) {
     vorher = x
   }
   return stufe
+}
+
+/** Stufe nach der Zahl der Sätze, wenn die Werte in einer anderen Messgröße stehen als die Dosierung. */
+export function stufeFremd(dosierung, saetze) {
+  const { regulaer: r, hoch: h } = dosierung.stufen
+  return h && r && saetze >= h.saetze[0] && saetze > r.saetze[1] ? 'hoch' : r && saetze >= r.saetze[0] ? 'regulaer' : 'leicht'
 }
 
 /** Leichtere Stufen als Umkehrung der Lernschritte über die ganze Übersicht: id → [leichtere ids]. */

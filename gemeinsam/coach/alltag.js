@@ -3,7 +3,8 @@
 // zurückgestellten Ausführungen. Reine Funktionen wie der übrige Coach; laufen unverändert im Browser und im Server.
 import { umfang } from '../umfang.js'
 import { datumPlus, lokal, ms, STUNDE } from './zeit.js'
-import { stand } from './entwicklung.js'
+import { grundsaetze, stand } from './entwicklung.js'
+import { terminHeute } from './gemacht.js'
 import { BEREICHE } from './katalog.js'
 import { zielnutzen } from './ziele.js'
 
@@ -109,7 +110,7 @@ export function wunschStand(wunsch, { einheiten = [], jetzt, zone }) {
   }
 }
 
-const KRAFTARBEIT = ['kraft', 'kraftausdauer', 'halten']
+const KRAFTARBEIT = ['kraft', 'kraftausdauer', 'halten', 'kontrolle']
 
 /**
  * Bestätigte Kraftsätze je Körperbereich zwischen zwei lokalen Tagen (einschließlich). `haupt`: Sätze, in denen der Bereich
@@ -139,9 +140,10 @@ export function bereichsSaetze({ einheiten = [], katalog = new Map(), ab, bis, z
 
 /**
  * Termine je Ausführung aus dem Verlauf (wie im Entscheidungsablauf): nur der Vergleichsabschnitt, nur begonnene Übungen.
+ * Mit katalog (Map id → {coach}) zählen Termine unter einer älteren Dosierung in der heutigen, wie beim Coach (gemacht.js, terminHeute).
  * Ergebnis Map uebung_id → [{tag, soll, antwort, angebot, start}]
  */
-export function termineJeUebung(einheiten, { abschnitt_ab = null, zone }) {
+export function termineJeUebung(einheiten, { abschnitt_ab = null, zone, katalog = null }) {
   const je = new Map()
   for (const x of [...einheiten].sort((a, b) => ms(a.begonnen_am) - ms(b.begonnen_am))) {
     if (abschnitt_ab && ms(x.begonnen_am) < ms(abschnitt_ab)) continue
@@ -149,7 +151,8 @@ export function termineJeUebung(einheiten, { abschnitt_ab = null, zone }) {
     for (const u of x.uebungen) {
       if (!u.uebung_id || !begonnen(u)) continue
       const l = je.get(u.uebung_id) || []
-      l.push({ tag, soll: u.soll, antwort: u.antwort, angebot: u.angebot, start: x.begonnen_am })
+      const coach = katalog?.get(u.uebung_id)?.coach, { soll, angebot } = coach ? terminHeute(x, u, coach) : u
+      l.push({ tag, soll, antwort: u.antwort, angebot, start: x.begonnen_am })
       je.set(u.uebung_id, l)
     }
   }
@@ -158,13 +161,13 @@ export function termineJeUebung(einheiten, { abschnitt_ab = null, zone }) {
 
 /**
  * Ausführungen, die zurückgestellt sind oder einen gesperrten Übergang haben (07 §2, „Die Einstellung zur Neubewertung bleibt
- * bei der Variante erreichbar“). zustand: zustandAusZeilen. Ergebnis [{uebung_id, zurueckgestellt, gesperrt: n, seit}]
+ * bei der Variante erreichbar“). zustand: zustandAusZeilen, katalog: Map id → {coach}. Ergebnis [{uebung_id, zurueckgestellt, gesperrt: n, seit}]
  */
-export function zurueckgestellte({ einheiten = [], zustand, zone }) {
+export function zurueckgestellte({ einheiten = [], zustand, zone, katalog = null }) {
   const r = []
-  for (const [id, T] of termineJeUebung(einheiten, { zone })) { // über alle Abschnitte (10 §2)
+  for (const [id, T] of termineJeUebung(einheiten, { zone, katalog })) { // über alle Abschnitte (10 §2)
     if (!/^UEB-/.test(id)) continue // eigene Übungen wählt der Coach nie; eine Neubewertung hätte keine Wirkung
-    const s = stand(T, { neubewertung_ab: zustand?.neubewertung?.get(id) ?? null })
+    const s = stand(T, { neubewertung_ab: zustand?.neubewertung?.get(id) ?? null, saetze: grundsaetze(katalog?.get(id)?.coach?.dosierung) })
     if (s.zurueckgestellt || s.gesperrte_uebergaenge.length) r.push({ uebung_id: id, zurueckgestellt: s.zurueckgestellt, gesperrt: s.gesperrte_uebergaenge.length, seit: T.at(-1).tag })
   }
   return r.sort((a, b) => (a.seit < b.seit ? 1 : -1))

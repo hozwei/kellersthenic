@@ -67,7 +67,7 @@ const utc = new Date().getUTCHours(), ZONE = utc >= 3 && utc < 21 ? 'Europe/Berl
     await page.evaluate(() => navigator.serviceWorker.ready)
     schritt('Geräte gewählt')
 
-    // Ziel mit persönlichem Kriterium und Ausgangswert; Weg zu einer Zielübung
+    // Ziel mit persönlichem Kriterium und Ausgangswert; dazu ein Unterziel mit seinem Weg
     await zu('ziele')
     await page.click('[data-ziel-neu]')
     await feld('Ziel').selectOption('kraft')
@@ -78,13 +78,15 @@ const utc = new Date().getUTCHours(), ZONE = utc >= 3 && utc < 21 ? 'Europe/Berl
     await da('.buehne', { hasText: 'Erreicht, wenn: Zehn Klimmzüge am Stück' })
     await page.click('[data-ziel]')
     pruefe('Ziel mit Kriterium und Ausgangswert', /Kraft aufbauen.*Zehn Klimmzüge am Stück.*Am Anfang Drei Klimmzüge/.test(await text('dialog[open] .kennzeilen')), await text('dialog[open] .kennzeilen'))
-    await blatt.locator('[data-zieluebung]').click()
-    await page.click('[data-weg-waehlen]')
-    await blatt.locator('input[type=search]').fill('klimmzug')
-    await blatt.locator(`[data-waehlen="${ZIELUEBUNG}"]`).click()
+    await page.keyboard.press('Escape')
+    await page.click('[data-unterziel-neu]')
+    await page.locator('input[type=search]').fill('klimmzug')
+    await page.locator(`[data-waehlen="${ZIELUEBUNG}"]`).click()
+    await page.click('[data-unterziel-sichern]')
+    await page.click('[data-unterziel-aktiv] .berg-link')
     await da('[data-schritt]')
     const weg = await page.locator('[data-schritt]').evaluateAll(l => l.map(e => e.dataset.schritt))
-    pruefe('Weg zur Zielübung: genau ein Schritt ist dran', weg.length > 1 && weg.filter(x => x === 'jetzt').length === 1, weg)
+    pruefe('Weg zum Unterziel: genau ein Schritt des Strangs ist dran', weg.length > 1 && weg.filter(x => x === 'jetzt').length === 1, weg)
     await bild('weg')
     // Wer weitergeht, während der Vorschlag entsteht, bleibt auf seiner Seite; unter „Heute“ wartet er, mit einem Schritt zum Ziel
     await zu('start')
@@ -96,7 +98,7 @@ const utc = new Date().getUTCHours(), ZONE = utc >= 3 && utc < 21 ? 'Europe/Berl
     pruefe('Kein Sprung zurück zu „Heute“', await page.evaluate(() => location.hash) === '#ziele/zeiten')
     await zu('start')
     await da('[data-vorschlag]')
-    pruefe('Vorschlag mit genau einem Schritt zur Zielübung', String(await page.locator('[data-vorschlag] .folge').allInnerTexts()) === 'Auf dem Weg zu „Klimmzug“', await page.locator('[data-vorschlag] .folge').allInnerTexts())
+    pruefe('Vorschlag mit genau einem Schritt zum Unterziel', await page.locator('[data-vorschlag] [data-unterziel-block]').count() === 1 && /Klimmzug ·/.test(await text('[data-unterziel-block]')), await page.locator('[data-unterziel-block]').allInnerTexts())
     schritt('Ziel und Weg dorthin', { schritte: weg.length })
 
     // Wunschtag, Zeitfenster (falsche Zeiten werden abgelehnt), Häufigkeit
@@ -249,7 +251,7 @@ const utc = new Date().getUTCHours(), ZONE = utc >= 3 && utc < 21 ? 'Europe/Berl
     pruefe('Ohne Trainingserfolge keine andere Vorbereitung', !(await blatt.locator('[data-vorbereitung]').count()))
     await page.keyboard.press('Escape')
     const z = (await server(x => x.ziel[0]?.daten.erfolge?.length)).ziel[0].daten
-    pruefe('Erfolg gespeichert, Ziel bleibt aktiv', z.erfolge.length === 1 && z.aktiv && !z.abschluss && z.uebung_id === ZIELUEBUNG, z)
+    pruefe('Erfolg gespeichert, Ziel bleibt aktiv', z.erfolge.length === 1 && z.aktiv && !z.abschluss && !z.uebung_id, z)
     await zu('ziele/abstaende')
     await da('main', { hasText: 'Einen Abstand kannst du für Übungen wählen, die du schon gemacht hast.' })
     schritt('Ziel erreicht und beibehalten')

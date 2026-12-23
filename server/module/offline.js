@@ -43,7 +43,7 @@ export function fuerApp(id, d, version) {
 /** Angaben der fachlichen Prüfung für die Anzeige (geprüft, mit Belegen; Verfahren Abschnitt 2). */
 export function einsatzFuerApp(e) {
   if (!e || typeof e !== 'object') return null
-  const felder = ['ergebnis', 'art', 'datum', 'katalogversion', 'verfahren', 'einsatzbereich', 'voraussetzungen', 'ausschluss', 'ausschluss_filter', 'vorher_klaeren_filter', 'warnzeichen', 'auflagen', 'grund', 'belege']
+  const felder = ['ergebnis', 'art', 'datum', 'katalogversion', 'verfahren', 'klasse', 'einsatzbereich', 'voraussetzungen', 'ausschluss', 'ausschluss_filter', 'vorher_klaeren_filter', 'warnzeichen', 'auflagen', 'grund', 'belege']
   return Object.fromEntries(felder.map(k => [k, e[k] ?? null]))
 }
 

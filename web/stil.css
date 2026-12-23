@@ -478,6 +478,38 @@ dialog.blatt::backdrop { background: rgb(6 8 20 / .62); }
 .fussleiste [aria-current] { color: var(--text); font-weight: 800; }
 .fussleiste [aria-current] .symbol { background: var(--akzent); color: var(--auf-akzent); }
 
+/* Unterziele: Berg mit einer Route je Strang (web/src/berg.jsx), kleiner Berg vor einer Zeile, der Satz beim Anlegen. Am Handy läuft der Berg bis
+   an die Ränder der Bühne, am Rechner füllt er den freien Rest der linken Spalte. */
+.buehne-berg:where(:has(> .huegel)) { padding-bottom: 0; }
+.buehne-berg > .panorama { display: none; }
+.berg { display: block; width: calc(100% + 2 * var(--seitenrand)); max-width: none; aspect-ratio: 390 / 330; margin: 0 calc(-1 * var(--seitenrand)); }
+.berg-kurz { aspect-ratio: 390 / 236; }
+.berg-link { display: block; margin-top: calc(-1 * var(--a3)); }
+.berg-link:focus-visible { outline-offset: -3px; }
+.berg-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2) var(--a3); }
+.berg-kopf > p { flex: 1 1 9rem; min-width: 0; }
+.berg-kopf a { color: inherit; text-decoration: none; }
+.berg-kopf .nebenknopf { flex: none; margin-left: auto; }
+.berg-weg, .berg-gegangen { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.berg-weg { stroke: #FAF6FF; stroke-opacity: .55; stroke-width: 2.5; stroke-dasharray: 6 6; }
+.berg-gegangen { stroke: #D9F84A; stroke-width: 4; }
+.berg-voll { fill: #D9F84A; }
+.berg-offen { fill: #241A5E; stroke: #FAF6FF; stroke-width: 2.5; }
+.berg-jetzt { fill: #160B45; stroke: #D9F84A; stroke-width: 3.5; }
+.berg-schein { fill: #D9F84A; opacity: .3; }
+.berg-ruhig { opacity: .45; }
+.berg-mini { flex: none; width: 3.75rem; height: 2.625rem; }
+.bm-berg { fill: var(--sanft); }
+.bm-weg, .bm-gegangen { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.bm-weg { stroke: var(--rand-stark); stroke-width: 2; stroke-dasharray: 3 4; }
+.bm-gegangen { stroke: var(--akzent); stroke-width: 3.5; }
+.satz-ziel { font-size: min(1.875rem, 8.2vw); font-weight: 800; line-height: 1.3; letter-spacing: -.035em; margin-bottom: var(--a3); }
+.satz-ziel span { color: var(--leise); font-weight: 700; }
+.satz-ziel b { font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+.gelungen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2) var(--a3); }
+.gelungen p { flex: 1 1 14rem; }
+.gelungen .nebenknopf { flex: none; }
+
 /* 17 Übrige Bausteine: Seiten ohne eigenes Muster nehmen dieselben Formen. Linien statt Kästen, alle Texte an derselben linken Kante. */
 #app { display: contents; }
 /* App vom Home-Bildschirm. Am iPhone beginnt sie ab iOS 26 je nach Installation unter der Statusleiste oder dahinter: Darunter ist 100vh um die
@@ -540,9 +572,10 @@ dialog.blatt-voll { height: calc(100dvh - 3rem); }
 .kennzeilen > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--a3); padding: var(--a2) 0; border-top: 1px solid var(--rand); }
 .kennzeilen > div:last-child { border-bottom: 1px solid var(--rand); }
 .kennzeilen dt { color: var(--leise); }
-.kennzeilen dd { margin-left: auto; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+/* Neben der Beschriftung steht der Wert rechts; passt er nicht mehr daneben, beginnt er darunter links wie sie. */
+.kennzeilen dd { font-weight: 700; overflow-wrap: anywhere; }
 .kennzeilen > .kenn-lang { display: grid; gap: .125rem; }
-.kenn-lang dd { margin-left: 0; font-weight: 550; text-align: left; }
+.kenn-lang dd { font-weight: 550; }
 .kennzeilen :is(dt, dd) small, .kennzeilen dd p { display: block; color: var(--leise); font-size: .875rem; font-weight: 550; }
 
 /* Felder */
@@ -716,7 +749,7 @@ dialog.timer::backdrop { background: var(--grund); }
   .seite { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template: auto auto auto minmax(3rem, 1fr) / var(--links) minmax(0, 1fr); }
   .seite::before { content: ""; grid-area: 1 / 1 / -1 / 2; background: linear-gradient(180deg, var(--held1), var(--held2)); }
   .buehne { grid-area: 1 / 1; position: static; overflow: visible; background: none; padding-block: var(--a6) 0; }
-  .eingabe, .daumen {
+  .eingabe, .daumen:not(.daumen-formular) {
     --text: var(--held-text); --leise: var(--held-leise); --kontrast-marke: var(--kontrast); --kontrast-text: var(--kontrast); --fehler: #FFB5AD;
     --flaeche: color-mix(in srgb, var(--held-text) 10%, transparent); --feld: color-mix(in srgb, var(--held2) 55%, transparent);
     --rand: color-mix(in srgb, var(--held-text) 26%, transparent); --rand-stark: color-mix(in srgb, var(--held-text) 68%, transparent);
@@ -740,11 +773,24 @@ dialog.timer::backdrop { background: var(--grund); }
   .weiteres:not(.weiteres-zwei) > * { flex: none; }
   .weiteres:not(.weiteres-zwei)::after { content: ""; flex: 1 1 0; min-height: 0; margin: 0 calc(-1 * var(--seitenrand)) calc(-2 * var(--a6)); background: color-mix(in srgb, var(--akzent) 15%, transparent); mask: var(--ausblick) bottom / 100% min(100%, 17rem) no-repeat; pointer-events: none; }
   .timer .weiteres::after { content: none; }
+  /* Formular mit einem Knopf (Anmeldung, Code, neues Passwort, zweiter Faktor): Felder und Knopf gehören zusammen, beide rechts, etwas über der
+     Mitte; links bleibt die Frage. */
+  .seite:has(> .daumen-formular) { grid-template-rows: minmax(0, 1fr) max-content max-content minmax(var(--a6), 1.5fr); }
+  .seite:has(> .daumen-formular) > .weiteres { grid-area: 2 / 2; height: auto; min-height: auto; overflow: visible; padding-bottom: 0; }
+  .seite:has(> .daumen-formular) > .weiteres::after { content: none; }
+  .seite > .daumen-formular { grid-area: 3 / 2; position: static; flex-flow: column nowrap; padding-block: var(--a5) 0; }
+  .daumen-formular > * { flex: none; }
+  .seite:has(> .daumen-formular) > :is(.weiteres, .daumen-formular) { align-items: center; }
+  .seite:has(> .daumen-formular)::after { content: ""; grid-area: 4 / 2; background: color-mix(in srgb, var(--akzent) 15%, transparent); mask: var(--ausblick) bottom / 100% min(100%, 17rem) no-repeat; pointer-events: none; }
+  .seite:has(> .daumen-formular) > :is(.weiteres, .daumen-formular) > * { max-width: 26rem; width: 100%; }
   /* Schmale Spalte: In sieben Kacheln passt kein Wort, das Zeichen genügt; der Text steht im Blatt des Tages. */
   @media (max-width: 1199.98px) { .woche button { min-height: 4.75rem; align-items: center; padding: var(--a2) 0; text-align: center; } .woche b { font-size: .8125rem; } .woche span { display: none; } .wo-zeichen { display: flex; justify-content: center; gap: var(--a1); } .wo-zeichen .tm { --marke: 1rem; } .woche .wo-training .tm-training { background: var(--auf-akzent); } }
   dialog.blatt { max-height: calc(100dvh - 4rem); margin: auto; border-radius: 1.5rem; }
   dialog.blatt-voll { height: min(50rem, calc(100dvh - 4rem)); }
   .buehne > :is(.landschaft, .huegel) { grid-area: 4 / 1 / 5 / 2; }
+  /* Der Berg eines Unterziels steht über dem Hauptknopf und läuft nach unten in die Nacht aus. */
+  .berg { mask-image: linear-gradient(#000 calc(100% - 4.5rem), transparent); }
+  @media (max-height: 480px) { .berg, .berg-kurz { aspect-ratio: 390 / 170; mask-image: linear-gradient(#000 calc(100% - 2rem), transparent); } }
   .buehne > .landschaft { inset: var(--a6) 0 0; height: calc(100% - var(--a6)); mask-image: linear-gradient(transparent, #000 3rem); }
   .buehne > .huegel { height: 2.25rem; bottom: 0; }
   /* Landschaft des Bereichs: nur im freien Rest der linken Spalte, unten bündig. In der laufenden Einheit, im Timer und neben der 3D-Ansicht bleibt es ruhig. */
@@ -815,8 +861,8 @@ dialog.timer::backdrop { background: var(--grund); }
   .buehne-antwort + .eingabe { padding-top: var(--a2); }
   .antworten button { min-height: 3.75rem; padding-block: 0; }
   /* Ist die linke Spalte höher als der Bildschirm, bleibt der Hauptknopf unten stehen. */
-  .seite:has(> .daumen > .hauptknopf) > .eingabe, .buehne:is([data-stufe="satz"], .buehne-board) { padding-bottom: 5rem; }
-  .seite:has(> .eingabe, > [data-stufe="satz"], > .buehne-board) > .daumen:has(> .hauptknopf) { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a4); background: linear-gradient(transparent, var(--held2) 1.25rem); }
+  .seite:has(> .daumen > .hauptknopf) > .eingabe, .buehne:is([data-stufe="satz"], .buehne-board, .buehne-berg) { padding-bottom: 5rem; }
+  .seite:has(> .eingabe, > [data-stufe="satz"], > .buehne-board, > .buehne-berg) > .daumen:has(> .hauptknopf) { grid-row: 1 / 4; align-self: end; position: sticky; bottom: 0; padding-block: var(--a3) var(--a4); background: linear-gradient(transparent, var(--held2) 1.25rem); }
 }
 @media (max-width: 799.98px) and (max-height: 480px) {
   .kopfzeile { min-height: calc(2.75rem + env(safe-area-inset-top)); }
