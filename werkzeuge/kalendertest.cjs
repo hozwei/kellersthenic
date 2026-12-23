@@ -48,7 +48,7 @@ const plus = (tag, n) => { const d = new Date(tag + 'T12:00:00Z'); d.setUTCDate(
     await oeffnen(heute); await bild('heute')
     pruefe('Heute: Bouldertermin, Bouldern und Training', await kacheln() === 'termin,bouldern,training', await kacheln())
     await page.click('[data-schnell=bouldern]'); await zu()
-    let l = await termine()
+    let l = await termine(); for (let i = 0; i < 20 && !l.length; i++) { await page.waitForTimeout(150); l = await termine() }
     pruefe('Bouldern heute ist mit einem Tipp eingetragen', l.length === 1 && l[0].art === 'bouldern' && l[0].datum === heute && l[0].status === 'stattgefunden', l)
     pruefe('Der Kalender zeigt es', /gebouldert/.test(await marke(heute)), await marke(heute))
     await oeffnen(heute); await bild('heute-eingetragen')

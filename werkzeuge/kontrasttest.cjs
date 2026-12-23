@@ -50,7 +50,7 @@ function sammeln() {
     else if (e.placeholder && !e.closest('.stellwert')) text(e, p.color, [innen], 'Platzhalter ' + e.placeholder.slice(0, 30), +p.opacity)
   }
   // Im Suchfeld trägt die Hülle den Rand, im großen Zahlenfeld stehen Zahl und die Knöpfe darunter für sich
-  const TEILE = '.feld :is(input, select, textarea), .titel-eingabe input, .satz-feld input, .sucher, .schalter input, .umschalter, .schnellwahl span, .chips span, .zw-marke, .steller button, .nebenknopf, .antworten button, .antworten-klein button, .codetext, [aria-disabled=true]'
+  const TEILE = '.woche button, .feld :is(input, select, textarea), .titel-eingabe input, .satz-feld input, .sucher, .schalter input, .umschalter, .schnellwahl span, .chips span, .zw-marke, .steller button, .nebenknopf, .antworten button, .antworten-klein button, .codetext, [aria-disabled=true]'
   for (const e of wurzel.querySelectorAll(TEILE + ', .halt-marke, .nr, .stufe-punkte i, .tm:not(.tm-bouldern, .tm-termin)')) {
     const s = getComputedStyle(e), r = e.getBoundingClientRect()
     if (!da(e) || !frei(e, r)) continue

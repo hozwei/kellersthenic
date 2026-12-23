@@ -62,6 +62,16 @@ function NachtragBlatt({ tag = heuteDatum(), zu }) {
   </Blatt>
 }
 
+/** Die Blätter zu einem Tag (Kalender und Woche auf „Heute“): blatt {art: 'tag' | 'nachtrag' | 'sport' | 'termin' | 'neu', …}. */
+export function TagBlaetter({ blatt, setBlatt, tage, sport, bouldert }) {
+  return <>
+    {blatt?.art === 'tag' && <TagBlatt tag={blatt.tag} einheiten={tage.einheiten} sport={sport} bouldert={bouldert} oeffnen={setBlatt} zu={() => setBlatt(b => (b?.art === 'tag' ? null : b))} />}
+    {blatt?.art === 'nachtrag' && <NachtragBlatt tag={blatt.tag} zu={() => setBlatt(null)} />}
+    {blatt?.art === 'sport' && <SporttagBlatt zeile={blatt.zeile} zu={() => setBlatt(null)} />}
+    {(blatt?.art === 'termin' || blatt?.art === 'neu') && <TerminBlatt zeile={blatt.zeile} zeilen={sport} bouldert={bouldert} vorgabe={{ art: 'andere', datum: blatt.tag }} zu={() => setBlatt(null)} />}
+  </>
+}
+
 export function Training() {
   useMinute()
   const tage = useTage(), einheiten = useZeilen('einheit'), vorlagen = useZeilen('vorlage'), sport = useZeilen('sporttag')
@@ -95,7 +105,7 @@ export function Training() {
         {laufend && <Posten tun={frei} titel={t('training.frei_name')} zusatz={t('training.frei_text')} data-frei />}
         {boardStand(ix) && <Posten href="#hangboard" titel={t('hangboard.eintrag')} zusatz={t('hangboard.eintrag_text')} data-hangboard />}
         <Posten href="#vorlage/neu" titel={t('vorlage.neu')} symbol="plus" data-vorlage-neu /></ul></Abschnitt></div>
-    <div class="weiteres weiteres-zwei">
+    <div class="weiteres"><div class="spalten">
       <Monat monat={monat} von={von} bis={bis} setzen={waehlen} je={tage.je} bouldert={bouldert} oeffnen={tag => setBlatt({ art: 'tag', tag })} />
       <div class="verlauf-liste">
         <h2 class="kapitel nur-breit">{t('training.verlauf')}</h2>
@@ -105,10 +115,7 @@ export function Training() {
           <Posten tun={() => setBlatt({ art: 'nachtrag' })} titel={t('training.nachtragen')} symbol="plus" data-nachtrag />
           <Posten href="#ziele/sporttage" titel={t(bouldert ? 'sporttage.titel' : 'sporttage.titel_ohne')} /></ul>
       </div>
-    </div>
-    {blatt?.art === 'tag' && <TagBlatt tag={blatt.tag} einheiten={tage.einheiten} sport={sport} bouldert={bouldert} oeffnen={setBlatt} zu={() => setBlatt(b => (b?.art === 'tag' ? null : b))} />}
-    {blatt?.art === 'nachtrag' && <NachtragBlatt tag={blatt.tag} zu={() => setBlatt(null)} />}
-    {blatt?.art === 'sport' && <SporttagBlatt zeile={blatt.zeile} zu={() => setBlatt(null)} />}
-    {(blatt?.art === 'termin' || blatt?.art === 'neu') && <TerminBlatt zeile={blatt.zeile} zeilen={sport} bouldert={bouldert} vorgabe={{ art: 'andere', datum: blatt.tag }} zu={() => setBlatt(null)} />}
+    </div></div>
+    <TagBlaetter blatt={blatt} setBlatt={setBlatt} tage={tage} sport={sport} bouldert={bouldert} />
   </Seite>
 }

@@ -115,7 +115,7 @@ export function Mehr({ ich }) {
   return <Seite titel={t('nav.mehr')} rechts={ich.name}>
     <Buehne><h1 class="frage">{t(haupt ? 'mehr.dafuer' : 'mehr.kein_ziel')}</h1><p class={text.length > 40 ? 'ansage ansage-lang' : 'ansage'}>{text}</p>
       {neben.length > 0 && <p class="leise buehne-fuss">{t(neben.length === 1 ? 'mehr.nebenziel' : 'mehr.nebenziele', { liste: neben.map(z => zielName(z.daten)).join(', ') })}</p>}</Buehne>
-    <div class="weiteres weiteres-zwei">
+    <div class="weiteres"><div class="spalten"><div>
       <Gruppe titel={t('mehr.coach')}>
         <Posten href="#ziele" titel={t('nav.ziele')} angabe={aktiv.length ? t('mehr.aktiv', { n: aktiv.length }) : t('mehr.keine')} />
         <Posten href="#profil" titel={t('nav.profil')} angabe={profil?.erfahrung ? t('profil.erfahrung.' + profil.erfahrung) : null} />
@@ -127,7 +127,8 @@ export function Mehr({ ich }) {
       <Gruppe titel={t('mehr.geraete')}>
         {(d?.orte || []).map(o => <Posten key={o.id} href={'#geraete/' + o.id} titel={o.name} angabe={t('geraete.zahl', geraeteZahl(o))} />)}
         {!d?.orte.length && <Posten href="#geraete" titel={t('nav.geraete')} />}</Gruppe>
-      <Gruppe titel={t('mehr.app')} klasse="spalte-rechts">
+      </div><div>
+      <Gruppe titel={t('mehr.app')}>
         <Posten href="#konto" titel={t('nav.konto')} />
         <Posten tun={() => setBlatt('abgleich')} titel={t('mehr.abgleich')} angabe={offen ? anzahl('mehr.hinweis', offen) : standText(a)} data-abgleich-zeile />
         <Posten tun={() => setBlatt('training')} titel={t('mehr.training')} data-training-einstellungen />
@@ -143,7 +144,7 @@ export function Mehr({ ich }) {
         <Posten href="#benutzer" titel={t('nav.benutzer')} />
         <Posten href="#verbindungen" titel={t('nav.verbindungen')} />
         <Posten href="#sicherungen" titel={t('nav.sicherungen')} /></Gruppe>}
-    </div>
+    </div></div></div>
     {blatt === 'abgleich' && <AbgleichBlatt a={a} h={h} zu={() => setBlatt(null)} />}
     {blatt === 'training' && <TrainingBlatt zu={() => setBlatt(null)} />}
     {blatt === 'farben' && <FarbenBlatt zu={() => setBlatt(null)} />}

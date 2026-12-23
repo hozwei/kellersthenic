@@ -3,7 +3,7 @@
 import { useState } from 'preact/hooks'
 import { t } from './sprache.js'
 import { Auswahl, Symbol } from './teile.jsx'
-import { Blatt, Wahl } from './seite.jsx'
+import { Blatt, Wahl, useHoch } from './seite.jsx'
 import { FUNKTIONEN } from '../../gemeinsam/coach/geraete.js'
 import { BEREICHE, MUSKEL_BEREICH } from '../../gemeinsam/coach/katalog.js'
 import { OHNE_GERAET, RICHTUNGEN, SORTIERUNGEN, STUFEN, stufenLesen } from '../../gemeinsam/uebungsliste.js'
@@ -87,8 +87,14 @@ export function FilterBlatt({ filter, setFilter, b, orte, anzahl, zu }) {
     </div></details>
   </Blatt>
 }
+/** Häufige Filter als Marken (am Rechner links): Hangboard, ohne Gerät, mit Animation, Beweglichkeit, Ausdauer; nur, was der Katalog hat. */
+const schnelle = (b) => [b?.funktionen_genutzt?.includes('drehboard') && ['funktion', 'drehboard'], ['funktion', OHNE_GERAET], ['animation', true],
+  ...[/beweglich|mobil/i, /ausdauer/i].map(r => { const x = b?.bereiche?.find(y => r.test(y)); return x && ['bereich', x] })].filter(Boolean)
+const schnellText = ([k, w], b) => (k === 'animation' ? t('uebungen.mit_animation') : k === 'funktion' ? (w === 'drehboard' ? t('hangboard.titel') : geraetName(w, b)) : w)
+export const Schnellwahl = ({ filter, setFilter, b }) => <fieldset class="chips schnellwahl-filter"><legend class="nur-vorleser">{t('uebungen.schnellwahl')}</legend>
+  {schnelle(b).map(([k, w]) => <label key={k + w}><input type="checkbox" name="schnell" value={k + ':' + w} checked={filter[k] === w} onChange={e => setFilter({ ...filter, [k]: e.currentTarget.checked ? w : OHNE_FILTER[k] })} /><span>{schnellText([k, w], b)}</span></label>)}</fieldset>
 /** Gesetzte Filter unter der Wahl; ein Tipp entfernt einen. */
 export const Gesetzte = ({ filter, setFilter, b, orte }) => {
-  const l = gesetzt(filter, b, orte)
+  const hoch = useHoch(), schon = hoch ? schnelle(b).filter(([k, w]) => filter[k] === w).map(x => x[0]) : [], l = gesetzt(filter, b, orte).filter(([k]) => !schon.includes(k))
   return l.length > 0 && <div class="gesetzte">{l.map(([k, text]) => <button key={k} type="button" class="gesetzt" data-gesetzt={k} aria-label={t('uebungen.filter_entfernen', { wer: text })} onClick={() => setFilter(einenEntfernen(filter, k))}><span>{text}</span><Symbol name="zu" /></button>)}</div>
 }

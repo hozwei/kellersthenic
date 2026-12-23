@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { api, ohneServer } from './api.js'
 import { t } from './sprache.js'
 import { Auswahl, Hinweis, Meldung, Symbol } from './teile.jsx'
-import { Abschnitt, Blatt, Buehne, Logo, Posten, Seite, Stufenpunkte, Wahl, ansage, fest, fragen, melden } from './seite.jsx'
+import { Abschnitt, Blatt, Buehne, Logo, Posten, Seite, Stufenpunkte, Wahl, ansage, fest, fragen, melden, useBreit, useHoch } from './seite.jsx'
 import { indexLesen, uebersichtLesen } from './offline.js'
 import { gemerkteListe, listeAlter, listeHolen, listeVomGeraet, useBegriffe, useUebung, verwandte } from './uebungsdaten.js'
 import { useWert } from './bestand.js'
@@ -11,11 +11,13 @@ import { useZuletzt } from './waehlen.jsx'
 import { ausblendenSetzen, useAusgeblendet, useFavoriten, useNotiz } from './zustand.js'
 import { muskelKurz, tagKurz } from './worte.js'
 import { ortLesen } from './ort.js'
-import { MeinVerlauf } from './auswertung.jsx'
+import { MeinVerlauf, VerlaufInhalt, useReihe } from './auswertung.jsx'
+import { Reiterseite } from './reiter.jsx'
+import { Vorschlaege } from './vorschlaege.jsx'
 import { Pruefangaben, Sicher } from './fachpruefung.jsx'
 import { AusblendenBlatt } from './einheit-blaetter.jsx'
 import { Ablauf, Achten, Aufbau, Drei, Stern, TrainierenKnopf, UebungNotizBlatt } from './uebung-teile.jsx'
-import { FilterBlatt, Gesetzte, LISTEN, filterLesen, filterMerken, gesetzt, suche, zuruecksetzen } from './uebungsfilter.jsx'
+import { FilterBlatt, Gesetzte, LISTEN, Schnellwahl, filterLesen, filterMerken, gesetzt, suche, zuruecksetzen } from './uebungsfilter.jsx'
 import { BoardZeichnung } from './board.jsx'
 import { boardAus } from '../../gemeinsam/board.js'
 import { auswaehlen } from '../../gemeinsam/uebungsliste.js'
@@ -58,7 +60,7 @@ function Zeile({ u, b, favorit, zuletzt, zeigen }) {
 
 export function Uebungen() {
   const [filter, setzeFilter] = useState(filterLesen), [offen, setOffen] = useState(false)
-  const { liste, fehler } = useListe(filter), b = useBegriffe(), favoriten = useFavoriten(), zuletzt = useZuletzt()
+  const { liste, fehler } = useListe(filter), b = useBegriffe(), favoriten = useFavoriten(), zuletzt = useZuletzt(), hoch = useHoch()
   const fuer = JSON.stringify(filter)
   const [n, setN] = useState(() => (gezeigt.fuer === fuer ? gezeigt.n : SCHRITT))
   const setFilter = (f) => { filterMerken(f); setN(SCHRITT); setzeFilter(f) }
@@ -101,6 +103,8 @@ export function Uebungen() {
       <div class="wahl-zeile"><Wahl name="liste" legende={t('uebungen.liste')} werte={LISTEN.map(k => [k, t('uebungen.liste.' + k)])} wert={filter.liste} setzen={k => setFilter({ ...filter, liste: k })} />
         <button type="button" class="nebenknopf nebenknopf-rund" aria-label={t('uebungen.filter_knopf')} aria-haspopup="dialog" data-filter onClick={() => setOffen(true)}><Symbol name="filter" /></button></div>
       <Gesetzte filter={filter} setFilter={setFilter} b={b} orte={orte} />
+      {hoch && <Schnellwahl filter={filter} setFilter={setFilter} b={b} />}
+      {hoch && zeilen && <Vorschlaege zeilen={liste.zeilen('')} zuletzt={zuletzt} b={b} />}
     </Buehne>
     <div class="weiteres">
       {fehler && !treffer && <Hinweis art={ohneServer(fehler) ? 'netz' : 'fehler'}>{fehler.message}</Hinweis>}
@@ -178,17 +182,20 @@ function Orte({ id, d, ix, b }) {
 
 const GRUPPEN = ['leichter', 'aehnlich', 'schwerer']
 /** Der Weg zur nächsten Ausführung derselben Grundübung. */
-function Verwandte({ id }) {
+/** Leichtere, ähnliche und schwerere Übungen; null, wenn es keine gibt oder die Übersicht noch lädt. */
+function useVerwandte(id) {
   const u = useWert(uebersichtLesen), ix = useWert(indexLesen)
   const g = useMemo(() => { const x = u?.uebungen.find(y => y.id === id); return x && ix ? verwandte(x, u.uebungen, new Set(ix.verfuegbar)) : null }, [u, ix, id])
-  if (!g || !GRUPPEN.some(k => g[k].length)) return null
-  return <Abschnitt titel={t('uebung.verwandte')} data-verwandte>{GRUPPEN.map(k => g[k].length > 0 && <div key={k} class="gruppe-eng"><h3>{t('uebung.' + k)}</h3>
+  return g && GRUPPEN.some(k => g[k].length) ? g : null
+}
+function Verwandte({ g, breit }) {
+  return <Abschnitt titel={breit ? null : t('uebung.verwandte')} klasse={breit ? 'verwandte-breit' : undefined} data-verwandte>{GRUPPEN.map(k => g[k].length > 0 && <div key={k} class="gruppe-eng"><h3>{t('uebung.' + k)}</h3>
     <ul class="posten">{g[k].map(x => <li key={x.id} class="uebung-zeile"><a href={'#uebung/' + x.id}><span>{x.name}<small>{x.level ? <Stufenpunkte n={x.level} /> : null}{x.variante}</small></span><Symbol name="weiter" klasse="symbol-weiter" /></a></li>)}</ul></div>)}</Abschnitt>
 }
 
 export function Uebung({ id, ich }) {
   const { d, fehler, neu } = useUebung(id), b = useBegriffe(), ix = useWert(indexLesen), notiz = useNotiz(id), aus = useAusgeblendet(), favoriten = useFavoriten()
-  const [phase, setPhase] = useState(null), [blatt, setBlatt] = useState(null), steuerung = useRef(null)
+  const [phase, setPhase] = useState(null), [blatt, setBlatt] = useState(null), steuerung = useRef(null), breit = useBreit(), aehnlich = useVerwandte(id), reihe = useReihe('katalog', id)
   // Die Seite bleibt beim Wechsel der Übung stehen (main.jsx): Phase und Blatt gehören zur vorigen.
   useEffect(() => { setPhase(null); setBlatt(null) }, [id])
   const zurueck = history.state?.von || 'uebungen', zu = () => setBlatt(null)
@@ -198,6 +205,26 @@ export function Uebung({ id, ich }) {
   // Der Ablauf folgt der Animation nur, wenn sie die Phasen genau dieser Ausführung zeigt (Atmung derselben Katalog-ID).
   const folgt = !!d.animation && d.animation.atmung === uid
   const grundId = u.ordnung?.grund_id, grund = u.ordnung?.grunduebung, familieWeg = !!grundId && aus.has(grundId), weg = aus.has(uid) || familieWeg, board = boardAus(uid)
+  const hinweis = weg && <Hinweis>{t(familieWeg ? 'einheiten.ausgeblendet.ist_familie' : 'einheiten.ausgeblendet.ist', { name: grund || grundId })} <button type="button" class="textknopf" onClick={async () => { await ausblendenSetzen(uid, false); if (grundId) await ausblendenSetzen(grundId, false) }}>{t('einheiten.ausgeblendet.einblenden')}</button></Hinweis>
+  const ablauf = <Abschnitt titel={t('uebung.ablauf')}><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} />
+        {u.stufen?.length > 0 && <><h3>{t('uebung.stufen')}</h3><ol class="zahlen">{u.stufen.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
+        {u.wechselkriterium && <p class="leise">{u.wechselkriterium}</p>}</Abschnitt>
+  const aufbau = <Aufbau u={u}><Orte id={uid} d={d} ix={ix} b={b} /></Aufbau>
+  const muskelangaben = <><dl class="kennzeilen">
+            <div><dt>{t('uebung.muskeln_primaer')}</dt><dd>{muskel(u.muskeln?.primaer) || '–'}</dd></div>
+            {u.muskeln?.sekundaer?.length ? <div><dt>{t('uebung.muskeln_sekundaer')}</dt><dd>{muskel(u.muskeln.sekundaer)}</dd></div> : null}
+            {u.seite && <div><dt>{t('uebung.ausfuehrung')}</dt><dd>{u.seite}</dd></div>}
+            {grund && <div><dt>{t('uebung.grunduebung')}</dt><dd>{[grund, u.ordnung?.variante].filter(Boolean).join(' · ')}</dd></div>}
+            <div><dt>{t('uebung.technik')}</dt><dd>{u.technik ? t('uebung.stufe_von', { n: u.technik }) : '–'}</dd></div>
+          </dl>
+          <Einzelquelle u={u} />
+          <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p></>
+  const griffe = <Posten href="#hangboard" titel={t('hangboard.alle_griffe')} data-hangboard />
+  const eigenes = <>
+          <Posten tun={() => setBlatt(<UebungNotizBlatt id={uid} name={name} zu={zu} />)} titel={t('uebung.notiz')} zusatz={notiz || undefined} data-notiz />
+          {!weg && <Posten tun={() => setBlatt(<AusblendenBlatt zeile={{ id: uid, name, grund_id: grundId, grunduebung: grund }} zu={zu} />)} titel={t('einheiten.ausgeblendet.fuer_mich')} data-fuer-mich />}
+          {ich.rolle === 'admin' && !d.offline && <Posten tun={() => setBlatt(<AnpassenBlatt id={id} d={d} neu={neu} zu={zu} />)} titel={t('katalog.anpassen')} zusatz={t('mehr.nur_admin')} data-anpassen />}
+  </>
   return <Seite titel={t('uebung.details')} fenster={name} zurueck={zurueck} rechts={<Stern id={uid} name={name} an={favoriten.has(uid)} />}>
     <Buehne>
       <h1 class={ansage(name)}>{name}</h1>
@@ -206,36 +233,27 @@ export function Uebung({ id, ich }) {
       {board && <BoardZeichnung {...board} />}
     </Buehne>
     <TrainierenKnopf quelle="katalog" id={uid} name={name} ort_id={ortLesen()} texte={b?.auflagen} />
-    <div class="weiteres weiteres-zwei" data-uebung-seite={uid}>
-      {weg && <Hinweis>{t(familieWeg ? 'einheiten.ausgeblendet.ist_familie' : 'einheiten.ausgeblendet.ist', { name: grund || grundId })} <button type="button" class="textknopf" onClick={async () => { await ausblendenSetzen(uid, false); if (grundId) await ausblendenSetzen(grundId, false) }}>{t('einheiten.ausgeblendet.einblenden')}</button></Hinweis>}
-      <Abschnitt titel={t('uebung.ablauf')} klasse="spalte-lang"><Ablauf u={u} folgt={folgt} phase={phase} steuerung={steuerung} />
-        {u.stufen?.length > 0 && <><h3>{t('uebung.stufen')}</h3><ol class="zahlen">{u.stufen.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
-        {u.wechselkriterium && <p class="leise">{u.wechselkriterium}</p>}</Abschnitt>
-      <Achten u={u} />
-      <Aufbau u={u}><Orte id={uid} d={d} ix={ix} b={b} /></Aufbau>
-      <Sicher u={u} />
-      <Verwandte id={uid} />
-      <div class="gruppe-eng">
-        <MeinVerlauf quelle="katalog" uebungId={id} />
-        <details><summary>{t('uebung.muskeln')}</summary><div class="auf-inhalt">
-          <dl class="kennzeilen">
-            <div><dt>{t('uebung.muskeln_primaer')}</dt><dd>{muskel(u.muskeln?.primaer) || '–'}</dd></div>
-            {u.muskeln?.sekundaer?.length ? <div><dt>{t('uebung.muskeln_sekundaer')}</dt><dd>{muskel(u.muskeln.sekundaer)}</dd></div> : null}
-            {u.seite && <div><dt>{t('uebung.ausfuehrung')}</dt><dd>{u.seite}</dd></div>}
-            {grund && <div><dt>{t('uebung.grunduebung')}</dt><dd>{[grund, u.ordnung?.variante].filter(Boolean).join(' · ')}</dd></div>}
-            <div><dt>{t('uebung.technik')}</dt><dd>{u.technik ? t('uebung.stufe_von', { n: u.technik }) : '–'}</dd></div>
-          </dl>
-          <Einzelquelle u={u} />
-          <p class="leise klein">{id} · {t('uebung.katalogstand', { v: d.version ?? '–' })}</p></div></details>
-        <Pruefangaben u={u} />
-        <ul class="posten">
-          {board && <Posten href="#hangboard" titel={t('hangboard.alle_griffe')} data-hangboard />}
-          <Posten tun={() => setBlatt(<UebungNotizBlatt id={uid} name={name} zu={zu} />)} titel={t('uebung.notiz')} zusatz={notiz || undefined} data-notiz />
-          {!weg && <Posten tun={() => setBlatt(<AusblendenBlatt zeile={{ id: uid, name, grund_id: grundId, grunduebung: grund }} zu={zu} />)} titel={t('einheiten.ausgeblendet.fuer_mich')} data-fuer-mich />}
-          {ich.rolle === 'admin' && !d.offline && <Posten tun={() => setBlatt(<AnpassenBlatt id={id} d={d} neu={neu} zu={zu} />)} titel={t('katalog.anpassen')} zusatz={t('mehr.nur_admin')} data-anpassen />}
-        </ul>
-      </div>
-    </div>
+    {breit ? <Reiterseite kennung={uid} oben={hinweis} reiter={[
+      ['ausfuehrung', t('uebung.reiter.ausfuehrung'), <div class="spalten spalten-text"><div>{ablauf}</div><div><Achten u={u} /><Sicher u={u} /><ul class="posten">{eigenes}</ul></div></div>],
+      ['aufbau', t('uebung.reiter.aufbau'), <div class="spalten spalten-text"><div>{aufbau}</div><div>{board && <ul class="posten">{griffe}</ul>}</div></div>],
+      aehnlich && ['aehnlich', t('uebung.reiter.aehnlich'), <Verwandte g={aehnlich} breit />],
+      reihe && ['verlauf', t('uebung.reiter.verlauf'), <div class="spalten spalten-text"><div><VerlaufInhalt r={reihe} /></div></div>],
+      ['pruefung', t('uebung.reiter.pruefung'), <div class="spalten spalten-text"><div><Abschnitt titel={t('uebung.muskeln')}>{muskelangaben}</Abschnitt></div><div><Pruefangaben u={u} offen /></div></div>]
+    ].filter(Boolean)} />
+      : <div class="weiteres" data-uebung-seite={uid}>
+        {hinweis}
+        {ablauf}
+        <Achten u={u} />
+        {aufbau}
+        <Sicher u={u} />
+        {aehnlich && <Verwandte g={aehnlich} />}
+        <div class="gruppe-eng">
+          <MeinVerlauf quelle="katalog" uebungId={id} />
+          <details><summary>{t('uebung.muskeln')}</summary><div class="auf-inhalt">{muskelangaben}</div></details>
+          <Pruefangaben u={u} />
+          <ul class="posten">{board && griffe}{eigenes}</ul>
+        </div>
+      </div>}
     {blatt}
   </Seite>
 }

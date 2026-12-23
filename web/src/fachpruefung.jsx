@@ -36,12 +36,12 @@ export function Sicher({ u }) {
 }
 
 /** Ergebnis der Prüfung zum Aufklappen. u: Ausführung (online ganze Daten, offline fuerApp mit sicherheit.einsatz und dosierung). */
-export function Pruefangaben({ u }) {
+export function Pruefangaben({ u, offen = false }) {
   const b = useBegriffe()
   const p = u.sicherheit?.pruefung || 'NICHT_BEWERTET', e = u.sicherheit?.einsatz
   if (p === 'NICHT_BEWERTET' || !e) return null
   const filter = (l) => (l || []).map(k => b?.beschwerden?.[k]?.beschwerde || k).join(', '), dos = u.dosierung
-  return <details data-pruefangaben><summary>{t('uebung.pruefung.titel')}</summary><div class="auf-inhalt">
+  return <details data-pruefangaben open={offen}><summary>{t('uebung.pruefung.titel')}</summary><div class="auf-inhalt">
     <p><strong>{t('uebung.pruefung.ergebnis.' + p)}</strong></p>
     <p class="leise">{t('uebung.pruefung.art')} <a href="#fachpruefung">{t('uebung.pruefung.verfahren')}</a></p>
     {dos && <section class="gruppe-eng"><h3>{t('uebung.pruefung.dosierung')}</h3><dl class="kennzeilen">{STUFEN.map(s => stufeText(dos, s) && <div key={s}><dt>{t('training.stufe.' + s)}</dt><dd>{stufeText(dos, s)}{s === 'leicht' && dos.intervall ? ' · ' + t('training.intervall', { n: spanne(dos.intervall.wiederholungen), e: dos.intervall.entlastung_s }) : ''}</dd></div>)}</dl>

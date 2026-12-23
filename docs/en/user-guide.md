@@ -38,6 +38,13 @@ At the bottom on the phone, at the top on the computer, there are five areas, ea
 - While a session is running, you see it on every page; „Öffnen“ (open) takes you back.
 - The app is light or dark, like your device. Under „Mehr → Hell oder dunkel“ (more, light or dark) you fix it for this device.
 
+**On the computer**, the left side is for doing and the right side for looking things up:
+
+- „Heute“ shows your week; a click on a day enters training or bouldering. Below it are your way in sessions, the next bouldering date, the latest sessions and the trained areas, at the start exercises to get to know.
+- „Übungen“ has frequent filters and recently trained exercises on the left.
+- „Fortschritt“ shows the whole year, one field per day.
+- The page of an exercise is split into „Ausführung“ (execution), „Aufbau“ (setup), „Ähnliche Übungen“ (similar exercises), „Dein Verlauf“ (your history) and „Muskeln und Prüfung“ (muscles and review).
+
 ## Train today
 
 1. Under „Heute“, tap how much time you have: 15, 20, 30, 45 or 60 minutes, or any other value from 5 to 240 with the pencil.

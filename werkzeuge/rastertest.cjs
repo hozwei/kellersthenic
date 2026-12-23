@@ -148,7 +148,7 @@ function messen() {
       const text = await page.locator('main').innerText(), n = +(/mit weiteren Geräten (\d+)\./.exec(text)?.[1] || 0)
       pruefe(`${gr}: „Latzug“ ohne eigene Treffer nennt die Treffer mit weiteren Geräten`, n > 0 && /Zu „Latzug“ passt mit deinen Geräten keine Übung/.test(text) && (await mehr.innerText()).startsWith(n + ' Übungen'), text.slice(0, 300))
       await mehr.click(); await page.locator('[data-uebung]').first().waitFor()
-      pruefe(`${gr}: Knopf zeigt genau diese Treffer`, (await page.locator('main h2.kapitel').first().innerText()) === n + ' Übungen', await page.locator('main h2.kapitel').first().innerText())
+      pruefe(`${gr}: Knopf zeigt genau diese Treffer`, (await page.locator('main .weiteres h2.kapitel').first().innerText()) === n + ' Übungen', await page.locator('main .weiteres h2.kapitel').first().innerText())
       await page.locator('[data-gesetzt=status]').click(); await mehr.waitFor(); await page.locator('.sucher input').fill('')
 
       // Der Inhalt rollt, das Dokument nicht; Kopfzeile und Leiste bleiben, wo sie sind

@@ -4,7 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { t } from './sprache.js'
 import { api } from './api.js'
 import { Auswahl, Hinweis, Symbol } from './teile.jsx'
-import { Abschnitt, Blatt, Buehne, Halt, Posten, Seite, Tagesband, Wahl, Zeichen, Zeilenwahl, ansage, fest, melden, rollbereich, useAbgleich, useEinmal } from './seite.jsx'
+import { Abschnitt, Blatt, Buehne, Halt, Posten, Seite, Tagesband, Wahl, Zeichen, Zeilenwahl, ansage, fest, melden, rollbereich, useAbgleich, useEinmal, useBreit } from './seite.jsx'
+import { Kennenlernen, NaechsterTermin, Weg, Woche } from './woche.jsx'
+import { TagBlaetter } from './training.jsx'
+import { Anfangen } from './vorschlaege.jsx'
+import { Koerperbereiche } from './auswertung.jsx'
 import { alle, metaLesen, speichern, uuid7 } from './speicher.js'
 import { indexLesen, vorbereiten } from './offline.js'
 import { useKatalog, useWert, useZeilen } from './bestand.js'
@@ -155,20 +159,28 @@ function Frage({ alltag, einheiten, ix, planen, laeuft, fehler }) {
 }
 /** Was war: die letzten 14 Tage, die letzte Einheit (am Schreibtisch die letzten fünf). */
 function Rueckblick({ vergessen, wunsch }) {
-  const tage = useTage(), tests = useZeilen('test_ergebnis'), ziele = useZeilen('ziel'), bouldert = useBouldern()
+  const tage = useTage(), tests = useZeilen('test_ergebnis'), ziele = useZeilen('ziel'), sport = useZeilen('sporttag'), bouldert = useBouldern(), breit = useBreit(), [blatt, setBlatt] = useState(null), [tagBlatt, setTagBlatt] = useState(null)
   if (!tage) return <div class="weiteres" />
   const heute = heuteDatum(), letzte = tage.einheiten.filter(e => !e.laeuft)
   const test = tests && ziele && tage.einheiten.length < 3 && einstiegOffen({ ziele: ziele.map(z => z.daten), tests })
+  // Am Rechner steht der Grundtest unter „Zum Kennenlernen“.
+  const wenig = letzte.length < 3, ziel = (ziele || []).filter(z => z.daten.aktiv).sort((a, b) => a.daten.rang - b.daten.rang)[0]?.daten
   return <div class="weiteres">
-    {(vergessen || test) && <ul class="posten">
+    {(vergessen || (test && !breit)) && <ul class="posten">
       {vergessen && <Posten href={'#einheit/' + vergessen.id + '/ende'} titel={t('heute.vergessen')} zusatz={t('heute.vergessen_text', { zeit: zeitText(vergessen.daten.begonnen_am) })} vorn={<Symbol name="achtung" />} data-vergessen />}
-      {test && <Posten href="#test" titel={t('heute.test')} zusatz={t('heute.test_text', { minuten: GRUNDTEST_MINUTEN })} />}</ul>}
-    {tage.je.size > 0 && <section class="gruppe-eng"><h2 class="kapitel">{t('heute.tage14')}</h2>
+      {test && !breit && <Posten href="#test" titel={t('heute.test')} zusatz={t('heute.test_text', { minuten: GRUNDTEST_MINUTEN })} />}</ul>}
+    {breit && sport && <Woche tage={tage} sport={sport} bouldert={bouldert} wunsch={wunsch} oeffnen={tag => setTagBlatt({ art: 'tag', tag })} />}
+    {tage.je.size > 0 && !breit && <section class="gruppe-eng"><h2 class="kapitel">{t('heute.tage14')}</h2>
       <Tagesband tage={bandAb(tage.je, datumPlus(heute, -13), 14)} />
       <Zeichen namen={bouldert ? ['trainiert', 'gebouldert', 'frei'] : ['trainiert', 'frei']} />
       {wunsch?.haeufigkeit && <p class="leise klein">{t(wunsch.erreicht ? 'heute.woche_erreicht' : 'alltag.wunsch.woche', { n: wunsch.woche_tage, ziel: wunsch.haeufigkeit })}</p>}
       {letzte[0] && <ul class="posten nur-schmal"><Posten href={'#einheit/' + letzte[0].id} titel={t(letzte[0].tag === heute || letzte[0].tag === datumPlus(heute, -1) ? 'heute.zuletzt_wort' : 'heute.zuletzt', { tag: tagWort(letzte[0].tag) })} zusatz={fest(einheitText(letzte[0]))} /></ul>}</section>}
-    {letzte.length > 0 && <Abschnitt titel={t('heute.letzte')} klasse="nur-breit"><Tagebuch einheiten={letzte.slice(0, 5)} /><ul class="posten"><Posten href="#training" titel={t('heute.alle_einheiten')} /></ul></Abschnitt>}
+    {breit && <div class="spalten">
+      <div>{letzte.length > 0 && <Abschnitt titel={t('heute.letzte')}><Tagebuch einheiten={letzte.slice(0, wenig ? 2 : 5)} /><ul class="posten"><Posten href="#training" titel={t('heute.alle_einheiten')} /></ul></Abschnitt>}
+        {wenig && <Kennenlernen test={test} />}</div>
+      <div><Weg ziel={ziel} n={tage.einheiten.length} />{bouldert && <NaechsterTermin sport={sport} />}{wenig ? <Anfangen /> : <Koerperbereiche oeffnen={setBlatt} />}</div></div>}
+    {blatt}
+    {sport && <TagBlaetter blatt={tagBlatt} setBlatt={setTagBlatt} tage={tage} sport={sport} bouldert={bouldert} />}
   </div>
 }
 /** Einheiten als Tagebuch: Tag als Blatt, Bereiche, Dauer und Sätze. sport: Zeilen von Sporttagen dazwischen, oeffnen(zeile) zeigt sie. */

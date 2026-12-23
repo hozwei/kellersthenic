@@ -5,7 +5,7 @@ import { api, ApiFehler } from './api.js'
 import { t } from './sprache.js'
 import { Auswahl, Hinweis, Meldung, Symbol } from './teile.jsx'
 import { Kurve } from './kurven.jsx'
-import { Abschnitt, Blatt, Buehne, Posten, Rollend, Seite, Tagesband, Wahl, Zeilenwahl, fest } from './seite.jsx'
+import { Abschnitt, Blatt, Buehne, Posten, Rollend, Seite, Tagesband, Wahl, Zeilenwahl, fest, useBreit } from './seite.jsx'
 import { useKatalog, useVerlauf, useZeilen } from './bestand.js'
 import { bandAb, useTage } from './tage.js'
 import { amTag, anzahl, datumJahr, gemachtText, heuteDatum, kilo, mitVorzeichen, sekunden, tagMonat, tagWort, testName, wannText, zielName, zone } from './worte.js'
@@ -14,6 +14,8 @@ import { Koerper, MesswertBlatt, ReihenKopf, seitErstem, useKoerper } from './ko
 import { besteSaetze, bestwert, fortschrittWorte, hoehepunktAufloesen, rueckblickDaten, testReihen, testVerbessert, uebungsReihen, zahlDe } from '../../gemeinsam/auswertung.js'
 import { bereichsSaetze } from '../../gemeinsam/coach/alltag.js'
 import { datumPlus } from '../../gemeinsam/coach/zeit.js'
+import { wegStand } from '../../gemeinsam/meilensteine.js'
+import { BEREICHE as KOERPERBEREICHE } from '../../gemeinsam/coach/katalog.js'
 
 const TABELLEN = ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung', 'test_ergebnis', 'messwert', 'ziel', 'sporttag', 'profil', 'coach_zustand']
 /** Zeilen der Auswertung, aktuell bei jeder Änderung (tabellen: feste Liste je Aufrufer); null, solange geladen wird. */
@@ -36,7 +38,7 @@ function uebungsKurven(r) {
 const mitMass = (mass, wert) => (mass === 'last' ? kilo(wert) : mass === 'dauer' ? sekunden(wert) : mass === 'haenge' ? anzahl('fortschritt.haenge', wert) : t('training.wdh_n', { n: wert }))
 const satzWert = (s) => (s.soll?.intervall ? t(s.wdh === 1 ? 'training.hang_je' : 'training.haenge_je', { n: s.wdh ?? '–', s: s.dauer_s ?? '–' }) : s.wdh !== null ? t('training.wdh_n', { n: s.wdh }) : sekunden(s.dauer_s)) + (s.soll?.seitenweise ? ' ' + t('training.seitenweise') : '')
 /** Kurven, bester Satz je Last und die letzten fünf Termine. */
-function VerlaufInhalt({ r }) {
+export function VerlaufInhalt({ r }) {
   const beste = besteSaetze(r), kurven = uebungsKurven(r)
   return <>
     {kurven.map((k, i) => <Kurve key={i} {...k} />)}
@@ -50,7 +52,7 @@ function VerlaufInhalt({ r }) {
 }
 const VERLAUF = ['einheit', 'einheit_uebung', 'satz', 'rueckmeldung']
 /** Reihe einer einzelnen Übung (Katalog oder eigene); undefined ohne Termin. */
-function useReihe(quelle, uebungId) {
+export function useReihe(quelle, uebungId) {
   const z = useDaten(VERLAUF)
   return useMemo(() => z && uebungsReihen({ ...z, einheit_uebung: z.einheit_uebung.filter(u => u.daten.uebung_quelle === quelle && u.daten.uebung_id === uebungId) }, { zone: zone() })[0], [z, quelle, uebungId])
 }
@@ -94,10 +96,26 @@ function wocheAb(d, ab) {
   return { einheiten: e.length, minuten: e.reduce((s, x) => s + (x.minuten || 0), 0), bouldern: [...d.je].filter(([tag, x]) => tag >= ab && tag <= bis && x.bouldern).length }
 }
 const wocheText = (w) => [w.minuten ? t('zeit.min', { n: w.minuten }) : w.einheiten ? anzahl('training.einheiten', w.einheiten) : '', w.bouldern ? anzahl('fortschritt.gebouldert', w.bouldern) : ''].filter(Boolean).join(', ')
+/** Das laufende Jahr am Rechner: ein Feld je Tag, Wochen von links nach rechts, Montag oben. */
+function JahrFelder({ d }) {
+  const heute = heuteDatum(), jahr = heute.slice(0, 4), ab = montagVon(jahr + '-01-01'), n = d.einheiten.filter(e => e.tag.startsWith(jahr)).length, b = [...d.je].filter(([tag, x]) => x.bouldern && tag.startsWith(jahr)).length
+  const felder = []
+  for (let tag = ab; tag <= jahr + '-12-31'; tag = datumPlus(tag, 1)) {
+    const x = d.je.get(tag)
+    felder.push(<i key={tag} class={[!tag.startsWith(jahr) ? 'ja-leer' : x?.training ? (x.bouldern ? 'ja-tb' : 'ja-t') : x?.bouldern ? 'ja-b' : tag > heute ? 'ja-kommt' : '', tag === heute ? 'ja-heute' : ''].filter(Boolean).join(' ') || undefined} />)
+  }
+  const monate = Array.from({ length: 12 }, (_, i) => { const tag = `${jahr}-${String(i + 1).padStart(2, '0')}-01`; return [Math.round((Date.parse(montagVon(tag)) - Date.parse(ab)) / 6048e5) + 1, new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { month: 'short' }).replace('.', '')] })
+  return <section class="gruppe-eng" data-jahr={n}><div><h2 class="kapitel">{t('fortschritt.jahr', { jahr })}</h2>
+    <p class="leise klein">{n || b ? [n ? anzahl('training.einheiten', n) : '', b ? anzahl('fortschritt.bouldertage', b) : ''].filter(Boolean).join(', ') : t('fortschritt.jahr_leer')}</p></div>
+    <div class="jahr-felder" aria-hidden="true">{felder}{monate.map(([spalte, name]) => <span key={name} style={{ gridColumn: spalte + ' / span 4' }}>{name}</span>)}</div></section>
+}
+/** Bevor es Bestwerte gibt: was hier wachsen wird. */
+const EntwicklungLeer = () => <Abschnitt titel={t('fortschritt.entwicklung')} unter={t('fortschritt.entwicklung_leer')}>
+  <ul class="posten entwicklung-leer">{['wiederholungen', 'gewicht', 'haltezeit'].map((k, i) => <li key={k}><p class="posten-ruhig">{t('fortschritt.leer_' + k)}<svg viewBox="0 0 96 30" width="96" height="30" aria-hidden="true"><path d={['M2 26L30 22 58 14 92 6', 'M2 26L40 20 66 18 92 8', 'M2 25L34 15 60 12 92 5'][i]} /></svg></p></li>)}</ul></Abschnitt>
 function WocheBuehne({ d }) {
   const montag = montagVon(heuteDatum()), w = wocheAb(d, montag), davor = wocheText(wocheAb(d, datumPlus(montag, -7))), letzte = d.einheiten[0]
   const leer = !d.einheiten.length && !d.je.size
-  return <Buehne>
+  return <Buehne weg={wegStand(d.einheiten.length).anteil}>
     <h1 class="frage">{t(leer ? 'fortschritt.leer' : w.einheiten ? 'fortschritt.woche' : w.bouldern ? 'fortschritt.woche_bouldern' : 'fortschritt.woche_leer')}</h1>
     {w.einheiten > 0 && <p class="riesig riesig-klein">{w.minuten || w.einheiten}<small>{w.minuten ? t('heute.min') : t(w.einheiten === 1 ? 'fortschritt.einheit' : 'fortschritt.einheiten')}</small></p>}
     <Tagesband tage={bandAb(d.je, montag, 7)} />
@@ -115,10 +133,11 @@ function SaetzeBlatt({ verlauf, katalog, zu }) {
       <tbody>{[...monat.values()].map(x => <tr key={x.bereich}><th scope="row">{t('coach.bereich.' + x.bereich)}</th><td class="zahl">{sieben.get(x.bereich)?.haupt || 0}</td><td class="zahl">{x.haupt}</td><td class="zahl">{x.mit}</td></tr>)}</tbody></table></Rollend>
   </Blatt>
 }
-function Koerperbereiche({ oeffnen }) {
+export function Koerperbereiche({ oeffnen }) {
+  const breit = useBreit()
   const verlauf = useVerlauf(), katalog = useKatalog(), heute = heuteDatum()
   const zeilen = useMemo(() => (verlauf && katalog ? bereichsSaetze({ einheiten: verlauf, katalog, ab: datumPlus(heute, -27), bis: heute, zone: zone() }).filter(x => x.tage).sort((a, b) => b.tage - a.tage || b.haupt - a.haupt) : []), [verlauf, katalog, heute])
-  if (!zeilen.length) return null
+  if (!zeilen.length) return breit ? <Abschnitt titel={t('fortschritt.bereiche')} unter={t('fortschritt.bereiche_leer')} data-bereiche-leer><ul class="anteile">{KOERPERBEREICHE.filter(x => x !== 'nacken').map(x => <li key={x}><span>{t('bereich.kurz.' + x)}</span><i aria-hidden="true"><b class="anteil-leer" /></i></li>)}</ul></Abschnitt> : null
   const meiste = zeilen[0].tage
   return <Abschnitt titel={t('fortschritt.bereiche')} unter={t('fortschritt.bereiche_text')}>
     <ul class="anteile">{zeilen.map(x => <li key={x.bereich} data-bereichstage={x.bereich}><span>{t((x.bereich === 'finger_griff' ? 'coach.bereich.' : 'bereich.kurz.') + x.bereich)}</span><i aria-hidden="true"><b style={{ width: (x.tage / meiste * 100).toFixed(1) + '%' }} /></i><span class="anteil-wert">{anzahl('fortschritt.tag', x.tage)}</span></li>)}</ul>
@@ -151,7 +170,7 @@ function TestAbschnitt({ reihen }) {
 }
 
 function Uebersicht({ ich }) {
-  const d = useTage(), z = useDaten(), k = useKoerper(ich)
+  const d = useTage(), z = useDaten(), k = useKoerper(ich), breit = useBreit()
   const [blatt, setBlatt] = useState(null)
   const { werte, tests } = useMemo(() => (z ? { werte: bestwerte(uebungsReihen(z, { zone: zone() })), tests: testReihen(z, { zone: zone() }) } : { werte: [], tests: [] }), [z])
   if (!d || !z || !k) return <Laedt titel={t('nav.fortschritt')} />
@@ -160,26 +179,25 @@ function Uebersicht({ ich }) {
   const oben = [...werte].sort((a, b) => b.mehr - a.mehr || (a.zuletzt < b.zuletzt ? 1 : -1)).slice(0, 4)
   const gewicht = k.gruppen.includes('gewicht'), g = k.reihen.find(x => x.schluessel.startsWith('gewicht') && x.r)
   const uebrige = k.reihen.filter(x => x !== g && x.r)
-  return <Seite titel={t('nav.fortschritt')} rechts={t('fortschritt.kw', { n: kalenderwoche(heuteDatum()) })}>
-    <WocheBuehne d={d} />
-    <div class="weiteres weiteres-zwei">
-      <Koerperbereiche oeffnen={setBlatt} />
-      {oben.length > 0 && <Abschnitt klasse="spalte-rechts" titel={t('fortschritt.entwicklung')} unter={t('fortschritt.entwicklung_text')}>
+  const entwicklung = oben.length > 0 ? <Abschnitt titel={t('fortschritt.entwicklung')} unter={t('fortschritt.entwicklung_text')}>
         <ul class="posten entwicklung">{oben.map(x => <Bestwert key={x.r.schluessel} x={x} oeffnen={r => setBlatt(<VerlaufBlatt r={r} zu={zu} />)} />)}
-          {werte.length > oben.length && <Posten href="#fortschritt/uebungen" titel={t('fortschritt.alle_uebungen')} angabe={werte.length} />}</ul></Abschnitt>}
-      {gewicht && <Abschnitt titel={t('messwert.gruppe.gewicht')} unter={g ? seitErstem(g.r) : t('messwert.noch_keiner')} data-gewicht>
+          {werte.length > oben.length && <Posten href="#fortschritt/uebungen" titel={t('fortschritt.alle_uebungen')} angabe={werte.length} />}</ul></Abschnitt> : breit && <EntwicklungLeer />
+  const gewichtTeil = gewicht && <Abschnitt titel={t('messwert.gruppe.gewicht')} unter={g ? seitErstem(g.r) : t('messwert.noch_keiner')} data-gewicht>
         {g ? <ReihenKopf x={g} eintragen={() => setBlatt(<MesswertBlatt k={k} art="gewicht" zu={zu} />)} />
-          : <p><button type="button" class="nebenknopf" data-messwert-neu="gewicht" onClick={() => setBlatt(<MesswertBlatt k={k} art="gewicht" zu={zu} />)}><Symbol name="plus" />{t('messwert.eintragen')}</button></p>}</Abschnitt>}
-      <TestAbschnitt reihen={tests} />
-      <Abschnitt titel={t('auswertung.rueckblick')}><ul class="posten">
+          : <p><button type="button" class="nebenknopf" data-messwert-neu="gewicht" onClick={() => setBlatt(<MesswertBlatt k={k} art="gewicht" zu={zu} />)}><Symbol name="plus" />{t('messwert.eintragen')}</button></p>}</Abschnitt>
+  const rueckblick = <Abschnitt titel={t('auswertung.rueckblick')}><ul class="posten">
         <Posten href="#fortschritt/jahr" titel={t('fortschritt.jahr', { jahr })} />
         <Posten href="#fortschritt/koerper" titel={t('messwert.titel')} zusatz={uebrige.length ? uebrige.slice(0, 3).map(x => `${x.name} ${zahlDe(x.r.punkte.at(-1).wert)} ${x.r.einheit}`).join(', ') : k.wahl.length ? undefined : t('messwert.aus')} />
       </ul></Abschnitt>
-      <Abschnitt titel={t('fortschritt.mitnehmen')}><ul class="posten">
+  const mitnehmen = <Abschnitt titel={t('fortschritt.mitnehmen')}><ul class="posten">
         <Posten tun={() => setBlatt(<ExportBlatt art="csv" ich={ich} zu={zu} />)} titel={t('fortschritt.csv')} angabe="CSV" data-export="csv" />
         <Posten tun={() => setBlatt(<ExportBlatt art="pdf" ich={ich} zu={zu} />)} titel={t('fortschritt.pdf')} angabe="PDF" data-export="pdf" />
       </ul></Abschnitt>
-    </div>
+  return <Seite titel={t('nav.fortschritt')} rechts={t('fortschritt.kw', { n: kalenderwoche(heuteDatum()) })}>
+    <WocheBuehne d={d} />
+    {breit ? <div class="weiteres"><JahrFelder d={d} />
+      <div class="spalten"><div><Koerperbereiche oeffnen={setBlatt} />{gewichtTeil}<TestAbschnitt reihen={tests} /></div><div>{entwicklung}{rueckblick}{mitnehmen}</div></div></div>
+      : <div class="weiteres"><Koerperbereiche oeffnen={setBlatt} />{entwicklung}{gewichtTeil}<TestAbschnitt reihen={tests} />{rueckblick}{mitnehmen}</div>}
     {blatt}
   </Seite>
 }

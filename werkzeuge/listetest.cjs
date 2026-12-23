@@ -45,7 +45,7 @@ const api = huelle(async (ctx, methode, pfad, daten) => {
       // Die App rechnet Filter und Suche beim Zeichnen: Zwei Bilder später steht das Ergebnis da.
       const ruhe = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
       const auf = async (hash, sel) => { await page.goto(basis + '/#' + hash); await page.waitForSelector(sel); await ruhe() }
-      const anzahl = async () => { await ruhe(); return +(await page.locator('main h2.kapitel').first().innerText()).replace(/\D/g, '') }
+      const anzahl = async () => { await ruhe(); return +(await page.locator('main .weiteres h2.kapitel').first().innerText()).replace(/\D/g, '') }
       const nach = async (tun) => { await tun; return anzahl() }
       const stufen = () => page.$$eval('li.uebung-zeile', l => l.map(x => x.querySelectorAll('.stufe-punkte .an').length))
       const namen = () => page.$$eval('li.uebung-zeile a > span', l => l.map(x => x.firstChild.textContent))
@@ -54,7 +54,7 @@ const api = huelle(async (ctx, methode, pfad, daten) => {
       const filterAuf = async () => { await page.click('[data-filter]'); await page.waitForSelector('dialog.blatt[open]'); await ruhe() }
       const weitere = async () => { if (!await page.locator('dialog[open] details').evaluate(d => d.open)) await page.click('dialog[open] summary') }
       const zu = async () => { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]')); await ruhe() }
-      const marken = () => page.$$eval('.gesetzt', l => l.map(x => x.dataset.gesetzt))
+      const marken = () => page.$$eval('.gesetzt, input[name=schnell]:checked', l => l.map(x => x.dataset.gesetzt || x.value.split(':')[0]))
       const ring = () => page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return { wer: e.tagName + ' ' + e.className, ring: s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth) } })
       // Platzhalter, gewählter Text einer Auswahl und Wörter der Umschalter: was nicht ganz zu lesen ist
       const knapp = () => page.evaluate(() => {
@@ -119,13 +119,13 @@ const api = huelle(async (ctx, methode, pfad, daten) => {
       pruefe(id + ': Vorgabetext und Umschalter ganz lesbar', !(await knapp()).length, await knapp())
       pruefe(id + ': Liste nicht breiter als das Fenster', await breiter() <= 0, await breiter())
       await bild('liste')
-      const lage = () => page.evaluate(() => ['.sucher', '[data-filter]', 'ul.posten'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right, r.top].map(Math.round) }))
+      const lage = () => page.evaluate(() => ['.sucher', '[data-filter]', '.weiteres ul.posten'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right, r.top].map(Math.round) }))
       const vorher = await lage()
       const daneben = vorher[2][0] >= vorher[0][1] // zwei Spalten: links die Bühne, rechts die Liste
       pruefe(id + ': Kopf an einer rechten Kante' + (daneben ? '' : ' mit der Liste'), Math.abs(vorher[0][1] - vorher[1][1]) <= 1 && (daneben || Math.abs(vorher[0][1] - vorher[2][1]) <= 1), vorher)
-      // Darunter scrollt die Liste durch: Das Feld darf nicht an der Unterkante der Kopfzeile kleben. Der Streifen am oberen Rand färbt die Statusleiste.
-      const luft = await page.evaluate(() => { const k = document.querySelector('.kopfzeile'), a = k.getBoundingClientRect(), b = k.querySelector('.sucher').getBoundingClientRect(), s = getComputedStyle(k, '::before'); return { oben: b.top - a.top, unten: a.bottom - b.bottom, streifen: [s.position, s.top, s.backgroundColor === getComputedStyle(k).backgroundColor] } })
-      if (!daneben) pruefe(id + ': unter dem Suchfeld so viel Luft wie darüber', luft.unten >= 8 && Math.abs(luft.oben - luft.unten) <= 1 && luft.streifen.join() === 'fixed,0px,true', luft)
+      // Darunter scrollt die Liste durch: Das Feld darf nicht an der Unterkante der Kopfzeile kleben. Die haftende Kopfzeile färbt am iPhone die Statusleiste (webapptest).
+      const luft = await page.evaluate(() => { const k = document.querySelector('.kopfzeile'), a = k.getBoundingClientRect(), b = k.querySelector('.sucher').getBoundingClientRect(), s = getComputedStyle(k); return { oben: b.top - a.top, unten: a.bottom - b.bottom, haftet: [s.position, s.top] } })
+      if (!daneben) pruefe(id + ': unter dem Suchfeld so viel Luft wie darüber', luft.unten >= 8 && Math.abs(luft.oben - luft.unten) <= 1 && luft.haftet.join() === 'sticky,0px', luft)
       // Der Ring um das Suchfeld ragt in die Bühne: Der Streifen darunter muss mit ihm anders aussehen als ohne
       const unten = await page.evaluate(() => { const r = document.querySelector('.sucher').getBoundingClientRect(); return { x: r.left + 24, y: r.bottom + 2, width: r.width - 48, height: 3 } })
       const ohneRing = await page.screenshot({ clip: unten })
@@ -158,7 +158,7 @@ const api = huelle(async (ctx, methode, pfad, daten) => {
       const gezeigt = await page.$$eval('li.uebung-zeile', l => l.map(x => x.dataset.uebung))
       pruefe(id + ': nur mit Animation', gezeigt.length > 0 && gezeigt.every(x => mitAnimation.includes(x)), gezeigt.filter(x => !mitAnimation.includes(x)))
       pruefe(id + ': zwei Marken', String(await marken()) === 'stufe,animation', await marken())
-      await page.click('[data-gesetzt=stufe]'); await page.click('[data-gesetzt=animation]')
+      await page.click('[data-gesetzt=stufe]'); await page.click('[data-gesetzt=animation], label:has(input[value="animation:true"])')
       pruefe(id + ': Marken entfernt, alle Übungen wieder da', await anzahl() === alle && !(await marken()).length, [await anzahl(), await marken()])
       await filterAuf(); await weitere()
       const kabel = await nach(page.selectOption('select[name=funktion]', 'kabel_oben')), lat = await nach(page.selectOption('select[name=muskel]', 'latissimus'))

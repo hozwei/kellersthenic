@@ -36,6 +36,13 @@ Unten am Handy, oben am Rechner liegen fünf Bereiche, jeder mit eigener Farbe:
 - Läuft eine Einheit, siehst du das auf jeder Seite; **Öffnen** bringt dich zurück.
 - Die App ist hell oder dunkel wie dein Gerät. Unter **Mehr → Hell oder dunkel** legst du es für dieses Gerät fest.
 
+**Am Rechner** steht links, was du tust, und rechts, was du nachsiehst:
+
+- **Heute** zeigt deine Woche; ein Klick auf einen Tag trägt Training oder Bouldern ein. Darunter stehen dein Weg in Einheiten, der nächste Bouldertermin, die letzten Einheiten und die trainierten Bereiche, am Anfang Übungen zum Kennenlernen.
+- **Übungen** hat links häufige Filter und zuletzt Trainiertes.
+- **Fortschritt** zeigt das ganze Jahr, ein Feld je Tag.
+- Die Seite einer Übung ist in **Ausführung**, **Aufbau**, **Ähnliche Übungen**, **Dein Verlauf** und **Muskeln und Prüfung** geteilt.
+
 ## Heute trainieren
 
 1. Tippe unter **Heute** an, wie viel Zeit du hast: 15, 20, 30, 45 oder 60 Minuten, über den Stift jeden anderen Wert von 5 bis 240.

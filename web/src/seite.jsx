@@ -6,6 +6,7 @@ import { t } from './sprache.js'
 import { Symbol } from './teile.jsx'
 import { status, zustand } from './abgleich.js'
 import { zahlTippen } from './worte.js'
+import { Panorama } from './panorama.jsx'
 
 export const Logo = () => <svg viewBox="0 0 22 20" width="30" height="28" aria-hidden="true"><path fill="#B694FF" d="M0 0H7V7L14 0H22L13 9L22 20H12V18H10V16H8V14H6V12H4V20H0Z" /></svg>
 
@@ -20,6 +21,15 @@ let rollen = {}, eintrag = null, warten = 0
 try { rollen = JSON.parse(sessionStorage.getItem(ROLLEN)) || {} } catch {}
 // Zwei Spalten: am Rechner und am großen Handy im Querformat (dieselbe Grenze wie in stil.css)
 const BREIT = '(min-width: 900px), (min-width: 800px) and (max-height: 480px)'
+function useMedium(frage) {
+  const [passt, setPasst] = useState(() => matchMedia(frage).matches)
+  useEffect(() => { const m = matchMedia(frage), f = () => setPasst(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [frage])
+  return passt
+}
+/** Zwei Spalten? Wechselt mit dem Fenster. */
+export const useBreit = () => useMedium(BREIT)
+/** Zwei Spalten und genug Höhe für Zusätzliches in der linken (nicht am quer gehaltenen Handy). */
+export const useHoch = () => useMedium('(min-width: 900px) and (min-height: 481px)')
 /** Was scrollt: am Handy die Seite, bei zwei Spalten die rechte (das Dokument selbst nie). */
 export const rollbereich = () => {
   const s = document.querySelector('main.seite')
@@ -136,10 +146,11 @@ function Landschaft({ b = 390, h = 200, k = .62, x = 0, y = 0, punkte = 0 }) {
           : <circle key={i} cx={cx} cy={cy} r="8" fill="#164A41" stroke="#F6DEB1" stroke-width="2.5" />))}
     </g><Kante b={b} h={h} /></svg>
 }
-/** Die farbige Fläche der Seite: eine Frage oder eine Antwort. berge: Maße der Landschaft (nur „Heute“), sonst die Hügelkante. */
-export function Buehne({ berge, klasse, children, ...rest }) {
+/** Die farbige Fläche der Seite: eine Frage oder eine Antwort. berge: Maße der Landschaft (nur „Heute“), sonst die Hügelkante und am Rechner die Landschaft des Bereichs; weg: Stand auf dem Weg darin. */
+export function Buehne({ berge, weg, klasse, children, ...rest }) {
+  const bereich = useContext(Bereich), breit = useBreit()
   return <section class={'buehne' + (berge ? ' buehne-berge' : '') + (klasse ? ' ' + klasse : '')} {...rest}>
-    {berge && <Landschaft {...berge} />}{children}{!berge && <Huegel />}</section>
+    {berge && <Landschaft {...berge} />}{children}{!berge && <>{breit && !klasse?.includes('buehne-uhr') && <Panorama art={bereich} weg={weg} />}<Huegel /></>}</section>
 }
 
 // ---- Zeichen und Reihenfolgen ----
