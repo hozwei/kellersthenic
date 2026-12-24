@@ -100,13 +100,13 @@ test('Standardbestand: einmal, ohne Ort zwei Orte mit allen Geräten, nichts gew
   assert.equal((await anfrage(u.app, 'PUT', '/api/v1/ich/geraeteauswahl', { cookie: admin, daten: { auswahl: [{ ausfuehrung_id: kh, gewaehlt: true }] } })).status, 200)
   assert.equal(vorher, 0); assert.ok((await hole('funktion=kurzhanteln')).anzahl > 50)
   // Gelöscht bleibt gelöscht, auch beim nächsten Start; der Admin kann ergänzen
-  const box = o[0].geraete.find(g => g.name === 'Sprungbox')
-  await anfrage(u.app, 'DELETE', '/api/v1/geraete/' + box.id, { cookie: admin })
+  const stab = o[0].geraete.find(g => g.name === 'Gymnastikstab')
+  await anfrage(u.app, 'DELETE', '/api/v1/geraete/' + stab.id, { cookie: admin })
   assert.equal(await standardbestand(u.pool), null)
-  assert.ok(!(await orte())[0].geraete.some(g => g.name === 'Sprungbox'))
+  assert.ok(!(await orte())[0].geraete.some(g => g.name === 'Gymnastikstab'))
   assert.deepEqual((await anfrage(u.app, 'POST', `/api/v1/orte/${o[0].id}/standardgeraete`, { cookie: admin })).json, { anzahl: 1 })
   o = await orte()
-  assert.ok(o[0].geraete.some(g => g.name === 'Sprungbox')); assert.equal(o[0].geraete[0].funktionen[0].gewaehlt, true, 'Auswahl bleibt')
+  assert.ok(o[0].geraete.some(g => g.name === 'Gymnastikstab')); assert.equal(o[0].geraete[0].funktionen[0].gewaehlt, true, 'Auswahl bleibt')
   assert.equal((await anfrage(u.app, 'POST', '/api/v1/orte/00000000-0000-7000-8000-000000000000/standardgeraete', { cookie: admin })).status, 404)
 })
 

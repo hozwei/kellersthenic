@@ -1,6 +1,6 @@
 {
-  "version": "1.42",
-  "stand": "2026-12-23",
+  "version": "1.43",
+  "stand": "2026-12-24",
   "zaehleinheit": "Eine Grundübung je Bewegung und Aufgabe, unabhängig von Quelle, Griff, Gerät und Standort. Alle Ausführungs-IDs verweisen auf Katalog.json.",
   "grunduebungen": [
     {
@@ -129,12 +129,12 @@
             {
               "id": "UEB-000726",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000727",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000773",
@@ -181,12 +181,12 @@
             {
               "id": "UEB-000725",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000728",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000772",
@@ -424,7 +424,7 @@
             {
               "id": "UEB-000762",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000956",
@@ -451,7 +451,7 @@
             {
               "id": "UEB-000754",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000977",
@@ -473,12 +473,12 @@
             {
               "id": "UEB-000723",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000724",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000775",
@@ -575,7 +575,6 @@
         "MAXXUS 8.1",
         "Kurzhanteln",
         "Kettlebell",
-        "SZ-Hantel",
         "GIBOARD · 1 Band",
         "Turnringe",
         "Sprossenwand und Deckenleiter",
@@ -589,7 +588,6 @@
         "Geführte Langhantel",
         "Kurzhanteln",
         "Kettlebell",
-        "SZ-Hantel",
         "Freie Wand",
         "GIBOARD · 1 Band",
         "Handtuch oder Stab",
@@ -647,12 +645,12 @@
             {
               "id": "UEB-000729",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000730",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000777",
@@ -754,7 +752,7 @@
             {
               "id": "UEB-000733",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000782",
@@ -806,7 +804,7 @@
             {
               "id": "UEB-000765",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000962",
@@ -863,12 +861,12 @@
             {
               "id": "UEB-000731",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000732",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000780",
@@ -977,7 +975,6 @@
         "Kurzhanteln",
         "GIBOARD · 1 Band",
         "MAXXUS 8.1",
-        "SZ-Hantel",
         "Bücher und Karten",
         "Kettlebell",
         "Turnringe",
@@ -989,7 +986,6 @@
         "Kurzhanteln",
         "GIBOARD · 1 Band",
         "Geführte Langhantel",
-        "SZ-Hantel",
         "Feste erhöhte Auflage",
         "Kettlebell",
         "Ohne Geräte",
@@ -1378,7 +1374,7 @@
             {
               "id": "UEB-000720",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000793",
@@ -1441,7 +1437,7 @@
             {
               "id": "UEB-000735",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000967",
@@ -1511,8 +1507,7 @@
         "Widerstandsbänder",
         "Hantelscheiben",
         "Kettlebell",
-        "Körpergewicht",
-        "SZ-Hantel"
+        "Körpergewicht"
       ],
       "geraete": [
         "Ohne Geräte",
@@ -1521,8 +1516,7 @@
         "Unterer Seilzug",
         "Widerstandsbänder",
         "Hantelscheiben",
-        "Kettlebell",
-        "SZ-Hantel"
+        "Kettlebell"
       ]
     },
     {
@@ -1775,12 +1769,12 @@
             {
               "id": "UEB-000219",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000058",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-001310",
@@ -1815,7 +1809,6 @@
       ],
       "geraete": [
         "Ohne Geräte",
-        "Stabile Liegefläche mit Kante",
         "Sprossenwand und Deckenleiter"
       ]
     },
@@ -2481,7 +2474,7 @@
             {
               "id": "UEB-000008",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000009",
@@ -2508,7 +2501,6 @@
         "GIBOARD · 1 Band",
         "Stabiler Trainingsball",
         "Gleittuch und glatter Boden",
-        "Belastbare Stützkante",
         "Turnringe",
         "Sprossenwand und Deckenleiter"
       ]
@@ -2998,22 +2990,22 @@
             {
               "id": "UEB-000675",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000676",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000712",
               "rolle": "Griff oder Stand",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000713",
               "rolle": "Griff oder Stand",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000827",
@@ -3189,7 +3181,7 @@
             {
               "id": "UEB-000688",
               "rolle": "Griff oder Stand",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000839",
@@ -3301,7 +3293,7 @@
             {
               "id": "UEB-000687",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000820",
@@ -3363,7 +3355,7 @@
             {
               "id": "UEB-000753",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000840",
@@ -3813,7 +3805,7 @@
             {
               "id": "UEB-000027",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000020",
@@ -4004,7 +3996,7 @@
             {
               "id": "UEB-000711",
               "rolle": "Griff oder Stand",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000764",
@@ -4073,7 +4065,7 @@
             {
               "id": "UEB-000664",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000668",
@@ -4103,7 +4095,7 @@
           ]
         }
       ],
-      "leitfassung": "UEB-000027",
+      "leitfassung": "UEB-001341",
       "register": [
         "Bücher und Karten",
         "MAXXUS 8.1",
@@ -4114,7 +4106,6 @@
         "Körpergewicht"
       ],
       "geraete": [
-        "Belastbare Stützkante",
         "Ohne Geräte",
         "Geführte Langhantel",
         "Oberer Seilzug",
@@ -4682,7 +4673,7 @@
             {
               "id": "UEB-000709",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000851",
@@ -4803,7 +4794,7 @@
             {
               "id": "UEB-000704",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000849",
@@ -6341,7 +6332,7 @@
             {
               "id": "UEB-000499",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             }
           ]
         }
@@ -6406,12 +6397,12 @@
             {
               "id": "UEB-000651",
               "rolle": "Grundform am Gerät",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000652",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-001104",
@@ -6503,7 +6494,6 @@
       "leitfassung": "UEB-000049",
       "register": [
         "Bücher und Karten",
-        "SZ-Hantel",
         "Sprossenwand und Deckenleiter",
         "Drehboard",
         "Widerstandsbänder",
@@ -6513,7 +6503,6 @@
       ],
       "geraete": [
         "Ohne Geräte",
-        "SZ-Hantel",
         "Sprossenwand und Deckenleiter",
         "MonkeyTail-Drehboard",
         "Widerstandsbänder",
@@ -7022,7 +7011,7 @@
             {
               "id": "UEB-000752",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-001028-A02",
@@ -7118,8 +7107,7 @@
         "Sprossenwand und Deckenleiter",
         "Dip-Barren",
         "Mobilität",
-        "Körpergewicht",
-        "SZ-Hantel"
+        "Körpergewicht"
       ],
       "geraete": [
         "Ohne Geräte",
@@ -7127,8 +7115,7 @@
         "Fester Klimmzugrahmen",
         "Turnringe",
         "Sprossenwand und Deckenleiter",
-        "GORNATION-Dip-Barren",
-        "SZ-Hantel"
+        "GORNATION-Dip-Barren"
       ]
     },
     {
@@ -7241,7 +7228,7 @@
             {
               "id": "UEB-001149",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             }
           ]
         }
@@ -7261,8 +7248,7 @@
         "Kurzhanteln",
         "SZ-Hantel",
         "Fester Klimmzugrahmen",
-        "Sprossenwand und Deckenleiter",
-        "Oberer Seilzug"
+        "Sprossenwand und Deckenleiter"
       ]
     },
     {
@@ -8350,22 +8336,22 @@
             {
               "id": "UEB-000736",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000737",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000738",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000739",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000957",
@@ -8407,7 +8393,7 @@
             {
               "id": "UEB-000761",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-000978",
@@ -9042,7 +9028,7 @@
             {
               "id": "UEB-001021-A01",
               "rolle": "Variante",
-              "liste": "Auswahl"
+              "liste": "Ausgeschlossen"
             },
             {
               "id": "UEB-001089",

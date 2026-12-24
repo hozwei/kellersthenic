@@ -98,7 +98,7 @@ export const STANDARDGERAETE = [
   { typ: 'tolymp', name: 'Reck einer Outdoor-Anlage', funktionen: ['reck'], lage: DRAUSSEN },
   { typ: 'sprossenwand', name: 'Sprossenwand', funktionen: ['sprossenwand', 'holzgriffe'], lage: DRINNEN },
   { typ: 'sprossenwand', name: 'Sprossenwand', funktionen: ['sprossenwand'], lage: DRAUSSEN },
-  { typ: 'ringe', name: 'Turnringe', funktionen: ['ringe'], lage: DRINNEN },
+  { typ: 'ringe', name: 'Turnringe', funktionen: ['ringe'], lage: UEBERALL },
   { typ: 'drehboard', name: 'Hangboard', funktionen: ['drehboard'], lage: DRINNEN },
   { typ: 'dipbarren', name: 'Dip-Barren', funktionen: ['dipbarren'], lage: UEBERALL },
   { typ: 'parallettes', name: 'Parallettes', funktionen: ['parallettes'], lage: UEBERALL },
@@ -106,12 +106,11 @@ export const STANDARDGERAETE = [
   { typ: 'rudergeraet', name: 'Rudergerät', funktionen: ['rudergeraet'], lage: DRINNEN },
   { typ: 'baender', name: 'Widerstandsbänder', funktionen: ['baender'], lage: UEBERALL },
   { typ: 'giboard', name: 'GIBOARD', funktionen: ['giboard'], lage: UEBERALL },
-  { typ: 'sprungbox', name: 'Sprungbox', funktionen: ['sprungbox'], lage: UEBERALL },
+  { typ: 'sprungbox', name: 'Sprungbox', funktionen: ['sprungbox'], lage: DRAUSSEN },
   { typ: 'gleitscheiben', name: 'Gleitscheiben', funktionen: ['gleitscheiben'], lage: UEBERALL },
   { typ: 'gymnastikstab', name: 'Gymnastikstab', funktionen: ['gymnastikstab'], lage: UEBERALL },
   { typ: 'wand', name: 'Freie Wand', funktionen: ['wand'], lage: UEBERALL },
-  { typ: 'stufe', name: 'Feste Stufe', funktionen: ['stufe'], lage: UEBERALL },
-  { typ: 'tisch', name: 'Stabile Kante oder Tisch', funktionen: ['tisch_kante'], lage: UEBERALL }
+  { typ: 'stufe', name: 'Feste Stufe', funktionen: ['stufe'], lage: UEBERALL }
 ]
 
 const STATION = {

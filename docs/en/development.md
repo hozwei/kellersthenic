@@ -78,7 +78,7 @@ Every route has a JSON schema for input and response and a permission in `config
 
 The catalog is in `katalog/Katalog.json`: a list of variants with a fixed ID (`UEB-000123`, or `UEB-000123-A01` for variants). A variant has, among other things, name, type, level, side, muscles (`primaer`, `sekundaer`, terms from `Begriffe.json`), environment (equipment, place status basement and garden), phases with movement, breathing and tempo, dos and don'ts, levels, safety filters and the fields of the technical review (`belastung`, `dosierung`, `sicherheit.einsatz`, `vergleichsgruppe`).
 
-- At start, the server imports the catalog. New and changed variants are taken over, admins' adjustments and hidden exercises stay; in case of overlap a conflict arises for the admin to resolve ([Administration](administration.md#catalog)).
+- At start, the server imports the catalog. New and changed variants are taken over, admins' adjustments and hidden exercises stay; in case of overlap a conflict arises for the admin to resolve ([Administration](administration.md#catalog)). It does not take over variants on the list `Ausgeschlossen` (excluded) or references to them; if they were already there, only their data for the history stays (`im_image` false).
 - Never reassign IDs: histories, templates and adjustments hang on the ID.
 - The coach automatically suggests only variants that have passed the review. A new variant without review fields counts as "not evaluated" and is preview only. The procedure is described in [How the exercises are reviewed](exercise-review.md).
 - New equipment: type and functions in `gemeinsam/coach/geraete.js` (`TYPEN`, `FUNKTIONEN`) and the mapping of the catalog's equipment values.
@@ -128,6 +128,7 @@ NODE_PATH=<folder>/node_modules ENGINE=webkit node werkzeuge/coachtest.cjs http:
 | `offlinetest`, `abgleichtest` | training without a network, sync between two devices |
 | `eigenetest`, `fortschritttest`, `lizenzentest` | custom exercises and export, progress and body data, licenses |
 | `atmungtest` | breathing cues of the 3D view |
+| `gestrichentest` | update that drops exercises: data created with an old version, afterwards no dropped exercise left in the app; starts both servers itself (call in the header of the file) |
 | `kontrasttest`, `rastertest` | contrast in light and dark mode per WCAG, grid and spacing |
 | `sicherheittest`, `verbindungtest` | account and sign-in, connections to other apps |
 

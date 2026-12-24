@@ -16,7 +16,7 @@ Kellersthenic ist eine Webapp für das Training mit den Geräten, die du zuhause
 - **Vorschlag für heute:** Der Coach richtet sich nach deinen Zielen, Geräten und Terminen und nach dem, was du zuletzt geschafft hast. Er begründet seine Wahl; mehr Gewicht oder Wiederholungen sind immer ein Angebot.
 - **Einheit Schritt für Schritt:** ein Satz nach dem anderen, Pause mit Uhr, Halteübungen mit Signal. Übungen lassen sich tauschen, auslassen und verschieben.
 - **Unterziele:** Nimm dir neben dem Hauptziel etwas Bestimmtes vor, zum Beispiel zehn Klimmzüge am Stück oder eine Human Flag, und der Coach übt die Schritte dorthin mit dir.
-- **Katalog mit über 1.200 Ausführungen,** gefiltert nach deinen Geräten. Jede hat eine Anleitung und eine fachliche Prüfung mit Belegen, Dosierung und Sicherheitshinweisen.
+- **Katalog mit über 1.100 Ausführungen,** gefiltert nach deinen Geräten. Jede hat eine Anleitung und eine fachliche Prüfung mit Belegen, Dosierung und Sicherheitshinweisen.
 - **3D-Ansicht** für 370 Übungen, mit den Geräten im gleichen Maßstab, Atemhinweisen und den beteiligten Muskeln.
 - **Bouldern und andere Aktivitäten:** Du trägst sie ein, der Coach hält davor und danach frei, was du brauchst.
 - **Eigene Einheiten, eigene Übungen** und **Grifftraining** mit Timer und Signaltönen.

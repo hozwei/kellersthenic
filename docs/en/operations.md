@@ -75,7 +75,7 @@ docker compose cp sicherung-….dump kellersthenic:/sicherung/   # the service m
 
 3. On start, the container backs up the database (`vor-update-…`), migrates it and imports the new exercise catalog. The log shows the steps.
 
-What an update does with the catalog: new and changed exercises are added. Exercises that an admin hid or adjusted keep that admin's changes. If an adjusted exercise has also changed in the update, the app shows the admin both versions to choose from ([Administration](administration.md#catalog)). An update never touches custom exercises.
+What an update does with the catalog: new and changed exercises are added, dropped ones disappear from the app. What was trained with them is kept. Exercises that an admin hid or adjusted keep that admin's changes. If an adjusted exercise has also changed in the update, the app shows the admin both versions to choose from ([Administration](administration.md#catalog)). An update never touches custom exercises.
 
 The database (`postgres:18-alpine`) updates itself with `docker compose pull` within major version 18. A change of major version (e.g. to 19) is announced by the project in the release notes together with instructions; until then the Compose file stays on 18. Version 18 receives bug and security fixes until November 2030.
 

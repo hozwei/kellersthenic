@@ -745,12 +745,14 @@ function entscheideFuer(e) {
   // Prüfung vor dem Start (08: „vor dem Start aktuellen Stand nochmals abgleichen“): sind die geplanten Ausführungen noch geeignet?
   // pruefung: automatisch geeignet ja/nein (wie beim Vorschlag). eignung: je Ausführung der Grund (Paket A, „Heute verwenden“):
   // sperrt bei Sicherheitsgründen (Gerät, Prüfung, Beschwerden, Erholung, Bouldertag, Termin), sonst nur Hinweise für eine
-  // ausdrückliche Wahl (ungeprüft, Auflage, ausgeblendet, nicht automatisch wählbar). Unbekannte Kennung: nur Hinweis.
+  // ausdrückliche Wahl (ungeprüft, Auflage, ausgeblendet, nicht automatisch wählbar). Eine Übung, die es im Katalog nicht mehr gibt, sperrt;
+  // die unbekannte Kennung einer eigenen (eben angelegt, noch nicht bewertet) ist nur ein Hinweis.
   if (e.pruefen) {
     const ok = new Set(geeignet.map(u => u.id))
     const eignung = {}
     for (const id of e.pruefen) {
       const u = katalog.get(id)
+      if (u ? u.entfallen : /^UEB-/.test(id)) { eignung[id] = { sperrt: true, grund: grund('einheiten.eignung.entfallen'), hinweise: [] }; continue }
       if (!u) { eignung[id] = { sperrt: false, grund: null, hinweise: [grund('einheiten.eignung.unbekannt')] }; continue }
       const hinweise = []
       if (u.waehlbar === false) hinweise.push(grund('einheiten.eignung.nicht_waehlbar'))

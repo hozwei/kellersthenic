@@ -200,7 +200,7 @@ export function Uebung({ id, ich }) {
   useEffect(() => { setPhase(null); setBlatt(null) }, [id])
   const zurueck = history.state?.von || 'uebungen', zu = () => setBlatt(null)
   if (!d) return <Seite titel={t('uebung.details')} zurueck={zurueck}><Buehne><h1 class="ansage">{t(fehler && !ohneServer(fehler) ? 'uebung.fehlt' : 'uebung.details')}</h1></Buehne><div class="weiteres">
-    {fehler ? <><Hinweis art={ohneServer(fehler) ? 'netz' : 'fehler'}>{ohneServer(fehler) ? t('uebung.nicht_da') : fehler.message}</Hinweis><p><button type="button" class="nebenknopf" onClick={neu}>{t('allgemein.nochmal')}</button></p></> : <p class="laden">{t('allgemein.laedt')}</p>}</div></Seite>
+    {fehler?.status === 404 ? <p><a class="nebenknopf" href="#uebungen">{t('uebung.andere_suchen')}</a></p> : fehler ? <><Hinweis art={ohneServer(fehler) ? 'netz' : 'fehler'}>{ohneServer(fehler) ? t('uebung.nicht_da') : fehler.message}</Hinweis><p><button type="button" class="nebenknopf" onClick={neu}>{t('allgemein.nochmal')}</button></p></> : <p class="laden">{t('allgemein.laedt')}</p>}</div></Seite>
   const u = d.uebung, uid = u.id ?? id, name = u.name, muskel = (l) => (l || []).map(m => b?.muskeln[m] || m).join(', ')
   // Der Ablauf folgt der Animation nur, wenn sie die Phasen genau dieser Ausführung zeigt (Atmung derselben Katalog-ID).
   const folgt = !!d.animation && d.animation.atmung === uid

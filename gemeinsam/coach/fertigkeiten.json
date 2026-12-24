@@ -21,7 +21,6 @@
   "CP-PU": {"anbieter": "Calisthenics Progressions", "titel": "How to Do a Pull-Up: 4 Steps to Your First Rep", "url": "https://calisthenicsprogressions.com/guides/how-to-do-a-pull-up", "abgerufen": "2026-12-23"},
   "CP-SH": {"anbieter": "Calisthenics Progressions", "titel": "Shrimp squat progression: from the Bulgarian split squat to the full shrimp, one number at a time", "url": "https://calisthenicsprogressions.com/guides/shrimp-squat", "abgerufen": "2026-12-23"},
   "CX-DF": {"anbieter": "Calisthenics eXperience", "titel": "Dragon Flag Progression: 3 Stages With a Test for Each", "url": "https://www.calisthenicsexperience.com/en/blog/dragon-flag-progression-anti-extension-core", "abgerufen": "2026-12-23"},
-  "DR-MU": {"anbieter": "DIE RINGE", "titel": "How To Muscle Up: Your Guide to Ring and Bar Muscle-Ups", "url": "https://dieringe.com/blog/how-to-muscle-up", "abgerufen": "2026-12-23"},
   "FV-BL": {"anbieter": "Fitness Volt", "titel": "Back Lever: Progression, Muscles Worked and How to Do It", "url": "https://fitnessvolt.com/back-lever-guide/", "abgerufen": "2026-12-23"},
   "FV-FL": {"anbieter": "Fitness Volt", "titel": "Front Lever: Progression, How to Do It and Muscles Worked", "url": "https://fitnessvolt.com/front-lever-guide/", "abgerufen": "2026-12-23"},
   "FV-HF": {"anbieter": "Fitness Volt", "titel": "Human Flag Progression: Steps, Pass Marks and How to Learn It", "url": "https://fitnessvolt.com/calisthenics/human-flag/", "abgerufen": "2026-12-23"},
@@ -32,7 +31,6 @@
   "FV-OA": {"anbieter": "Fitness Volt", "titel": "One-Arm Pull-Up: Progression, Assisted Variations and How to Do It", "url": "https://fitnessvolt.com/one-arm-pull-up/", "abgerufen": "2026-12-23"},
   "FV-PL": {"anbieter": "Fitness Volt", "titel": "Planche Progression: Steps, Pass Marks and How Long It Takes", "url": "https://fitnessvolt.com/calisthenics/planche/", "abgerufen": "2026-12-23"},
   "FV-PS": {"anbieter": "Fitness Volt", "titel": "Pistol Squat: How to Do It, Progression and Muscles Worked", "url": "https://fitnessvolt.com/pistol-squat/", "abgerufen": "2026-12-23"},
-  "GMB-MU": {"anbieter": "GMB Fitness", "titel": "How To Do A Strict Rings Muscle-Up", "url": "https://gmb.io/muscle-up/", "abgerufen": "2026-12-23"},
   "GMB-PU": {"anbieter": "GMB Fitness", "titel": "How To Build Up To Pull-Ups: A 3-Step Bodyweight Progression", "url": "https://gmb.io/pull-ups/", "abgerufen": "2026-12-23"},
   "HTC-DF": {"anbieter": "How to Calisthenics", "titel": "Dragon flag: tutorial and progression steps", "url": "https://howtocalisthenics.com/en/exercises/skill/dragon-flag/", "abgerufen": "2026-12-23"},
   "PT-LS": {"anbieter": "PlayThenics", "titel": "L-Sit Progression: From Tuck to V-Sit, With Hold Standards", "url": "https://playthenics.com/blog/l-sit-progression", "abgerufen": "2026-12-23"}
@@ -135,24 +133,6 @@
     {"id": "haltung", "ab": {"zug": 2, "druck": 4}, "schritte": [
       {"uebungen": ["UEB-001118"], "kriterium": {"wiederholungen": 3}, "form": {"UEB-001118": [3, "ganzer_ablauf"]}, "quelle": ["FV-MU"], "beleg": "Pass: 3 clean low-bar transitions, feet on the floor; Pass: 3 clean jumping bar muscle-ups"},
       {"uebungen": ["UEB-001090"], "kriterium": {"wiederholungen": 4}, "form": {"UEB-001090": [2, "ganzer_ablauf"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 2–4"}]}],
-   "ziel_stufen": []},
-  {"id": "muscle_up_ringe", "uebung": "UEB-001021-A01", "zielwert": {"wiederholungen": 1, "quelle": ["CP-MU"]}, "form": [3, "ohne_schwung"], "begleitung": true,
-   "straenge": [
-    {"id": "griff", "schritte": [
-      {"uebungen": ["UEB-001125"], "kriterium": {"dauer_s": 15}, "form": {"UEB-001125": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 10–15 s"},
-      {"uebungen": ["UEB-001125-A01"], "kriterium": {"wiederholungen": 10}, "quelle": ["DR-MU", "KATALOG"], "beleg": "False Grip Rows 1 × 5–10; Katalog: normale Stufe 6–10"},
-      {"uebungen": ["UEB-001125-A03"], "kriterium": {"wiederholungen": 6}, "form": {"UEB-001125-A03": [3, "frei"]}, "quelle": ["KATALOG"], "beleg": "oberes Ende der normalen Stufe 3–6"}]},
-    {"id": "zug", "schritte": [
-      {"uebungen": ["UEB-001002", "UEB-000864", "UEB-000042"], "kriterium": {"wiederholungen": 8}, "quelle": ["CP-PU"], "beleg": "inverted rows in sets of 8 or more"},
-      {"uebungen": ["UEB-000343"], "kriterium": {"wiederholungen": 6, "saetze": 2}, "form": {"UEB-000343": [3, "ganzer_weg"]}, "quelle": ["KATALOG"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 3–6; die Fundstelle verlangt mehr: 3 sets of 8 controlled negatives, each lowering at least 3 seconds"},
-      {"uebungen": ["UEB-001008", "UEB-000043", "UEB-000336"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001008": [3, "frei"], "UEB-000043": [3, "frei"], "UEB-000336": [3, "frei"]}, "quelle": ["GMB-MU", "DR-MU"], "beleg": "5 snappy full range of motion pull-ups; at least 5 clean reps with full arm extension"}]},
-    {"id": "druck", "schritte": [
-      {"uebungen": ["UEB-001013"], "kriterium": {"dauer_s": 30}, "form": {"UEB-001013": [3, "frei"]}, "quelle": ["CP-MU", "KATALOG"], "beleg": "Dip negative: start it when support hold 30 s; Katalog: normale Stufe 10–15 s"},
-      {"uebungen": ["UEB-000028", "UEB-001070"], "kriterium": {"wiederholungen": 10}, "form": {"UEB-000028": [3, "frei"], "UEB-001070": [2, "frei"]}, "quelle": ["CP-MU"], "beleg": "On the dip side, aim for a dip set of 10"},
-      {"uebungen": ["UEB-001014"], "kriterium": {"wiederholungen": 5}, "form": {"UEB-001014": [4, "frei"]}, "quelle": ["GMB-MU", "DR-MU"], "beleg": "5 good full range of motion dips; at least 5 clean reps"}]},
-    {"id": "haltung", "ab": {"griff": 1, "zug": 3, "druck": 3}, "schritte": [
-      {"uebungen": ["UEB-001021"], "kriterium": {"wiederholungen": 4}, "form": {"UEB-001021": [3, "ganzer_ablauf"]}, "quelle": ["KATALOG", "DR-MU"], "beleg": "oberes Ende der normalen Stufe 2–4; Assisted Muscle Ups 2-3 × 2-5"},
-      {"uebungen": ["UEB-001021-A02"], "kriterium": {"wiederholungen": 3, "saetze": 2}, "form": {"UEB-001021-A02": [3, "frei"]}, "quelle": ["KATALOG", "CP-MU", "DR-MU"], "beleg": "alle Sätze am oberen Ende der normalen Stufe 2–3; 3 to 5 sets of 1 to 3, capped at 10 negative reps per session; Negative Muscle Ups 2-3 × 2-5"}]}],
    "ziel_stufen": []},
   {"id": "dragon_flag", "uebung": "UEB-000106", "zielwert": {"wiederholungen": 1, "quelle": ["CX-DF"]},
    "straenge": [

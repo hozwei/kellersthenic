@@ -46,7 +46,7 @@ Der Übungskatalog kommt mit dem Image. Unter **Katalog** stehen sein Stand und 
 - **Übungen anpassen:** einzelne Felder ändern (z. B. Hinweise an die eigenen Geräte anpassen). Gespeichert wird nur, was sich ändert, zusammen mit dem Stand, auf dem die Anpassung beruht.
 - **Konflikte lösen:** Ändert ein Update eine Übung, die angepasst ist, zeigt die App beide Fassungen. Der Admin wählt **Meine Anpassung behalten** oder **Neue Fassung übernehmen**.
 
-Ein Update übernimmt neue und geänderte Übungen; Ausblendungen und Anpassungen bleiben ([Betrieb](betrieb.md#update)). Übungen, die im neuen Katalog fehlen, bleiben in alten Einheiten lesbar.
+Ein Update übernimmt neue und geänderte Übungen; Ausblendungen und Anpassungen bleiben ([Betrieb](betrieb.md#update)). Streicht der neue Katalog eine Übung, verschwindet sie aus der App: aus Liste, Suche, Auswahl und Coach, auch ohne Netz. In alten Einheiten bleibt sie mit Namen und Werten lesbar. Eigene Einheiten markieren ihren Block und starten ohne ihn.
 
 ## Eingereichte Übungen
 

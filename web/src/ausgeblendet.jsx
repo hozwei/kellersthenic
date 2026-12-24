@@ -2,20 +2,20 @@
 import { useMemo } from 'preact/hooks'
 import { t } from './sprache.js'
 import { uebersichtLesen } from './offline.js'
-import { useWert } from './bestand.js'
+import { gibtEs, useKatalog, useWert } from './bestand.js'
 import { Buehne, Seite, melden } from './seite.jsx'
 import { anzahl } from './worte.js'
 import { ausblendenSetzen, useAusgeblendet } from './zustand.js'
 
 /** Seite #ausgeblendet. */
 export function Ausgeblendet() {
-  const menge = useAusgeblendet(), u = useWert(uebersichtLesen), titel = t('einheiten.ausgeblendet.titel')
+  const menge = useAusgeblendet(), u = useWert(uebersichtLesen), katalog = useKatalog(), titel = t('einheiten.ausgeblendet.titel')
   const namen = useMemo(() => {
     const m = new Map()
     for (const x of u?.uebungen || []) { m.set(x.id, x.name); if (x.grund_id && x.grunduebung && !m.has(x.grund_id)) m.set(x.grund_id, x.grunduebung) }
     return m
   }, [u])
-  const liste = [...menge].sort((a, b) => (namen.get(a) || a).localeCompare(namen.get(b) || b, 'de'))
+  const liste = [...menge].filter(id => gibtEs(katalog, id)).sort((a, b) => (namen.get(a) || a).localeCompare(namen.get(b) || b, 'de'))
   const einblenden = async (id) => { await ausblendenSetzen(id, false); melden(t('einheiten.ausgeblendet.wieder', { name: namen.get(id) || id }), () => ausblendenSetzen(id, true)) }
   return <Seite titel={titel} zurueck="mehr">
     <Buehne><h1 class="ansage">{liste.length ? anzahl('einheiten.ausgeblendet.zahl', liste.length) : t('einheiten.ausgeblendet.leer')}</h1><p class="leise buehne-text">{t(liste.length ? 'einheiten.ausgeblendet.text' : 'einheiten.ausgeblendet.leer_text')}</p></Buehne>

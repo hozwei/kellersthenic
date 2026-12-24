@@ -26,7 +26,7 @@ function testkatalog() {
       { muskeln: { primaer: ['bizeps'], sekundaer: [], stabilisierend: [] } }),
     eintrag('UEB-000003', 'Latzug', { geraet: 'maxxus_81', keller: 'Aufbau prüfen', garten: 'Nicht vorgesehen', kraftstation: { station: 'Oberer Seilzug' }, bank: { stufe: 0 } },
       { muskeln: { primaer: ['latissimus'], sekundaer: ['bizeps'], stabilisierend: [] } }),
-    eintrag('UEB-000004', 'Dopplung', { geraet: 'none' }, { ordnung: { grund_id: 'GRU-001', liste: 'Ausgeschlossen', reihenfolge: 4 } }),
+    eintrag('UEB-000004', 'Zwei Bänder', { geraet: 'none' }, { ordnung: { grund_id: 'GRU-001', liste: 'Zwei Bänder', reihenfolge: 4 } }),
     eintrag('UEB-000005', 'Fehlt im Keller', { geraet: 'kurzhanteln', keller: 'Gerät fehlt' }),
     eintrag('UEB-000006', 'Boxsprung', { geraet: 'box', keller: 'Gerät fehlt', garten: 'Nicht vorgesehen', ort_moeglich: ['drinnen'] })
   ]
@@ -291,7 +291,7 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   const r = await importieren(u.pool, echt)
   const dauer = Date.now() - start
   assert.equal(r.unveraendert, false)
-  assert.ok(r.neu > 1300, `${r.neu} Ausführungen`)
+  assert.ok(r.neu > 1100, `${r.neu} Ausführungen`)
   assert.equal((await importieren(u.pool, echt)).unveraendert, true)
   const { rows: [z] } = await u.pool.query(`SELECT count(*)::int AS n, count(*) FILTER (WHERE daten->'ordnung'->>'liste' = 'Auswahl')::int AS auswahl FROM katalog_uebung`)
   assert.equal(z.n, r.neu)
@@ -300,8 +300,8 @@ test('Import des echten Katalogs', { skip: !existsSync(echt + 'Katalog.json') &&
   assert.deepEqual(offen.map(x => x.id), [], 'jede Ausführung der Auswahl hat eine Gerätezuordnung')
   // Schritt 3e: die Übersicht im Speicher trägt die geprüften Felder (gleiche Merkmale wie aus der ganzen Ausführung)
   const auswahl = zeilen.filter(x => x.liste === 'Auswahl')
-  assert.equal(auswahl.filter(x => x.coach.geprueft && x.coach.dosierung).length, 1153)
-  assert.equal(auswahl.filter(x => x.coach.pruefung === 'NICHT_FREIGEGEBEN').length, 60)
+  assert.equal(auswahl.filter(x => x.coach.geprueft && x.coach.dosierung).length, 1113)
+  assert.equal(auswahl.filter(x => x.coach.pruefung === 'NICHT_FREIGEGEBEN').length, 58)
   const { rows: [voll] } = await u.pool.query(`SELECT daten FROM katalog_uebung WHERE id = 'UEB-001060'`)
   assert.deepEqual(zeilen.find(x => x.id === 'UEB-001060').coach, { ...coachMerkmale(voll.daten), leichter: zeilen.find(x => x.id === 'UEB-001060').coach.leichter })
   assert.equal(Object.keys(u.app.katalogBestand.auflagen).length, 8, 'Texte der sieben Auflagen aus dem Katalog und der Fixpunkt')

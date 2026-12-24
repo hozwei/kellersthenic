@@ -17,6 +17,8 @@ import { suchrang } from '../../gemeinsam/suche.js'
 const Laedt = ({ titel }) => <Seite titel={titel} bereich="profil" zurueck="ziele"><p class="laden" role="status">{t('allgemein.laedt')}</p></Seite>
 /** „4 von 10 Schritten“; ohne eigenen Weg und Schritte davor der beste Satz. */
 export const wegText = (w) => (!w ? '' : w.gesamt > 1 ? t('unterziel.schritte', { n: w.geschafft, von: w.gesamt }) : bisherText(w.ziel.kriterium, w.ziel.best) || t(w.ziel.kriterium.last_kg != null ? 'unterziel.nicht_mit_kg' : 'unterziel.nicht_begonnen'))
+/** Stand in einer Zeile; wege[id] ist null, wenn es die Übung im Katalog nicht mehr gibt. */
+const standText = (wege, id) => (wege && wege[id] === null ? t('unterziel.uebung_weg') : wegText(wege?.[id]))
 const wegAnteil = (w) => (!w ? 0 : w.gesamt > 1 ? w.geschafft / w.gesamt : Math.min(.95, (w.ziel.best?.satz || 0) / (w.ziel.kriterium.wiederholungen ?? w.ziel.kriterium.dauer_s)))
 /** Was nach dem Abhaken, Aktivieren oder Anlegen im Streifen steht. */
 const danach = (text, r) => melden(text + (r.neu ? ' ' + t('unterziel.plan_neu') : ''), r.zurueck)
@@ -34,7 +36,7 @@ export function UnterzielBuehne({ u, weg }) {
     <h1 class="frage">{t('unterziel.deins')}</h1>
     <div class="berg-kopf"><p class={ansage(name)}><a href={'#ziele/u-' + u.id}>{name}</a></p>
       <button type="button" class="nebenknopf" data-geschafft aria-busy={laeuft || undefined} aria-label={t('unterziel.geschafft_was', { name })} onClick={() => tun(() => abhakenMelden(u))}><Symbol name="haken" />{t('unterziel.geschafft')}</button></div>
-    <p class="leise buehne-fuss">{da ? t('unterziel.da', { was: markeText(weg.ziel.kriterium) }) + zaehltSo(weg.ziel) : wegText(weg)}</p>
+    <p class="leise buehne-fuss">{da ? t('unterziel.da', { was: markeText(weg.ziel.kriterium) }) + zaehltSo(weg.ziel) : weg === null ? t('unterziel.uebung_fehlt') : wegText(weg)}</p>
     <a class="berg-link" href={'#ziele/u-' + u.id} aria-label={t('unterziel.weg_zu', { name })}><Berg straenge={weg?.straenge || []} klasse="berg-kurz" /></a>
   </Buehne>
 }
@@ -43,7 +45,7 @@ export function NaechsteGipfel({ uz, wege }) {
   const liste = uz.offen.filter(u => u.id !== uz.aktiv?.id)
   if (!liste.length) return null
   return <Abschnitt titel={t(uz.aktiv ? 'unterziel.naechste' : 'unterziel.ruhende')} unter={t(uz.aktiv ? 'unterziel.naechste_text' : 'unterziel.ruhende_text', { n: uz.offen.length, max: UNTERZIELE_MAX })} data-naechste-gipfel>
-    <ul class="posten">{liste.map(u => <Posten key={u.id} href={'#ziele/u-' + u.id} vorn={<BergKlein anteil={wegAnteil(wege?.[u.id])} />} titel={unterzielName(u)} zusatz={fest(wegText(wege?.[u.id])) || null} data-unterziel={u.id} />)}</ul></Abschnitt>
+    <ul class="posten">{liste.map(u => <Posten key={u.id} href={'#ziele/u-' + u.id} vorn={<BergKlein anteil={wegAnteil(wege?.[u.id])} />} titel={unterzielName(u)} zusatz={fest(standText(wege, u.id)) || null} data-unterziel={u.id} />)}</ul></Abschnitt>
 }
 /** Eine Zeile zum aktiven Unterziel für „Heute“. */
 export function UnterzielZeile() {
@@ -51,8 +53,8 @@ export function UnterzielZeile() {
   return aktiv ? <AktiveZeile u={aktiv} /> : null // Den Weg rechnet nur, wer ein Unterziel hat
 }
 function AktiveZeile({ u }) {
-  const w = useWege()?.wege?.[u.id]
-  return <ul class="posten"><Posten href={'#ziele/u-' + u.id} vorn={<BergKlein anteil={wegAnteil(w)} />} titel={unterzielName(u)} zusatz={fest(wegText(w)) || null} data-unterziel-zeile /></ul>
+  const wege = useWege()?.wege, w = wege?.[u.id]
+  return <ul class="posten"><Posten href={'#ziele/u-' + u.id} vorn={<BergKlein anteil={wegAnteil(w)} />} titel={unterzielName(u)} zusatz={fest(standText(wege, u.id)) || null} data-unterziel-zeile /></ul>
 }
 
 /** Nach der Einheit: ein erreichter Zielwert zum Abhaken (das tut die Person), sonst ein geschaffter Schritt des Wegs. */
@@ -156,7 +158,8 @@ function WegSchritt({ x, i, strang, weg, uz, ich, texte }) {
 }
 export function UnterzielWeg({ id, ich }) {
   const uz = useUnterziele(), d = useWege(), texte = useWert(begriffeLesen)?.auflagen, [wahl, setWahl] = useState(null), [blatt, setBlatt] = useState(false), [tun, laeuft] = useEinmal()
-  const u = uz?.liste.find(x => x.id === id), w = d?.wege?.[id], straenge = w?.straenge || []
+  // Ohne Weg trotz Katalog: Die Übung gibt es darin nicht mehr.
+  const u = uz?.liste.find(x => x.id === id), w = d?.wege?.[id], straenge = w?.straenge || [], entfallen = !!d?.wege && !w
   // Offen ist zuerst der Strang, an dem es gerade weitergeht. Er bleibt danach stehen, auch wenn ein Haken ihn fertig macht.
   const s = straenge.find(x => x.id === wahl) || straenge.find(x => x.offen && !x.fertig && x.jetzt >= 0 && x.schritte[x.jetzt].geht) || straenge[0], sId = s?.id
   useEffect(() => { if (sId) setWahl(sId) }, [sId])
@@ -172,20 +175,20 @@ export function UnterzielWeg({ id, ich }) {
   const entfernen = async () => { if (!await fragen({ titel: t('unterziel.entfernen_frage', { name }), text: t('unterziel.entfernen_text'), ja: t('ziele.loeschen'), gefahr: true })) return; const p = unterzielEntfernen(id); location.hash = '#ziele'; const r = await p; danach(t('unterziel.entfernt'), r) }
   return <Seite titel={name} bereich="profil" zurueck="ziele">
     <Buehne klasse="buehne-berg"><h1 class="ansage ansage-lang">{titel}</h1>
-      <p class="leise buehne-fuss">{geschafft ? t('unterziel.am', { datum: datumJahr(u.geschafft_am) }) : da ? t('unterziel.da', { was: markeText(w.ziel.kriterium) }) + zaehltSo(w.ziel) : aktiv ? t('unterziel.aktiv_text') : t('unterziel.ruht_text')}</p>
+      <p class="leise buehne-fuss">{geschafft ? t('unterziel.am', { datum: datumJahr(u.geschafft_am) }) : da ? t('unterziel.da', { was: markeText(w.ziel.kriterium) }) + zaehltSo(w.ziel) : entfallen ? t('unterziel.uebung_fehlt') : aktiv ? t('unterziel.aktiv_text') : t('unterziel.ruht_text')}</p>
       <Berg straenge={straenge} gewaehlt={straenge.length > 1 ? s?.id : null} fertig={geschafft} waehlen={straenge.length > 1 ? setWahl : undefined} /></Buehne>
     {(geschafft || !aktiv || reif) && <div class="daumen">{voll && <Hinweis>{t('unterziel.voll', { max: UNTERZIELE_MAX })}</Hinweis>}{geschafft ? <button type="button" class="hauptknopf" data-doch-weiter aria-disabled={voll || undefined} aria-busy={laeuft || undefined} onClick={() => !voll && dann(async () => danach(t('unterziel.wieder_da'), await unterzielDoch(id)))}>{t('unterziel.doch_weiter')}</button>
       : aktiv ? <button type="button" class="hauptknopf" data-geschafft aria-busy={laeuft || undefined} onClick={() => dann(() => abhakenMelden(u))}><Symbol name="haken" />{t('unterziel.geschafft')}</button>
         : <button type="button" class="hauptknopf" data-aktivieren aria-busy={laeuft || undefined} onClick={() => dann(async () => danach(t('unterziel.aktiviert', { name }), await unterzielAktiv(id)))}>{t('unterziel.aktivieren')}</button>}</div>}
     <div class="weiteres">
-      {!w && <Hinweis>{t(d?.wege ? 'unterziel.uebung_fehlt' : 'training.katalog_fehlt')}</Hinweis>}
+      {!w && !entfallen && <Hinweis>{t('training.katalog_fehlt')}</Hinweis>}
       {s && <>{straenge.length > 1 && <Wahl name="strang" legende={t('unterziel.straenge')} werte={straenge.map(x => [x.id, t('unterziel.strang.' + x.id)])} wert={s.id} setzen={setWahl} />}
         <Abschnitt titel={straenge.length > 1 ? t('unterziel.strang_titel.' + s.id) : null} unter={straenge.length > 1 ? (s.offen ? null : t('unterziel.strang_spaeter')) : null} data-strang={s.id}>
           <ol class="route">{s.schritte.map((x, i) => <WegSchritt key={x.id} x={x} i={i} strang={s} weg={w} uz={u} ich={ich} texte={texte} />)}</ol></Abschnitt>
         {w.fertigkeit && <p class="leise klein">{t('unterziel.regel')}</p>}
         {(FERTIGKEITEN.find(x => x.id === w.fertigkeit)?.hinweise || []).map(h => <Hinweis key={h}>{t('unterziel.hinweis.' + h)}{h === 'handgelenke' && <> <a href={'#uebung/' + HANDGELENKE}>{t('unterziel.hinweis.zur_uebung')}</a></>}</Hinweis>)}</>}
       <ul class="posten">
-        {!geschafft && <Posten tun={() => setBlatt(true)} titel={t('unterziel.zielwert')} angabe={w && fest(markeText(w.ziel.kriterium))} data-zielwert />}
+        {!geschafft && !entfallen && <Posten tun={() => setBlatt(true)} titel={t('unterziel.zielwert')} angabe={w && fest(markeText(w.ziel.kriterium))} data-zielwert />}
         {!geschafft && !(aktiv && reif) && <Posten tun={() => dann(() => abhakenMelden(u))} titel={t('unterziel.schon_geschafft')} vorn={<Symbol name="haken" />} symbol={null} data-abhaken />}
         {!geschafft && platz > 0 && <Posten tun={() => tun(() => unterzielVor(id))} titel={t('ziele.vor')} zusatz={t('unterziel.platz', { n: platz + 1, von: uz.offen.length })} symbol="hoch" data-vor />}
         {!geschafft && aktiv && <Posten tun={() => dann(async () => danach(t('unterziel.ruht'), await unterzielAktiv(null)))} titel={t('unterziel.ruhen')} zusatz={t('unterziel.ruhen_text')} symbol={null} data-ruhen />}

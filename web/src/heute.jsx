@@ -11,7 +11,7 @@ import { Anfangen } from './vorschlaege.jsx'
 import { Koerperbereiche } from './auswertung.jsx'
 import { alle, metaLesen, speichern, uuid7 } from './speicher.js'
 import { indexLesen, vorbereiten } from './offline.js'
-import { useKatalog, useWert, useZeilen } from './bestand.js'
+import { gibtEs, useKatalog, useWert, useZeilen } from './bestand.js'
 import { useBegriffe } from './uebungsdaten.js'
 import { beschwerdenGeklaert, heuteAendern, heuteStand, useAlltag, useWunschstand, zustandSchreiben } from './zustand.js'
 import { minutenLesen, minutenMerken } from './tagespruefung.js'
@@ -48,7 +48,7 @@ function useBestandDa() {
 
 export function Heute({ ich, teil }) {
   const entscheidungen = useZeilen('entscheidung'), einheiten = useZeilen('einheit'), ziele = useZeilen('ziel'), alltag = useAlltag()
-  const ix = useWert(indexLesen), da = useBestandDa()
+  const ix = useWert(indexLesen), da = useBestandDa(), katalog = useKatalog()
   const geladen = entscheidungen && einheiten && ziele && alltag
   const [anfrageLaeuft, setAnfrageLaeuft] = useState(false)
   const [fehler, setFehler] = useState(null)
@@ -73,7 +73,9 @@ export function Heute({ ich, teil }) {
   const laufend = geladen ? einheiten.filter(laeuftNoch).sort((a, b) => (a.daten.begonnen_am < b.daten.begonnen_am ? 1 : -1))[0] : null
   // Nur die neueste Entscheidung von heute zählt; ist aus ihr eine Einheit geworden, gibt es keinen offenen Vorschlag (auch nach deren Löschen).
   const neueste = geladen ? entscheidungen.filter(x => HEUTE_ARTEN.includes(x.daten.art) && tagVon(x.daten.zeit) === heute).sort((a, b) => (a.daten.zeit < b.daten.zeit ? 1 : -1))[0] : null
-  const offen = neueste && !neueste.daten.einheit_id && !neueste.daten.zurueckgezogen_am && !abgelaufen(neueste) && teil !== 'neu' ? neueste : null
+  // Ein Vorschlag von vor einem Update kann eine Übung enthalten, die es im Katalog nicht mehr gibt: Er gilt dann nicht mehr.
+  const gilt = (x) => (x.daten.daten?.einheit?.uebungen || []).every(b => gibtEs(katalog, b.uebung_id))
+  const offen = neueste && !neueste.daten.einheit_id && !neueste.daten.zurueckgezogen_am && !abgelaufen(neueste) && gilt(neueste) && teil !== 'neu' ? neueste : null
   // Auf einem leeren Gerät erst wissen, ob auch das Konto leer ist (da), dann der Einstieg
   const schritt = geladen ? einstiegSchritt({ ich, teil, ziele, einheiten, entscheidungen }) : 0, wartet = !geladen || (schritt > 0 && !da)
   const ansicht = wartet ? 'laden' : schritt ? 'einstieg' + schritt : laufend ? 'laufend' : alltag.z.beschwerden_ab ? 'beschwerden' : alltag.heute.beschwerden ? 'stopp' : alltag.heute.frei ? 'frei' : offen ? 'vorschlag:' + offen.id + offen.daten.zeit : 'eingabe'

@@ -2,7 +2,7 @@
 // Wiedereinstieg. Jede Zeile öffnet ein Blatt mit einer Aufgabe; Formulare stehen nicht offen auf der Seite.
 import { useEffect, useState } from 'preact/hooks'
 import { t } from './sprache.js'
-import { useKatalog, useVerlauf, useWert, useZeilen } from './bestand.js'
+import { gibtEs, useKatalog, useVerlauf, useWert, useZeilen } from './bestand.js'
 import { aendern, speichern, uuid7 } from './speicher.js'
 import { begriffeLesen } from './offline.js'
 import { auflagenBestaetigen, lokalPlanen, rangSetzen } from './coach-plan.js'
@@ -114,10 +114,11 @@ function Zieluebung({ id, ich }) {
   /** Die Zielübung aus diesem Ziel lösen und als Unterziel weiterführen: Dort hat sie einen Zielwert und lässt sich abhaken. */
   const umziehen = () => tun(async () => { if (voll || !katalog?.get(uebung)) return melden(t(voll ? 'unterziel.voll' : 'training.katalog_fehlt', { max: UNTERZIELE_MAX })); const r = await unterzielAnlegen({ uebung_id: uebung, name: w?.name || uebung, ...zielwertFuer(katalog.get(uebung)) }); await setzen(null); location.hash = '#ziele/u-' + r.id })
   const weg = async () => { const vorher = uebung; await setzen(null); melden(t('ziele.weg.entfernt'), () => setzen(vorher)) }
-  const w = uebung && d.zielweg, name = w ? w.name : uebung, fehlt = w ? w.grund?.werte.fehlt || [] : [], fragt = w && w.bereit && fehlt.length > 0
+  // Die Zielübung gibt es im Katalog nicht mehr: Der Coach plant ohne sie, hier lässt sie sich nur noch entfernen.
+  const w = uebung && d.zielweg, entfallen = uebung && !d.fehlt && !w, name = w ? w.name : uebung, fehlt = w ? w.grund?.werte.fehlt || [] : [], fragt = w && w.bereit && fehlt.length > 0
   const auflage = (k) => begriffe?.auflagen?.[k] || k
   return <Seite titel={t('ziele.weg.titel')} bereich="profil" zurueck="ziele">
-    {uebung ? <Buehne><h1 class="frage">{t(w && w.geschafft ? 'ziele.weg.stand.geschafft' : 'ziele.weg.dein_weg')}</h1><p class={ansage(name)}>{name}</p></Buehne>
+    {entfallen ? <Buehne data-weg-entfallen><h1 class="ansage ansage-lang">{t('uebung.fehlt')}</h1><p class="leise buehne-fuss">{t('ziele.weg.uebung_weg_text')}</p></Buehne> : uebung ? <Buehne><h1 class="frage">{t(w && w.geschafft ? 'ziele.weg.stand.geschafft' : 'ziele.weg.dein_weg')}</h1><p class={ansage(name)}>{name}</p></Buehne>
       : <Buehne><h1 class="ansage ansage-lang">{t(z ? 'ziele.weg.keine' : 'ziele.keins')}</h1></Buehne>}
     {(fragt || (z && !uebung)) && <div class="daumen">{fragt
       ? <button type="button" class="hauptknopf" data-weg-bestaetigen aria-busy={laeuft || undefined} onClick={() => tun(() => auflagenBestaetigen(ich, fehlt))}>{t('ziele.weg.bestaetigen')}</button>
@@ -132,7 +133,7 @@ function Zieluebung({ id, ich }) {
         {!w.moeglich && <Hinweis>{t(w.schritte.length ? 'ziele.weg.endet' : 'ziele.weg.kein_weg', { name })} {eignungText(w.grund, begriffe?.auflagen)}</Hinweis>}
         {!fragt && w.moeglich && fehlt.length > 0 && <p class="leise">{t('ziele.weg.spaeter', { name, was: fehlt.map(auflage).join(' ') })}</p>}
         {w.geschafft && <p class="leise">{t('ziele.weg.erreicht')}</p>}</>}
-      <ul class="posten"><Posten tun={umziehen} titel={t('ziele.weg.als_unterziel')} zusatz={t('ziele.weg.als_unterziel_text')} data-weg-umziehen /><Posten tun={weg} titel={t('ziele.weg.entfernen')} symbol="zu" data-weg-entfernen /></ul>
+      <ul class="posten">{!entfallen && <Posten tun={umziehen} titel={t('ziele.weg.als_unterziel')} zusatz={t('ziele.weg.als_unterziel_text')} data-weg-umziehen />}<Posten tun={weg} titel={t('ziele.weg.entfernen')} symbol="zu" data-weg-entfernen /></ul>
     </div>}
   </Seite>
 }
@@ -197,8 +198,8 @@ function Abstaende() {
   if (!alltag || !einheiten || !sporttage || !tests || !profil || !katalog) return <Laedt titel={t('alltag.abstand.titel')} zurueck="ziele" />
   const ereignisse = belastungsereignisse({ einheiten, sporttage: sporttage.map(s => ({ id: s.id, ...s.daten })), tests: tests.map(r => ({ id: r.id, ...r.daten })), katalog, jetzt: jetztIso(), zone: zone(), profilOhneBouldern: !bouldert })
   // Wählbar: Ausführungen aus dem eigenen Verlauf mit bekannten Bereichen (der Abstand gilt für eine vertraute Aufgabe).
-  const vertraut = [...new Set(einheiten.flatMap(e => e.uebungen.map(u => u.uebung_id)).filter(id => id && katalog.get(id)?.coach?.bereiche?.length))].map(id => ({ id, name: katalog.get(id).name })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
-  const liste = alltag.z.abstaende, vor = (a) => a.vorbelastung || 'bouldern'
+  const vertraut = [...new Set(einheiten.flatMap(e => e.uebungen.map(u => u.uebung_id)).filter(id => id && gibtEs(katalog, id) && katalog.get(id)?.coach?.bereiche?.length))].map(id => ({ id, name: katalog.get(id).name })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  const liste = alltag.z.abstaende.filter(a => gibtEs(katalog, a.uebung_id)), vor = (a) => a.vorbelastung || 'bouldern'
   const weg = async (a) => {
     const alle = liste.filter(x => x.uebung_id === a.uebung_id)
     await abstandSichern(a.uebung_id, alle.filter(x => vor(x) !== vor(a))); melden(t('ziele.abstand_weg'), () => abstandSichern(a.uebung_id, alle))
@@ -219,7 +220,7 @@ function Abstaende() {
 }
 
 // ---- Zurückgestellte Übungen: bewusst neu bewerten (07 §2) ----
-const zurueckListe = (alltag, einheiten, katalog) => (alltag && einheiten ? zurueckgestellte({ einheiten, zustand: alltag.z, zone: zone(), katalog }) : [])
+const zurueckListe = (alltag, einheiten, katalog) => (alltag && einheiten ? zurueckgestellte({ einheiten, zustand: alltag.z, zone: zone(), katalog }).filter(x => gibtEs(katalog, x.uebung_id)) : [])
 function Zurueckgestellt() {
   const alltag = useAlltag(), einheiten = useVerlauf(), katalog = useKatalog(), liste = zurueckListe(alltag, einheiten, katalog)
   if (!alltag || !einheiten) return <Laedt titel={t('alltag.neu.titel')} zurueck="ziele" />
@@ -250,7 +251,7 @@ function Zielliste() {
   if (!ziele || !zustand || !alltag || !uz) return <Laedt titel={t('ziele.titel')} />
   const aktiv = ziele.filter(z => z.daten.aktiv).sort((a, b) => a.daten.rang - b.daten.rang), pausiert = ziele.filter(z => !z.daten.aktiv && !z.daten.abschluss)
   const erreicht = ziele.flatMap(z => (z.daten.erfolge || []).map(e => ({ z, am: e.am, was: e.kriterium }))).sort((a, b) => (a.am < b.am ? 1 : -1))
-  const haupt = aktiv[0], muskeln = begriffe?.muskeln || {}, zu = () => setBlatt(null), uebungVon = (z) => (z.daten.uebung_id ? katalog?.get(z.daten.uebung_id)?.name || z.daten.uebung_id : '')
+  const haupt = aktiv[0], muskeln = begriffe?.muskeln || {}, zu = () => setBlatt(null), uebungVon = (z) => (!z.daten.uebung_id ? '' : gibtEs(katalog, z.daten.uebung_id) ? katalog?.get(z.daten.uebung_id)?.name || z.daten.uebung_id : t('ziele.weg.uebung_weg'))
   const abschnitt = zustand.find(z => z.daten.schluessel === 'abschnitt')?.daten.daten, zurueck = zurueckListe(alltag, einheiten, katalog), w = alltag.z.wunsch
   const wiederEinstieg = async () => {
     if (!await fragen({ titel: t('ziele.pause_knopf'), text: t('ziele.pause_frage'), ja: t('ziele.pause_ja') })) return
@@ -270,7 +271,7 @@ function Zielliste() {
       <Abschnitt titel={t('ziele.ausserdem')} unter={t('ziele.ausserdem_text')}><ul class="posten">
         <Posten href="#ziele/sporttage" titel={t(bouldert ? 'sporttage.titel' : 'sporttage.titel_ohne')} />
         <Posten href="#ziele/zeiten" titel={t('ziele.zeiten')} angabe={w?.haeufigkeit ? t(w.haeufigkeit === 1 ? 'ziele.woche_1' : 'ziele.woche_n', { n: w.haeufigkeit }) : null} />
-        <Posten href="#ziele/abstaende" titel={t('alltag.abstand.titel')} angabe={alltag.z.abstaende.length || null} />
+        <Posten href="#ziele/abstaende" titel={t('alltag.abstand.titel')} angabe={alltag.z.abstaende.filter(a => gibtEs(katalog, a.uebung_id)).length || null} />
         {zurueck.length > 0 && <Posten href="#ziele/zurueckgestellt" titel={t('alltag.neu.titel')} angabe={zurueck.length} />}
         <Posten tun={wiederEinstieg} titel={t('ziele.pause_knopf')} zusatz={abschnitt?.ab ? t('ziele.pause_seit', { datum: datumJahr(abschnitt.ab) }) : null} data-wiedereinstieg /></ul></Abschnitt>
       {pausiert.length > 0 && <Abschnitt titel={t('ziele.pausiert')}><ul class="eintraege">{pausiert.map(z => <li key={z.id}><span>{zielName(z.daten)}{z.daten.text && <small>{artName(z)}</small>}</span>

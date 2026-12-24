@@ -219,13 +219,15 @@ test('Fehlt eine Bestätigung im Profil, bleibt es beim Schritt davor, und der B
 })
 
 test('Prüfsatz vor dem Bouldern: Auch ohne Stufe hoch gilt ihr Abstand', { skip: ohneKatalog }, () => {
-  const f = C.FERTIGKEITEN.find(x => x.id === 'muscle_up_ringe'), koennen = Object.fromEntries(f.straenge.filter(x => !['druck', 'haltung'].includes(x.id)).flatMap(x => x.schritte).map(x => [x.uebungen[0], '2026-12-13T00:00:00Z']))
-  const jetzt = '2026-12-14T17:00:00.000Z', soll = { stufe: 'regulaer', saetze: 3, dauer_s: 15, pause_s: 120 }, einheiten = ['01', '04', '07', '10'].map(t => ein(`2026-12-${t}T17:00:00.000Z`, [['UEB-001013', soll]]))
+  // Froschstand: Marke 20 s, die normale Stufe endet bei 10 s; alles andere auf dem Weg zum Handstand ist geschafft
+  const f = C.FERTIGKEITEN.find(x => x.id === 'handstand'), frosch = f.straenge.find(x => x.id === 'gleichgewicht').schritte.findIndex(x => x.uebungen[0] === 'UEB-001272')
+  const koennen = Object.fromEntries(f.straenge.flatMap(x => (x.id === 'gleichgewicht' ? x.schritte.slice(0, frosch) : x.schritte)).map(x => [x.uebungen[0], '2026-12-13T00:00:00Z']))
+  const jetzt = '2026-12-14T17:00:00.000Z', soll = { stufe: 'regulaer', saetze: 3, dauer_s: 10, pause_s: 120 }, einheiten = ['01', '04', '07', '10'].map(t => ein(`2026-12-${t}T17:00:00.000Z`, [['UEB-001272', soll]]))
   const probe = (stunden) => {
     const beginn = new Date(Date.parse(jetzt) + (stunden + .5) * 3600000).toISOString()
-    return block(plan({ jetzt, einheiten, ziele: [ziel('gewicht')], unterziele: [{ ...FLAGGE, uebung_id: f.uebung, name: 'Muscle-up', wiederholungen: 1, dauer_s: null, koennen }], sporttage: [{ id: 's1', art: 'bouldern', datum: C.lokal(beginn, ZONE).datum, status: 'geplant', beginn, ende: null, intensitaet: null }] }))[0]
+    return block(plan({ jetzt, einheiten, ziele: [ziel('gewicht')], profil: { bouldern: true, erfahrung: 'etwas', auflagen: C.AUFLAGEN }, unterziele: [{ ...FLAGGE, uebung_id: f.uebung, name: 'Handstand', dauer_s: 10, koennen }], sporttage: [{ id: 's1', art: 'bouldern', datum: C.lokal(beginn, ZONE).datum, status: 'geplant', beginn, ende: null, intensitaet: null }] }))[0]
   }
-  assert.deepEqual([80, 60, 50].map(h => { const b = probe(h); return [b?.uebung_id, !!b?.unterziel.probe] }), [['UEB-001013', true], ['UEB-001013', false], ['UEB-001013', false]])
+  assert.ok(frosch > 0); assert.deepEqual([80, 60, 50].map(h => { const b = probe(h); return [b?.uebung_id, !!b?.unterziel.probe] }), [['UEB-001272', true], ['UEB-001272', false], ['UEB-001272', false]])
 })
 
 test('Einstieg in einen Strang: Ein schwererer Schritt wird nie ungeübt übersprungen', { skip: ohneKatalog }, () => {

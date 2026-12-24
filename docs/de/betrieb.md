@@ -75,7 +75,7 @@ docker compose cp sicherung-….dump kellersthenic:/sicherung/   # Dienst muss d
 
 3. Beim Start sichert der Container die Datenbank (`vor-update-…`), passt sie an und liest den neuen Übungskatalog ein. Im Log stehen die Schritte.
 
-Was ein Update mit dem Katalog macht: Neue und geänderte Übungen kommen dazu. Übungen, die ein Admin ausgeblendet oder angepasst hat, behalten seine Änderungen. Hat sich eine angepasste Übung im Update ebenfalls geändert, zeigt die App dem Admin beide Fassungen zur Wahl ([Administration](administration.md#katalog)). Eigene Übungen fasst ein Update nie an.
+Was ein Update mit dem Katalog macht: Neue und geänderte Übungen kommen dazu, gestrichene verschwinden aus der App. Was mit ihnen trainiert wurde, bleibt erhalten. Übungen, die ein Admin ausgeblendet oder angepasst hat, behalten seine Änderungen. Hat sich eine angepasste Übung im Update ebenfalls geändert, zeigt die App dem Admin beide Fassungen zur Wahl ([Administration](administration.md#katalog)). Eigene Übungen fasst ein Update nie an.
 
 Die Datenbank (`postgres:18-alpine`) aktualisiert sich mit `docker compose pull` innerhalb der Hauptversion 18. Einen Wechsel der Hauptversion (z. B. auf 19) nennt das Projekt in den Release-Hinweisen samt Anleitung; die Compose-Datei bleibt bis dahin bei 18. Die Linie 18 bekommt bis November 2030 Fehler- und Sicherheitsbehebungen.
 

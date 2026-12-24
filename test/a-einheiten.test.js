@@ -144,8 +144,8 @@ const pruefen = (katalog, ids, mehr = {}) => C.entscheide({
 test('Prüfmodus: ohne Ziel möglich; Sicherheitsgründe sperren, ungeprüft/Auflage/ausgeblendet sind Hinweise', () => {
   const a = uebung('UEB-000001'), b = uebung('UEB-000002', { pr: 'NICHT_BEWERTET' }), c = uebung('UEB-000003', { pr: { auflagen: ['A-ANLEITUNG', 'A-HILFE'] } })
   const d = uebung('UEB-000004', { pr: { aus: ['B-S'] } }), f = uebung('UEB-000005', { pr: { pruefung: 'NICHT_FREIGEGEBEN' } }), g = uebung('UEB-000006', { waehlbar: false })
-  const katalog = [a, b, c, d, f, g]
-  const r = pruefen(katalog, ['UEB-000001', 'UEB-000002', 'UEB-000003', 'UEB-000004', 'UEB-000005', 'UEB-000006', 'UEB-999999'], {
+  const katalog = [a, b, c, d, f, g], EIGENE = '0190a0a0-0000-7000-8000-000000000001'
+  const r = pruefen(katalog, ['UEB-000001', 'UEB-000002', 'UEB-000003', 'UEB-000004', 'UEB-000005', 'UEB-000006', 'UEB-999999', EIGENE], {
     profil: { bouldern: true, beschwerden: ['B-S'] }, zustand: { ...C.zustandAusZeilen([{ daten: { schluessel: 'ausblenden:' + a.grund_id, daten: { aus: true } } }]) }
   })
   assert.equal(r.art, 'PRUEFUNG')
@@ -159,7 +159,8 @@ test('Prüfmodus: ohne Ziel möglich; Sicherheitsgründe sperren, ungeprüft/Auf
   assert.deepEqual([e['UEB-000004'].sperrt, e['UEB-000004'].grund.schluessel], [true, 'einheiten.eignung.beschwerde'])
   assert.deepEqual([e['UEB-000005'].sperrt, e['UEB-000005'].grund.schluessel], [true, 'einheiten.eignung.nicht_freigegeben'])
   assert.deepEqual([e['UEB-000006'].sperrt, e['UEB-000006'].hinweise.map(h => h.schluessel)], [false, ['einheiten.eignung.nicht_waehlbar']])
-  assert.deepEqual(e['UEB-999999'], { sperrt: false, grund: null, hinweise: [{ schluessel: 'einheiten.eignung.unbekannt', werte: {} }] })
+  assert.deepEqual(e['UEB-999999'], { sperrt: true, grund: { schluessel: 'einheiten.eignung.entfallen', werte: {} }, hinweise: [] }, 'nicht (mehr) im Katalog: startet nicht')
+  assert.deepEqual(e[EIGENE], { sperrt: false, grund: null, hinweise: [{ schluessel: 'einheiten.eignung.unbekannt', werte: {} }] }, 'eben angelegte eigene Übung')
 })
 
 test('Prüfmodus: Tagesentscheid sperrt wie beim Vorschlag (STOPP, Bouldertag); Gerät fehlt sperrt; Hinweis verdeckt keine Sperre', () => {

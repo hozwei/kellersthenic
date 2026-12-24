@@ -78,7 +78,7 @@ Jede Route hat ein JSON-Schema für Eingaben und Antwort und ein Recht in `confi
 
 Der Katalog liegt in `katalog/Katalog.json`: eine Liste von Ausführungen mit fester ID (`UEB-000123` bzw. `UEB-000123-A01` für Varianten). Eine Ausführung hat unter anderem Name, Art, Niveau, Seite, Muskeln (`primaer`, `sekundaer`, Begriffe aus `Begriffe.json`), Umgebung (Gerät, Ortsstatus Keller und Garten), Phasen mit Bewegung, Atmung und Tempo, Dos und Don'ts, Stufen, Sicherheitsfilter und die Felder der fachlichen Prüfung (`belastung`, `dosierung`, `sicherheit.einsatz`, `vergleichsgruppe`).
 
-- Beim Start liest der Server den Katalog ein. Neue und geänderte Ausführungen werden übernommen, Anpassungen und Ausblendungen der Admins bleiben; bei Überschneidungen entsteht ein Konflikt zur Wahl ([Administration](administration.md#katalog)).
+- Beim Start liest der Server den Katalog ein. Neue und geänderte Ausführungen werden übernommen, Anpassungen und Ausblendungen der Admins bleiben; bei Überschneidungen entsteht ein Konflikt zur Wahl ([Administration](administration.md#katalog)). Ausführungen der Liste `Ausgeschlossen` und Verweise auf sie übernimmt er nicht; waren sie schon da, bleiben nur ihre Daten für den Verlauf (`im_image` falsch).
 - IDs nie neu vergeben: Verläufe, Vorlagen und Anpassungen hängen an der ID.
 - Der Coach schlägt nur Ausführungen mit bestandener Prüfung automatisch vor. Eine neue Ausführung ohne Prüffelder gilt als „nicht bewertet“ und ist nur Vorschau. Das Verfahren steht in [Wie die Übungen geprüft sind](fachliche-pruefung.md).
 - Neue Geräte: Art und Funktionen in `gemeinsam/coach/geraete.js` (`TYPEN`, `FUNKTIONEN`) und die Zuordnung der Gerätewerte des Katalogs.
@@ -128,6 +128,7 @@ NODE_PATH=<ordner>/node_modules ENGINE=webkit node werkzeuge/coachtest.cjs http:
 | `offlinetest`, `abgleichtest` | Training ohne Netz, Abgleich zwischen zwei Geräten |
 | `eigenetest`, `fortschritttest`, `lizenzentest` | eigene Übungen und Export, Fortschritt und Körperwerte, Lizenzen |
 | `atmungtest` | Atemhinweise der 3D-Ansicht |
+| `gestrichentest` | Update, das Übungen streicht: Bestand mit einer alten Fassung, danach keine gestrichene mehr in der App; startet beide Server selbst (Aufruf im Kopf der Datei) |
 | `kontrasttest`, `rastertest` | Kontrast hell und dunkel nach WCAG, Raster und Abstände |
 | `sicherheittest`, `verbindungtest` | Konto und Anmeldung, Verbindungen zu anderen Apps |
 

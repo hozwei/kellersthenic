@@ -1,6 +1,8 @@
 // Übernimmt den mitgelieferten Katalog (katalog/Katalog.json, Grunduebungen.json, Begriffe.json) beim Start.
 // Neue und geänderte Ausführungen nach Prüfsumme; Anpassungen des Admins bleiben getrennt. Hat sich eine angepasste
 // Ausführung im Image geändert, entsteht ein Konflikt zur Wahl. Ausblendungen bleiben immer. Gelöscht wird nichts.
+// Ausgeschlossene (gestrichene) Ausführungen des Katalogs übernimmt die Installation nicht. War eine schon da, gilt sie als nicht mehr
+// mitgeliefert (im_image falsch): Sie erscheint nirgends mehr, ihre letzten Daten bleiben für den aufgezeichneten Verlauf.
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -28,6 +30,25 @@ async function lesen(ordner, name) {
   let roh
   try { roh = await readFile(join(ordner, name)) } catch (e) { throw fehlt(ordner, name, e) }
   try { return { roh, json: JSON.parse(roh.toString('utf8')) } } catch { throw new KatalogFehler(`Katalog: ${name} ist kein gültiges JSON`) }
+}
+
+/** Liste des Katalogs für gestrichene Ausführungen. */
+const GESTRICHEN = 'Ausgeschlossen'
+/** Felder, mit denen ein Eintrag einer Liste auf eine andere Ausführung zeigt (verbindungen, varianten, nachweise, Fundstellen). */
+const VERWEISE = ['ziel', 'variante', 'id']
+/**
+ * Katalog und Grundübungen ohne gestrichene Ausführungen und ohne Verweise auf sie: Listeneinträge, die auf eine zeigen, fallen weg, einzelne
+ * Felder (alternative, ergaenzung) werden leer.
+ * @returns {{katalog: any[], grund: any, weg: Set<string>}}
+ */
+export function ohneGestrichene(katalog, grund) {
+  const weg = new Set(katalog.filter(e => e.ordnung.liste === GESTRICHEN).map(e => e.id))
+  const rein = (w) => {
+    if (typeof w === 'string') return weg.has(w) ? null : w
+    if (Array.isArray(w)) return w.filter(x => !(typeof x === 'string' ? weg.has(x) : x && typeof x === 'object' && VERWEISE.some(f => weg.has(x[f])))).map(rein)
+    return w && typeof w === 'object' ? Object.fromEntries(Object.entries(w).map(([k, v]) => [k, rein(v)])) : w
+  }
+  return weg.size ? { katalog: katalog.filter(e => !weg.has(e.id)).map(rein), grund: rein(grund), weg } : { katalog, grund, weg }
 }
 
 function pruefen(katalog, grund, begriffe) {
@@ -58,6 +79,7 @@ export async function importieren(pool, ordner, log = () => {}) {
   }
   const [k, g, b] = await Promise.all(NAMEN.map(n => lesen(ordner, n)))
   pruefen(k.json, g.json, b.json)
+  const { katalog, grund } = ohneGestrichene(k.json, g.json)
   const version = g.json.version
   const dateien = createHash('sha256').update(k.roh).update(g.roh).update(b.roh).digest('hex')
 
@@ -73,7 +95,7 @@ export async function importieren(pool, ordner, log = () => {}) {
     const alt = new Map(vorhanden.map(r => [r.id, r]))
     const zuSchreiben = []
     let neu = 0, geaendert = 0, konflikte = 0
-    for (const e of k.json) {
+    for (const e of katalog) {
       const summe = pruefsumme(e)
       const v = alt.get(e.id)
       if (!v) neu++
@@ -86,7 +108,7 @@ export async function importieren(pool, ordner, log = () => {}) {
     // das die Anpassung belegt, zwischen ihrer Grundlage und der neuen Fassung unterscheidet; sonst geht die Anpassung still
     // auf den neuen Stand (auch reine Ausblendungen). Kehrt das Image zur Grundlage zurück, schließt sich ein offener Konflikt.
     // Geprüft werden auch unveränderte Ausführungen, deren Anpassung auf einem anderen Stand beruht (nachholen).
-    const neuJe = new Map(k.json.map(e => [e.id, e]))
+    const neuJe = new Map(katalog.map(e => [e.id, e]))
     const summen = new Map(zuSchreiben.map(x => [x.e.id, x.summe]))
     const kandidaten = vorhanden.filter(v => v.basis_pruefsumme != null && neuJe.has(v.id) && v.basis_pruefsumme !== (summen.get(v.id) ?? v.pruefsumme))
     const zurueck = vorhanden.filter(v => v.offen && v.basis_pruefsumme === (summen.get(v.id) ?? v.pruefsumme))
@@ -131,11 +153,11 @@ export async function importieren(pool, ordner, log = () => {}) {
            daten = EXCLUDED.daten, pruefsumme = EXCLUDED.pruefsumme, im_image = true, aktualisiert_am = now()`,
         [JSON.stringify(teil.map(({ e, summe }) => ({ id: e.id, va: e.version?.aufgenommen ?? null, vg: e.version?.geaendert ?? null, daten: e, summe })))])
     }
-    const ids = k.json.map(e => e.id)
+    const ids = katalog.map(e => e.id)
     const { rowCount: entfallen } = await c.query('UPDATE katalog_uebung SET im_image = false WHERE im_image AND NOT (id = ANY($1))', [ids])
 
     await c.query('DELETE FROM grunduebung')
-    const gruppen = [...g.json.grunduebungen.map(x => ({ x, archiv: false })), ...(g.json.archiv || []).map(x => ({ x, archiv: true }))]
+    const gruppen = [...grund.grunduebungen.map(x => ({ x, archiv: false })), ...(grund.archiv || []).map(x => ({ x, archiv: true }))]
     await c.query(
       `INSERT INTO grunduebung (id, name, bereich, archiv, daten, pruefsumme)
        SELECT x.id, x.name, x.bereich, x.archiv, x.daten, x.summe FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, bereich text, archiv boolean, daten jsonb, summe text)`,
@@ -153,7 +175,7 @@ export async function importieren(pool, ordner, log = () => {}) {
 
     await c.query(`INSERT INTO einstellung (schluessel, wert, geaendert_am) VALUES ('katalog', $1, now())
       ON CONFLICT (schluessel) DO UPDATE SET wert = EXCLUDED.wert, geaendert_am = now()`,
-    [JSON.stringify({ version, dateien, anzahl: k.json.length, stand: g.json.stand ?? null })])
+    [JSON.stringify({ version, dateien, anzahl: katalog.length, stand: g.json.stand ?? null })])
     log(`Katalog ${version}: ${neu} neu, ${geaendert} geändert, ${entfallen} nicht mehr im Image, ${konflikte} Konflikte`)
     return { version, unveraendert: false, neu, geaendert, entfallen, konflikte }
   })

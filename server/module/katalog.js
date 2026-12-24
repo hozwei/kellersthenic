@@ -66,10 +66,10 @@ export default async function (app) {
       ausgeblendet: { type: 'integer' }, angepasst: { type: 'integer' }, konflikte: { type: 'integer' } } } } }
   }, async () => {
     const { rows: [e] } = await pool.query(`SELECT wert FROM einstellung WHERE schluessel = 'katalog'`)
-    const z = await bestand.liste()
+    const z = await bestand.liste(), da = z.filter(x => x.im_image) // nicht mehr mitgelieferte zählen nur noch zum Verlauf
     return {
-      version: e?.wert.version ?? null, stand: e?.wert.stand ?? null, anzahl: z.length, im_image: z.filter(x => x.im_image).length,
-      ausgeblendet: z.filter(x => x.ausgeblendet).length, angepasst: z.filter(x => x.angepasst).length, konflikte: z.filter(x => x.konflikt).length
+      version: e?.wert.version ?? null, stand: e?.wert.stand ?? null, anzahl: z.length, im_image: da.length,
+      ausgeblendet: da.filter(x => x.ausgeblendet).length, angepasst: da.filter(x => x.angepasst).length, konflikte: da.filter(x => x.konflikt).length
     }
   })
 
@@ -227,7 +227,7 @@ export default async function (app) {
     const { rows } = await pool.query(
       `SELECT c.id, c.uebung_id, c.katalog_version, c.erstellt_am, c.alt_daten, k.daten AS neu, a.daten AS anpassung
          FROM katalog_konflikt c JOIN katalog_uebung k ON k.id = c.uebung_id LEFT JOIN katalog_anpassung a ON a.uebung_id = c.uebung_id
-        WHERE c.entschieden_am IS NULL ORDER BY c.erstellt_am, c.uebung_id`)
+        WHERE c.entschieden_am IS NULL AND k.im_image ORDER BY c.erstellt_am, c.uebung_id`)
     const nur = (d) => Object.fromEntries(ANPASSBAR.filter(f => d && f in d).map(f => [f, d[f]]))
     return rows.map(r => ({ id: r.id, uebung_id: r.uebung_id, katalog_version: r.katalog_version, erstellt_am: r.erstellt_am,
       alt: nur(r.alt_daten), neu: nur(r.neu), anpassung: r.anpassung || {} }))

@@ -125,6 +125,7 @@ function HeuteVerwenden({ v, von = null }) {
     // Eine liegen gebliebene ohne einen Eintrag geht in der neuen auf.
     if (neu && von && !von.daten.beendet_am) await einheitLoeschen(von.id)
   })
+  const da = useMemo(() => u && new Set(u.uebungen.map(x => x.id)), [u]) // was es im Katalog nicht (mehr) gibt, hat keine Seite
   let nr = 0
   return <Seite titel={t('vorlage.titel')} zurueck={von ? 'einheit/' + von.id : 'training'} leiste={false}
     rechts={v.id && <button type="button" class="tippfeld" aria-label={t('vorlage.mehr')} data-mehr onClick={() => setBlatt('mehr')}><Symbol name="mehr" /></button>}>
@@ -139,10 +140,10 @@ function HeuteVerwenden({ v, von = null }) {
       <ol class="route">{plan.map(({ b, i }) => {
         if (!istUebung(b)) { const text = b.art === 'hinweis' ? b.text?.trim() : b.dauer_s ? t('vorlage.pause_n', { n: sekunden(b.dauer_s) }) : ''; return text ? <Halt key={i} klein punkt><p>{text}</p></Halt> : null }
         const e = vonBlock(b), weg = gesperrt(b), wid = widersprueche(b.soll || {})[0]
-        return <Halt key={i} marke={++nr} data-block={i} data-status={weg ? 'gesperrt' : e?.hinweise?.length ? 'hinweis' : 'ok'} titel={b.uebung_quelle === 'katalog' ? <a href={'#uebung/' + b.uebung_id}>{b.name}</a> : b.name}>
+        return <Halt key={i} marke={++nr} data-block={i} data-status={weg ? 'gesperrt' : e?.hinweise?.length ? 'hinweis' : 'ok'} titel={b.uebung_quelle === 'katalog' && (!da || da.has(b.uebung_id)) ? <a href={'#uebung/' + b.uebung_id}>{b.name}</a> : b.name}>
           <p>{fest(sollText(b.soll || {}) || t('einheit.frei_erfassen'))}</p>
           {wid && <Hinweis>{t('einheiten.widerspruch.' + wid)}</Hinweis>}
-          {weg && !unvollstaendig(b) && <Hinweis>{t('einheiten.start.gesperrt')} {d?.ohneKatalog && b.uebung_id ? t('einheiten.start.nicht_pruefbar') : eignungText(e?.grund, texte)}</Hinweis>}
+          {weg && !unvollstaendig(b) && <Hinweis>{e?.grund?.schluessel === 'einheiten.eignung.entfallen' ? '' : t('einheiten.start.gesperrt') + ' '}{d?.ohneKatalog && b.uebung_id ? t('einheiten.start.nicht_pruefbar') : eignungText(e?.grund, texte)}</Hinweis>}
           {!weg && e?.hinweise?.map((h, k) => <p key={k} class="folge">{eignungText(h, texte)}</p>)}
           {!weg && freierGriff(b) && <p>{t('einheiten.start.frei_griff')}</p>}</Halt>
       })}</ol>

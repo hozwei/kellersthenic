@@ -452,7 +452,7 @@ function Antwort({ x, u, st, etappen, pause, tipp, antworten, noch, i }) {
 // ---- Anfang ohne Übung und Abschluss ----
 function Leer({ x, dazu, waehlen, tipp }) {
   const zuletzt = useZuletzt(), katalog = useKatalog(), [fehler, setFehler] = useState(null)
-  const vorschlaege = [...zuletzt.keys()].map(id => katalog?.get(id)).filter(Boolean).slice(0, 6)
+  const vorschlaege = [...zuletzt.keys()].map(id => katalog?.get(id)).filter(z => z?.name).slice(0, 6)
   return <>
     <Buehne data-stufe="leer"><p class="frage">{x.e.daten.name || t('training.frei_name')}</p><h1 class="ansage" tabIndex={-1}>{t('einheit.womit')}</h1></Buehne>
     <div class="daumen daumen-frei">{fehler && <Hinweis art="fehler">{fehler}</Hinweis>}<button type="button" class="hauptknopf" data-dazu onClick={waehlen}>{t('training.uebung_waehlen')}</button></div>

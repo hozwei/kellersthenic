@@ -98,8 +98,8 @@ class Dateien {
       merkmale: z.coach
     }))
     // Merkmale aller übrigen Ausführungen (ausgeblendet oder nicht mehr im Image): der Coach auf dem Gerät rechnet frühere
-    // Belastungen damit wie der Server (coachUebersicht); wählbar sind sie nicht.
-    const weitere = zeilen.filter(z => !(z.im_image && !z.ausgeblendet) && z.coach).map(z => ({ id: z.id, grund_id: z.grund_id, level: z.level, merkmale: z.coach }))
+    // Belastungen damit wie der Server (coachUebersicht); wählbar sind sie nicht. Ohne Namen: Die App zeigt sie nirgends an.
+    const weitere = zeilen.filter(z => !(z.im_image && !z.ausgeblendet) && z.coach).map(z => ({ id: z.id, grund_id: z.grund_id, level: z.level, ...(z.im_image ? {} : { entfallen: true }), merkmale: z.coach }))
     const inhalt = { stand, dateien, bloecke, sichtbar, uebersicht: await ablegen('uebersicht', { stand, bloecke, uebungen: uebersicht, weitere }) }
     if (this.stand === null || Number(stand) >= Number(this.stand)) { this.inhalt = inhalt; this.stand = stand }
     return inhalt

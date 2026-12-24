@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { api } from './api.js'
 import { t } from './sprache.js'
-import { useWert, useZeilen } from './bestand.js'
+import { gibtEs, useKatalog, useWert, useZeilen } from './bestand.js'
 import { useAusgeblendet } from './zustand.js'
 import { holen, metaLesen, metaSchreiben } from './speicher.js'
 import { abgleichen } from './abgleich.js'
@@ -104,7 +104,7 @@ function useAnleitungen() {
 const Gruppe = ({ titel, unter, klasse, children }) => <Abschnitt titel={titel} unter={unter} klasse={klasse}><ul class="posten">{children}</ul></Abschnitt>
 
 export function Mehr({ ich }) {
-  const ziele = useZeilen('ziel'), profil = useZeilen('profil')?.[0]?.daten, tests = useZeilen('test_ergebnis'), eigene = useZeilen('eigene_uebung'), ausgeblendet = useAusgeblendet()
+  const ziele = useZeilen('ziel'), profil = useZeilen('profil')?.[0]?.daten, tests = useZeilen('test_ergebnis'), eigene = useZeilen('eigene_uebung'), menge = useAusgeblendet(), katalog = useKatalog(), ausgeblendet = [...menge].filter(id => gibtEs(katalog, id))
   const ix = useWert(indexLesen), { d } = useGeraete(), a = useAbgleich(), h = useHinweise(), anleitungen = useAnleitungen(), bouldert = useBouldern()
   const [blatt, setBlatt] = useState(null), [eingereicht, setEingereicht] = useState(null), uz = useUnterziele()?.aktiv
   const admin = ich.rolle === 'admin'
@@ -126,7 +126,7 @@ export function Mehr({ ich }) {
         <Posten href="#test" titel={t('ziele.tests')} angabe={getestet ? t('mehr.getestet', { tag: datumText(tagVon(getestet)).replace(/^\S+ /, '') }) : t('mehr.noch_keine')} /></Gruppe>
       <Gruppe titel={t('nav.uebungen')}>
         <Posten href="#eigene" titel={t('eigene.titel')} angabe={eigene?.length || t('mehr.keine')} />
-        <Posten href="#ausgeblendet" titel={t('mehr.ausgeblendete')} angabe={ausgeblendet.size || t('mehr.keine')} /></Gruppe>
+        <Posten href="#ausgeblendet" titel={t('mehr.ausgeblendete')} angabe={ausgeblendet.length || t('mehr.keine')} /></Gruppe>
       <Gruppe titel={t('mehr.geraete')}>
         {(d?.orte || []).map(o => <Posten key={o.id} href={'#geraete/' + o.id} titel={o.name} angabe={t('geraete.zahl', geraeteZahl(o))} />)}
         {!d?.orte.length && <Posten href="#geraete" titel={t('nav.geraete')} />}</Gruppe>

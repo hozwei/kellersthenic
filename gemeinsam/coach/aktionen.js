@@ -50,6 +50,7 @@ export function boulderMeldungFolgen({ entscheidungen = [], einheiten = [], jetz
  * Ausführungen derselben Familie zum Tausch anbieten (keine automatische Wiederwahl). Griffarbeit mit Hauptlast zusammen mit einem
  * weiteren fordernden Block, der den Griff mitbelastet: Überschneidung markieren, in dieser Kombination kein Start. Andere gemeinsame
  * Bereiche (zweimal Zug, zweimal Beine) sind in einer eigenen Vorlage eine bewusste Wahl und bleiben ohne Sperre.
+ * Eine Katalogübung, die es nicht mehr gibt, heißt „entfallen“; eine eigene ohne Eintrag ist nur noch nicht bewertet („unbekannt“).
  * vorlage: {bloecke: [{art, uebung_quelle, uebung_id}]}, katalog: Map id → Zeile der Übersicht, verfuegbar: Set, nichtGewaehlt: Set
  */
 export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = new Set() }) {
@@ -57,7 +58,7 @@ export function vorlagePruefen(vorlage, { katalog, verfuegbar, nichtGewaehlt = n
   vorlage.bloecke.forEach((b, i) => {
     if (b.art !== 'uebung' || (b.uebung_quelle !== 'katalog' && b.uebung_quelle !== 'eigene')) return
     const u = katalog.get(b.uebung_id)
-    const status = !u ? 'unbekannt' : verfuegbar.has(b.uebung_id) ? 'ok' : nichtGewaehlt.has(b.uebung_id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar'
+    const status = !u ? (b.uebung_quelle === 'katalog' ? 'entfallen' : 'unbekannt') : verfuegbar.has(b.uebung_id) ? 'ok' : nichtGewaehlt.has(b.uebung_id) ? 'nicht_gewaehlt' : 'nicht_verfuegbar'
     const tausch = status === 'ok' || !u || !u.grund_id ? [] : [...katalog.values()].filter(x => x.grund_id && x.grund_id === u.grund_id && x.id !== u.id && verfuegbar.has(x.id)).slice(0, 5).map(x => x.id)
     bloecke.push({ index: i, uebung_id: b.uebung_id, status, tausch })
   })

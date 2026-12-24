@@ -147,7 +147,7 @@ test('Zusammengesetzte Sprachschlüssel der eigenen Einheiten: Gründe, Widerspr
   const wurzel = fileURLToPath(new URL('../', import.meta.url))
   const d = JSON.parse(readFileSync(join(wurzel, 'web/sprachen/de.json'), 'utf8'))
   // dynamische Schlüssel: alle Gründe der Prüfung, Widersprüche, Griffe
-  for (const g of ['geraet', 'ausgeblendet', 'nicht_freigegeben', 'ungeprueft', 'dosierung_fehlt', 'beschwerde', 'klaeren', 'einschraenkung', 'bouldertag', 'vortag', 'muede', 'bereich', 'abstand', 'termin', 'zurueckgestellt', 'auflage', 'vorstufe', 'unbekannt', 'nicht_waehlbar', 'merkmale_fehlen'])
+  for (const g of ['geraet', 'ausgeblendet', 'nicht_freigegeben', 'ungeprueft', 'dosierung_fehlt', 'beschwerde', 'klaeren', 'einschraenkung', 'bouldertag', 'vortag', 'muede', 'bereich', 'abstand', 'termin', 'zurueckgestellt', 'auflage', 'vorstufe', 'unbekannt', 'entfallen', 'nicht_waehlbar', 'merkmale_fehlen'])
     assert.ok('einheiten.eignung.' + g in d, g)
   for (const g of ['null_wdh', 'wdh_saetze', 'null_dauer', 'intervall_ohne_haltezeit', 'intervall_ohne_entlastung', 'griff_ohne_seite', 'griff_falsche_seite']) assert.ok('einheiten.widerspruch.' + g in d, g)
 })

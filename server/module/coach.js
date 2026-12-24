@@ -47,10 +47,10 @@ export async function zeilenLesen(db, ich) {
  */
 export const COACH_GRENZEN = { uebungen: 20_000, saetze: 80_000 }
 
-/** Übersicht für den Coach: alle Ausführungen (auch ausgeblendete und entfallene zählen als frühere Belastung), wählbar nur die Auswahl. */
+/** Übersicht für den Coach: alle Ausführungen (auch ausgeblendete und entfallene zählen als frühere Belastung), wählbar nur die Auswahl. Entfallene sind markiert: Sie sind weder Ziel noch Teil einer neuen Einheit. */
 export function coachUebersicht(katalog) {
   return katalog.map(u => ({ id: u.id, name: u.name, grund_id: u.grund_id, grunduebung: u.grunduebung, level: u.level, muskeln_primaer: u.muskeln_primaer,
-    muskeln_sekundaer: u.muskeln_sekundaer, animation: u.animation, coach: u.coach, waehlbar: u.im_image && !u.ausgeblendet && u.liste === 'Auswahl' }))
+    muskeln_sekundaer: u.muskeln_sekundaer, animation: u.animation, coach: u.coach, waehlbar: u.im_image && !u.ausgeblendet && u.liste === 'Auswahl', ...(u.im_image ? {} : { entfallen: true }) }))
 }
 
 /**

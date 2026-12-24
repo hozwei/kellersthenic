@@ -547,16 +547,16 @@ test('Katalog: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen
   const k = JSON.parse(readFileSync(KATALOG_DATEI, 'utf8')).filter(d => d.ordnung?.liste === 'Auswahl')
   const m = k.map(d => [d, C.coachMerkmale(d)])
   const zahl = (f) => m.filter(([, c]) => f(c)).length
-  assert.equal(k.length, 1213)
-  assert.deepEqual([zahl(c => c.pruefung === 'GEPRUEFT'), zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE'), zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN')], [697, 456, 60])
-  assert.equal(zahl(c => c.geprueft && c.dosierung?.stufen.leicht && Object.keys(c.last).length), 1153, 'jede freigegebene mit Stufe leicht und belasteten Bereichen')
+  assert.equal(k.length, 1171)
+  assert.deepEqual([zahl(c => c.pruefung === 'GEPRUEFT'), zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE'), zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN')], [692, 421, 58])
+  assert.equal(zahl(c => c.geprueft && c.dosierung?.stufen.leicht && Object.keys(c.last).length), 1113, 'jede freigegebene mit Stufe leicht und belasteten Bereichen')
   assert.equal(zahl(c => c.geprueft && !c.bereiche.length), zahl(c => c.geprueft && Object.values(c.last).every(s => Object.values(s).every(k => k === 'leicht'))), 'nur leichte Arbeit: keine Schutzbereiche')
-  assert.equal(zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN' && !c.dosierung && !c.geprueft && Object.keys(c.last).length), 60, 'nicht freigegeben: Belastung ja, Dosierung nein')
-  assert.equal(zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE' && c.auflagen.length), 456)
+  assert.equal(zahl(c => c.pruefung === 'NICHT_FREIGEGEBEN' && !c.dosierung && !c.geprueft && Object.keys(c.last).length), 58, 'nicht freigegeben: Belastung ja, Dosierung nein')
+  assert.equal(zahl(c => c.pruefung === 'GEPRUEFT_MIT_AUFLAGE' && c.auflagen.length), 421)
   assert.ok(m.every(([, c]) => c.auflagen.every(a => C.AUFLAGEN.includes(a))))
   assert.equal(zahl(c => c.last.nacken), 10, 'Bereich nacken')
   assert.equal(zahl(c => c.bereiche.includes('finger_griff') || c.last.finger_griff), m.filter(([d]) => d.belastung.some(b => b.bereich === 'finger_griff')).length)
-  assert.equal(zahl(c => c.gruppe), 762, 'Vergleichsgruppen')
+  assert.equal(zahl(c => c.gruppe), 731, 'Vergleichsgruppen')
   // Seit Katalog 1.35: Wandlauf zählt den ganzen Weg, negativer Muscle-up bleibt unter zehn Wiederholungen je Einheit; beide ohne Stufe hoch
   for (const [id, oben] of [['UEB-001288', 5], ['UEB-001021-A02', 3]]) {
     const [, c] = m.find(([d]) => d.id === id), s = c.dosierung.stufen
@@ -566,7 +566,7 @@ test('Katalog: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen
   // je Seite und Messgröße wie im Katalog; „Wechselseitig“ auf Zeit läuft in einem Durchgang und zählt einmal, außer bei einseitiger Last (Koffermarsch)
   assert.ok(m.every(([d, c]) => !c.dosierung || c.seitenweise === !!d.dosierung.je_seite))
   const aufZeit = m.filter(([d]) => d.seite === 'Wechselseitig' && ['haltezeit_s', 'dauer_min'].includes(d.dosierung?.messgroesse))
-  assert.equal(aufZeit.length, 11)
+  assert.equal(aufZeit.length, 9)
   assert.deepEqual(aufZeit.filter(([d]) => d.dosierung.je_seite).map(([d]) => d.id), ['UEB-000552'])
   // Seit Katalog 1.37: Bewegung auf Zeit statt in Wiederholungen je Seite, ganze Durchgänge beim Schreibmaschinen-Liegestütz und beim Kopfneigen
   for (const id of ['UEB-000002', 'UEB-000012', 'UEB-000021', 'UEB-001314', 'UEB-001334', 'UEB-001343', 'UEB-001232']) {
@@ -581,7 +581,7 @@ test('Katalog: Merkmale aus belastung, dosierung, Auflagen und Vergleichsgruppen
   }
   // Seit Katalog 1.41: 195 Dosierungen nach der Dauer eines Satzes und den Angaben im Text. 17 zählen Wiederholungen statt Haltezeit, Federn und die Standwaage auf der Line zählen Zeit; „hoch“ behalten nur Übungen mit einstellbarer Schwere
   const neu = m.filter(([, c]) => c.dosierung_seit === '1.41')
-  assert.equal(neu.length, 195)
+  assert.equal(neu.length, 193, 'zwei der 195 sind seit Katalog 1.43 gestrichen')
   assert.deepEqual(neu.filter(([, c]) => c.dosierung.stufen.hoch).map(([d]) => d.id).sort(), ['UEB-000372', 'UEB-000570', 'UEB-000802', 'UEB-001004', 'UEB-001005', 'UEB-001006', 'UEB-001011', 'UEB-001012', 'UEB-001131', 'UEB-001145'])
   for (const [id, art, arbeit, je, saetze, bereich] of [['UEB-001281', 'wiederholungen', 'halten', false, [2, 3], [4, 6]], ['UEB-001323', 'wiederholungen', 'kontrolle', true, [2, 3], [6, 10]],
     ['UEB-001162', 'haltezeit_s', 'mobil', false, [2, 2], [15, 20]], ['UEB-001188', 'haltezeit_s', 'mobil', true, [2, 2], [10, 15]], ['UEB-000643', 'wiederholungen', 'kraft_klein', false, [1, 2], [21, 21]],

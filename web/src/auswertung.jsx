@@ -64,7 +64,7 @@ export function MeinVerlauf({ quelle, uebungId }) {
 }
 function VerlaufBlatt({ r, zu }) {
   const da = useKatalog()
-  const ziel = r.quelle === 'katalog' ? (da?.has(r.uebung_id) ? '#uebung/' + r.uebung_id : null) : r.uebung_id ? '#eigene/' + r.uebung_id : null
+  const ziel = r.quelle === 'katalog' ? (da?.get(r.uebung_id)?.name ? '#uebung/' + r.uebung_id : null) : r.uebung_id ? '#eigene/' + r.uebung_id : null
   return <Blatt titel={r.name} zu={zu} fuss={ziel && <a class="nebenknopf" href={ziel}>{t('fortschritt.zur_uebung')}</a>}><VerlaufInhalt r={r} /></Blatt>
 }
 

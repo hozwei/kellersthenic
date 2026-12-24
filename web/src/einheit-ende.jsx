@@ -5,7 +5,7 @@ import { Hinweis, Symbol } from './teile.jsx'
 import { Blatt, Buehne, Halt, Posten, Seite, ansage, fest, fragen, useEinmal } from './seite.jsx'
 import { aendern, speichern, uuid7 } from './speicher.js'
 import { indexLesen } from './offline.js'
-import { useKatalog, useVerlauf, useZeilen } from './bestand.js'
+import { gibtEs, useKatalog, useVerlauf, useZeilen } from './bestand.js'
 import { antwortSetzen, einheitBeenden, einheitLoeschen, eintraege, laufendeEinheit, uebungDazu } from './einheit-daten.js'
 import { NotizBlatt, SaetzeBlatt } from './einheit-blaetter.jsx'
 import { UebungWaehlen } from './waehlen.jsx'
@@ -26,7 +26,7 @@ const geradeBeendet = (d) => Date.now() - new Date(d.beendet_am) < 3_600_000
 /** Beendete Einheit: gleich danach mit „Fertig“, später aus dem Verlauf mit „Noch einmal trainieren“. */
 export function Ende({ x }) {
   const { e, uebungen, saetze, werte } = x, d = e.daten, tag = tagVon(d.begonnen_am)
-  const eben = geradeBeendet(d)
+  const eben = geradeBeendet(d), katalog = useKatalog()
   const [blatt, setBlatt] = useState(null)
   const teile = uebungen.filter(u => saetze.get(u.id).length || werte.has(u.id)), ausgelassen = uebungen.length - teile.length
   const n = teile.reduce((a, u) => a + (gemachtVon(x, u)?.saetze || 0), 0), minuten = einheitMinuten(d)
@@ -44,7 +44,7 @@ export function Ende({ x }) {
       {eben && <UnterzielErfolg einheit={e.id} />}
       <ol class="route">{teile.map(u => { const w = werte.get(u.id), was = gemachtText(gemachtVon(x, u), u.daten.soll); return <Halt key={u.id} stand="fertig" marke={<Symbol name={ZEICHEN[w] || 'info'} />} titel={u.daten.name} data-eu={u.id}>
         <p>{was && fest(was + (w ? ' · ' : ''))}{w && <b class="kennung">{t('einheit.rm.' + w)}</b>}</p>
-        {w && w !== 'erledigt' && u.daten.uebung_quelle === 'katalog' && <p class="folge">{t('einheit.folge.' + w)}</p>}
+        {w && w !== 'erledigt' && u.daten.uebung_quelle === 'katalog' && gibtEs(katalog, u.daten.uebung_id) && <p class="folge">{t('einheit.folge.' + w)}</p>}
         {!w && <div class="antworten-klein" role="group" aria-label={t('einheit.deine_antwort')}>{Object.keys(ZEICHEN).map(k => <button key={k} type="button" data-antwort={k} onClick={() => antwortSetzen(u.id, k)}>{t('einheit.rm.' + k)}</button>)}</div>}
       </Halt> })}</ol>
       {ausgelassen > 0 && <p class="leise klein">{t(ausgelassen === 1 ? 'einheit.ohne_1' : 'einheit.ohne_n', { n: ausgelassen })}</p>}

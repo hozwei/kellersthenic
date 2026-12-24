@@ -92,7 +92,7 @@ export function Training() {
   const jeMonat = new Map()
   for (const e of tage.einheiten) if (monatVon(e.tag) < monat) jeMonat.set(monatVon(e.tag), (jeMonat.get(monatVon(e.tag)) || 0) + 1)
   const warnung = (v) => {
-    const p = pruefung.get(v.id), weg = p?.bloecke.find(b => b.status === 'nicht_gewaehlt' || b.status === 'nicht_verfuegbar')
+    const p = pruefung.get(v.id), weg = p?.bloecke.find(b => ['nicht_gewaehlt', 'nicht_verfuegbar', 'entfallen'].includes(b.status))
     return weg ? t('vorlage.pruefung.' + weg.status, { name: v.daten.bloecke[weg.index].name }) : p?.ueberschneidung.length ? t('vorlage.pruefung.ueberschneidung') : null
   }
   return <Seite titel={t('nav.training')} rechts={laufend ? t('training.seit', { zeit: seitText(laufend) }) : ''}>

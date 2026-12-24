@@ -90,13 +90,13 @@ const erstmals = (ids, marke, einheiten) => einheiten.filter(e => ids.some(id =>
  * Weg zu einem Unterziel.
  * z: {uebung_id, wiederholungen | dauer_s, last_kg, koennen: {Kennung: Zeit}}; k: {uebungen: Map, einheiten, erfahrung, zone,
  * geht(u): spricht auf Dauer nichts gegen die Übung, weg(id): Weg nach zielweg.js für Übungen ohne eigenen Weg}.
- * Ergebnis null (Übung unbekannt) oder {ziel, art: 'fertigkeit' | 'uebung', straenge, geschafft, gesamt, bereit}. Ein Strang:
+ * Ergebnis null (Übung unbekannt oder nicht mehr im Katalog) oder {ziel, art: 'fertigkeit' | 'uebung', straenge, geschafft, gesamt, bereit}. Ein Strang:
  * {id, offen, fertig, jetzt, schritte}; ein Schritt: {u, ids, kriterium, best, erreicht_am (erste Einheit mit der Marke), stand, wieder? (geschafft und noch einmal dran), hand, fraglich, tage, geht, ziel?}. stand: 'geschafft', 'jetzt'
  * oder 'offen'; jetzt: Index des Schritts, der dran ist (−1: keiner). bereit: Alles vor der Zielübung sitzt.
  */
 export function unterzielWeg(z, k) {
   const u = k.uebungen.get(z.uebung_id)
-  if (!u) return null
+  if (!u || u.entfallen) return null
   const f = fertigkeitZu(z.uebung_id), kriterium = { ...zielwertVon(z), je_seite: !!(u.coach?.dosierung?.je_seite ?? u.coach?.seitenweise ?? f?.zielwert.je_seite) }
   const ziel = { u, ids: [u.id], kriterium, best: bester([u.id], kriterium, k.einheiten), geht: k.geht(u), ziel: true, form: f?.form?.[1] ?? null }
   const straenge = f ? straengeAus(f, ziel, z, k) : [strangAusZielweg(k.weg(z.uebung_id), ziel, k)]

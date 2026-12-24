@@ -46,7 +46,7 @@ The exercise catalog comes with the image. **Katalog** ("Catalog") shows its sta
 - **Adjust exercises:** change individual fields (e.g. adapt notes to your own equipment). Only what changes is stored, together with the state the adjustment is based on.
 - **Resolve conflicts:** If an update changes an exercise that has been adjusted, the app shows both versions. The admin chooses **Meine Anpassung behalten** ("Keep my adjustment") or **Neue Fassung übernehmen** ("Take the new version").
 
-An update takes over new and changed exercises; hidden exercises and adjustments stay ([Operations](operations.md#update)). Exercises that are missing from the new catalog remain readable in old sessions.
+An update takes over new and changed exercises; hidden exercises and adjustments stay ([Operations](operations.md#update)). If the new catalog drops an exercise, it disappears from the app: from the list, search, selection and coach, also without a network. In old sessions it stays readable with its name and values. Custom sessions mark its block and start without it.
 
 ## Submitted exercises
 

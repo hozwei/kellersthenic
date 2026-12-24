@@ -49,6 +49,11 @@ export function useKatalog() {
   katalogJe.set(u, m)
   return m
 }
+/**
+ * Zeigt die App diese Übung? Ausgeblendete und nicht mehr mitgelieferte stehen in useKatalog nur ohne Namen, für die Rechnung mit dem Verlauf:
+ * Angeboten, verlinkt oder aufgelistet werden sie nie. Eigene Übungen und ein noch nicht geladener Katalog schließen nichts aus.
+ */
+export const gibtEs = (katalog, id) => !katalog || !/^UEB-/.test(id || '') || !!katalog.get(id)?.name
 /** Katalogzeilen und eigene Übungen für Vorschau, Prüfung und Tausch: id → Zeile (merkmale bzw. coach). */
 export function useZeilenMap() {
   const u = useWert(uebersichtLesen)

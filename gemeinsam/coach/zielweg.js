@@ -33,14 +33,14 @@ function schritteDavor(id, leichter) {
  * id: Zielübung, uebungen: Übersicht mit coach-Merkmalen, termine: Map Kennung → Termine, geht(u): spricht auf Dauer nichts gegen die
  * Übung (Geräte, Prüfung, Beschwerden, Auflagen)? wartet(u): fehlt der Zielübung nur noch eine Bestätigung im Profil?
  * zurueckgestellt(u): war sie zweimal nacheinander zu schwer (dann geht sie auch nicht)? Ergebnis: null
- * (Übung unbekannt) oder {ziel, moeglich, bereit, geschafft, jetzt, schritte: [{u, stand, tage}]}. stand: 'geschafft', 'jetzt',
+ * (Übung unbekannt oder nicht mehr im Katalog) oder {ziel, moeglich, bereit, geschafft, jetzt, schritte: [{u, stand, tage}]}. stand: 'geschafft', 'jetzt',
  * 'schwer' oder 'offen'; tage: bestätigte Tage; jetzt: Index des Schritts, der dran ist (-1: keiner). moeglich: Schlägt der Coach die
  * Zielübung selbst vor? Sonst endet sein Weg beim Schritt davor. bereit: Sie wäre dran, und nur ihre Bestätigung fehlt; bis dahin
  * bleibt es beim Schritt davor. geschafft: Die Zielübung selbst sitzt.
  */
 export function zielweg(id, { uebungen, termine = new Map(), erfahrung = null, zone, geht = (_u) => true, wartet = (_u) => false, zurueckgestellt = (_u) => false, leichter = leichtereStufen(uebungen) }) {
   const ziel = uebungen.find(u => u.id === id)
-  if (!ziel?.coach) return null
+  if (!ziel?.coach || ziel.entfallen) return null
   const m = musterVon(ziel), hoch = ziel.level ?? 3, tiefe = schritteDavor(id, leichter)
   const brauchbar = (u) => u.waehlbar !== false && !!u.coach?.geprueft && !!u.coach.dosierung, frei = (u) => brauchbar(u) && geht(u)
   // Je Niveau der beste Schritt: schon Geübtes, dann der nächste Lernschritt, dieselbe Grundübung, dasselbe Gerät.
