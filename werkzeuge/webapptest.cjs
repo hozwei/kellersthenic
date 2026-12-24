@@ -1,6 +1,6 @@
 // Browserprüfung der App vom Home-Bildschirm des iPhones: Kopfzeile und Fußleiste stehen ganz im Bild, das Dokument lässt sich nicht verschieben,
-// und oben haftet ein Element, von dem iOS die Farbe der Statusleiste nimmt. Kein Browser hier stellt die iOS-Hülle nach; geprüft wird die Regel für
-// display-mode: standalone mit den Höhen, die iOS dort meldet (100lvh, 100dvh und Rand oben je Einbau, in Punkten eines iPhones mit 402 × 874).
+// nichts federt über das Ende hinaus, und oben haftet ein Element, von dem iOS die Farbe der Statusleiste nimmt. Kein Browser hier stellt die iOS-Hülle
+// nach; geprüft wird die Regel für display-mode: standalone mit den Höhen, die iOS dort meldet (100lvh, 100dvh und Rand oben je Einbau, in Punkten eines iPhones mit 402 × 874).
 // Aufruf: ENGINE=webkit node webapptest.cjs http://127.0.0.1:18080 <ordner oder ergebnis.json>   (frischer Server, erster Admin chef / Start-Passwort-1)
 const pw = require(process.env.KS_PLAYWRIGHT || 'playwright')
 const engine = process.env.ENGINE || 'chromium'
@@ -41,6 +41,13 @@ const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok: !!ok, wert 
     const k = document.querySelector('.kopfzeile').getBoundingClientRect(), f = document.querySelector('.fussleiste').getBoundingClientRect()
     return { schub, kopf: Math.round(k.top), fuss: Math.round(Math.max(f.bottom, k.bottom) - innerHeight), leiste: f.width > 0 && f.top < innerHeight }
   })
+  /** Was am Handy federn würde: das Dokument und jeder senkrechte Rollbereich ohne overscroll-behavior none. iOS schaltet das Federn nur damit ab
+      (WebKit, ScrollingTreeScrollingNodeDelegateIOS::updateScrollViewForOverscrollBehavior); das Dokument federt dort auch, wenn es nicht scrollt. */
+  const federt = () => page.evaluate(() => {
+    const probe = ['timer-seite', 'blatt-inhalt'].map(k => { const e = document.createElement('div'); e.className = k; document.body.append(e); return e })
+    const wer = [document.documentElement, ...document.querySelectorAll('body *')].filter((e, i) => { const g = getComputedStyle(e); return (!i || /auto|scroll/.test(g.overflowY) && g.overflowX !== 'auto') && g.overscrollBehaviorY !== 'none' }).map(e => e.tagName.toLowerCase() + '.' + e.className)
+    probe.forEach(e => e.remove()); return wer
+  })
   try {
     await api('POST', '/anmeldung', { name: 'chef', passwort: 'Start-Passwort-1' })
     await api('POST', '/ich/passwort', { alt: 'Start-Passwort-1', neu: 'Webapp-Test-Passwort-9' })
@@ -53,6 +60,7 @@ const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok: !!ok, wert 
       for (const s of SEITEN) {
         await page.evaluate(s => { location.hash = '#' + s }, s); await page.waitForFunction(s => document.querySelector('.fussleiste [aria-current]')?.getAttribute('href') === '#' + (s === 'hangboard' ? 'training' : s), s); await page.waitForTimeout(150)
         const m = await lage(); pruefe(`${name}, ${s}: Kopf und Navigation ganz im Bild, nichts verschiebbar`, !m.schub && !m.kopf && Math.abs(m.fuss) <= (hoehe < 500 ? hoehe : 0) && m.leiste, [m, regel])
+        if (hoehe > 500) { const w = await federt(); pruefe(`${name}, ${s}: nichts federt über das Ende hinaus`, !w.length, w) }
         // Die Liste rollt innen, das Suchfeld bleibt.
         if (s === 'uebungen') { await page.waitForSelector('li.uebung-zeile'); const o = await page.evaluate(() => { const i = document.querySelector('.seite'); i.scrollTop = 900; (i.querySelector('.weiteres') || i).scrollTop += 900; return Math.round(document.querySelector('.sucher').getBoundingClientRect().top) }); pruefe(name + ', uebungen: das Suchfeld bleibt beim Rollen stehen', o >= 0, o) }
         if (hoehe > 500) {

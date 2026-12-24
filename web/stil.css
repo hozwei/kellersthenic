@@ -37,7 +37,10 @@
    .buehne (die eine Aufgabe), .eingabe (womit man handelt), .daumen (der Hauptknopf) und .weiteres (zum Nachsehen).
    Der Hauptknopf steht im Markup direkt hinter dem, was er bestätigt; so kommen Tastatur und Vorlesehilfe sofort zu ihm. Am Handy liegt er immer unten. */
 *, *::before, *::after { box-sizing: border-box; }
-html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Nichts federt über das Ende hinaus: Am iPhone zieht sich sonst auf kurzen Seiten die ganze App samt Kopfzeile und Fußleiste vom Rand weg, auf langen
+   reißt die Bühne von der Kopfzeile ab. Beide Angaben sind nötig: am html für das Dokument (iOS federt es auch dann, wenn es nicht scrollt), an .seite für
+   den Inhalt. contain genügt nicht, es verhindert nur das Weiterreichen. */
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-y: none; }
 body { --seitenrand: max(min(var(--a5), 5.2vw), calc((100% - 36rem) / 2)); margin: 0; height: 100%; height: 100dvh; display: flex; flex-direction: column; background: var(--grund); color: var(--text); font: 550 1rem/1.4 Manrope, Arial, sans-serif; overflow-wrap: break-word; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 ul, ol { list-style: none; }
@@ -51,7 +54,7 @@ button { cursor: pointer; }
 .leise { color: var(--leise); }
 .klein { font-size: .875rem; }
 /* position: relative, damit absolut gesetzte Teile (.nur-vorleser) mit der Seite scrollen und nicht das Dokument verlängern. */
-.seite { position: relative; flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain; }
+.seite { position: relative; flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain none; }
 
 /* 2 Bühne: die eine farbige Fläche der Seite. Sie beginnt mit der Kopfzeile und stellt eine Frage oder gibt eine Antwort.
    Alle Bausteine funktionieren darauf ohne eigene Regeln, weil sie nur die umgedeuteten Werte lesen. */
@@ -469,7 +472,7 @@ dialog.blatt::backdrop { background: rgb(6 8 20 / .62); }
 .blatt-kopf .tippfeld { margin-right: var(--randzug); }
 /* Der Inhalt füllt auch ein hohes Blatt: Ein Tipp auf die leere Fläche träfe sonst den Dialog selbst und schlösse es. Der Abstand zum Kopf liegt im
    rollenden Teil, damit der Fokusring des ersten Felds ganz zu sehen ist. */
-.blatt-inhalt { flex: auto; overflow: hidden auto; padding: var(--a2) var(--seitenrand, var(--a5)) max(var(--a5), env(safe-area-inset-bottom)); }
+.blatt-inhalt { flex: auto; overflow: hidden auto; overscroll-behavior-y: none; padding: var(--a2) var(--seitenrand, var(--a5)) max(var(--a5), env(safe-area-inset-bottom)); }
 
 /* 15 Fußleiste */
 .fussleiste { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 min(var(--a2), 2vw) env(safe-area-inset-bottom); background: var(--grund); border-top: 1px solid var(--rand); }
@@ -730,7 +733,7 @@ th { color: var(--leise); font-size: .8125rem; font-weight: 550; }
 dialog.timer { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--grund); color: var(--text); overflow: hidden; }
 dialog.timer[open] { display: flex; flex-direction: column; }
 dialog.timer::backdrop { background: var(--grund); }
-.timer-seite { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain; }
+.timer-seite { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; overscroll-behavior: contain none; }
 .timer .buehne { flex: 1 0 auto; }
 .timer .timer-wort { margin-top: auto; }
 .timer .uhr { margin: 0 0 0 -.06em; }
