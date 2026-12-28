@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {deflateSync,crc32} from 'node:zlib'
 import {v,node,box,mesh} from './bauen.mjs'
+import {zeichen} from './zubehoer.mjs'
 
 // Die Außenmaße des Kiesbetts sind aus den beiden Fotos geschätzt.
 const breite=5.20,tiefe=4.40,rand=.16
@@ -220,6 +221,65 @@ function druck(gewebe){
   }
   return [png(n,bild)]
 }
+// Oberflächen des Zubehörs (zubehoer.mjs). Die Bilder sind hell und tönen die Farbe des Materials nur ab, die Höhen ergeben das Relief.
+const stoffarten={
+  Kork:{n:384,tief:1.1},Birke:{n:512},Sperrkante:{n:128},Noppen:{n:256,tief:5.5},Neopren:{n:128,tief:.5},Webgurt:{n:128,tief:2.6},Filz:{n:192,tief:.9},
+  Feingummi:{n:192,tief:1},Narbung:{n:192,tief:.55},'Narbung schwarz':{n:192,tief:.55},'Narbung hell':{n:192,tief:.55},
+  Gumminarbung:{n:256,tief:3.2},'Etikett Gorilla':{n:512,tief:.6},Griffraster:{n:128,tief:3.4},'Gewicht 3':{n:256,tief:1.2},'Gewicht 5':{n:256,tief:1.2}
+}
+function stoffbild(name){
+  const {n,tief}=stoffarten[name],rng=zufall(4211+name.length*97),farbe=new Uint8ClampedArray(n*n*3),hoehen=new Float32Array(n*n),w=Math.PI*2/n
+  // Nahtloses, weiches Rauschen: zufälliges Gitter mit z Zellen je Seite
+  const feld=z=>{const g=Float32Array.from({length:z*z},()=>rng());return (x,y)=>{const u=x/n*z,q=y/n*z,i=Math.floor(u),j=Math.floor(q),a=u-i,b=q-j,f=a*a*(3-2*a),h=b*b*(3-2*b),G=(k,l)=>g[((l%z+z)%z)*z+(k%z+z)%z];return (G(i,j)*(1-f)+G(i+1,j)*f)*(1-h)+(G(i,j+1)*(1-f)+G(i+1,j+1)*f)*h}}
+  let zellen=null,zellen_text=null
+  if(name==='Kork'){const z=42;zellen={z,p:Array.from({length:z*z},()=>[rng(),rng(),rng(),rng()])}}
+  const grob=feld(name==='Birke'?5:9),mittel=feld(name==='Birke'?11:26),fein=feld(Math.floor(n/3))
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    let r=1,g=1,b=1,h=0;const k=rng()-.5
+    if(zellen){
+      const {z,p}=zellen,u=x/n*z,q=y/n*z;let d1=9,d2=9,t
+      for(let j=Math.floor(q)-1;j<=Math.floor(q)+1;j++)for(let i=Math.floor(u)-1;i<=Math.floor(u)+1;i++){const c=p[((j%z+z)%z)*z+(i%z+z)%z],d=Math.hypot(u-i-c[0],q-j-c[1]);if(d<d1){d2=d1;d1=d;t=c}else if(d<d2)d2=d}
+      const rand=Math.min(1,(d2-d1)*3.2),ton=t[2]<.12?.5+.18*t[3]:.74+.26*t[3],m=ton*(.82+.18*rand)+.05*k
+      r=m;g=m*(t[2]<.12?.9:.985);b=m*(t[2]<.12?.84:.96);h=.55*rand+.35*t[3]-(t[2]<.12?.35:0)
+    }else if(name==='Birke'){
+      // Fladern und feine Fasern entlang x
+      const zug=y+26*grob(x*.35,y*1.6)+7*mittel(x*.5,y*2),ring=.5+.5*Math.sin(zug*w*19),faser=fein(x*.06,y*1.9)
+      const m=.93+.05*ring-.06*Math.pow(faser,3)+.018*k+.03*(grob(x,y)-.5);r=m;g=m*.985;b=m*.95
+    }else if(name==='Sperrkante'){
+      const lage=Math.floor(y/n*9),m=(lage%2?.68:.98)+.1*(fein(x,lage*9)-.5)+.05*k;r=m;g=m*(lage%2?.92:.99);b=m*(lage%2?.82:.95)
+    }else if(name==='Noppen'){
+      // Fischgrät aus schrägen Stegen, vier Reihen je Kachel
+      const reihe=y/n*4,i=Math.floor(reihe),a=reihe-i,s=((x/n*8+(i%2?a:1-a))%1+1)%1,steg=Math.min(1,Math.max(0,(.36-Math.abs(s-.5))*9)),fuge=Math.min(1,Math.min(a,1-a)*16)
+      h=steg*fuge;const m=.36+.64*h+.04*k;r=g=b=m;h+=.03*k
+    }else if(name==='Webgurt'){
+      const i=Math.floor(x/n*8),j=Math.floor(y/n*8),a=x/n*8-i,c=y/n*8-j,oben=(i+j)%2;h=oben?Math.sin(a*Math.PI)*(.75+.25*Math.sin(c*Math.PI)):.7*Math.sin(c*Math.PI)*(.75+.25*Math.sin(a*Math.PI));const m=.6+.4*h+.05*k;r=g=b=m
+    }else if(name==='Griffraster'){
+      // Feine rechteckige Noppen, 5 × 4 je Kachel
+      const a=x/n*5%1,c=y/n*4%1,e=Math.min(1,Math.max(0,(Math.min(a,1-a)-.09)*9))*Math.min(1,Math.max(0,(Math.min(c,1-c)-.09)*9));h=e;const m=.5+.5*e+.05*k;r=g=b=m
+    }else if(name.startsWith('Gewicht')){
+      // Weiße Zahl über KG auf genarbtem Gummi. Feld 26 × 56 mm
+      const u=x/n*26,q=y/n*56,L=name.endsWith('3')?[[7,12.5,8,9.2],[8,9.2,11,7.4],[11,7.4,15,7.4],[15,7.4,18,9.4],[18,9.4,18.4,13],[18.4,13,17,16.4],[17,16.4,13.6,18],[13.6,18,17.4,19.8],[17.4,19.8,18.8,23.4],[18.8,23.4,18.2,27.4],[18.2,27.4,15,29.6],[15,29.6,11,29.6],[11,29.6,7.8,27.6],[7.8,27.6,7,24]]:[[18,7.6,8.6,7.6],[8.6,7.6,8,17],[8,17,11.4,15.4],[11.4,15.4,15.4,15.8],[15.4,15.8,18.2,18.4],[18.2,18.4,18.8,22.6],[18.8,22.6,18,27],[18,27,15,29.6],[15,29.6,11,29.6],[11,29.6,7.8,27.6],[7.8,27.6,7,24.4]],K=[[5.4,37.2,5.4,47.6],[10.8,37.2,5.8,42.8],[7.4,41.4,11,47.6],[21,39.8,19.4,37.6],[19.4,37.6,16.4,37.6],[16.4,37.6,14.6,40],[14.6,40,14.6,44.8],[14.6,44.8,16.4,47.2],[16.4,47.2,19.4,47.2],[19.4,47.2,21,45.4],[21,45.4,21,42.8],[21,42.8,18.4,42.8]]
+      const nah=(A,w)=>Math.min(...A.map(([a,c,e,f])=>{const X=e-a,Y=f-c,t=Math.max(0,Math.min(1,((u-a)*X+(q-c)*Y)/(X*X+Y*Y)));return Math.hypot(u-a-t*X,q-c-t*Y)-w})),weiss=Math.max(0,Math.min(1,.5-Math.min(nah(L,2.35),nah(K,1.45))*5)),z=mittel(x,y)*.5+fein(x,y)*.5,m=.142+.05*z
+      h=weiss>.5?.6:z;r=m+(.93-m)*weiss;g=m+(.935-m)*weiss;b=m*1.05+(.94-m)*weiss
+    }else if(name==='Etikett Gorilla'){
+      // Schild 85 × 33 mm, schmale weiße Großbuchstaben auf schwarzem Gewebe
+      if(!zellen_text){zellen_text=[];const text='GORILLA SPORTS',breit=[...text].map(c=>c===' '?3.6:c==='I'?3.6:7),summe=breit.reduce((a,c)=>a+c,0)-2,ex=76/summe,ey=20/7;let x0=0;for(const [i,c] of [...text].entries()){for(const zug of (zeichen[c]??'').split('|').filter(Boolean)){const p=zug.replace(/^00 /,'').trim().split(/\s+/).map(Number);for(let j=2;j<p.length;j+=2)zellen_text.push([4.5+(x0+p[j-2])*ex,26.5-p[j-1]*ey,4.5+(x0+p[j])*ex,26.5-p[j+1]*ey])}x0+=breit[i]}}
+      const u=x/n*85,q=y/n*33;let e=99;for(const [a,c,f,i] of zellen_text){const X=f-a,Y=i-c,t=Math.max(0,Math.min(1,((u-a)*X+(q-c)*Y)/(X*X+Y*Y)));e=Math.min(e,Math.hypot((u-a-t*X)*1.25,q-c-t*Y))}
+      const weiss=Math.max(0,Math.min(1,.5-(e-1.35)*4)),m=.075+.02*Math.sin(x*w*64)*Math.sin(y*w*32)+.02*k;h=weiss*.7;r=g=b=m+(.95-m)*weiss
+    }else if(name==='Gumminarbung'){
+      const q=.5*mittel(x,y)+.5*fein(x*1.5%n,y*1.5%n);h=q+.35*k;const m=.78+.3*(q-.3)+.06*k;r=g=b=Math.min(1,m)
+    }else if(name==='Neopren'||name==='Filz'){
+      const q=mittel(x,y)*.4+fein(x,y)*.6;h=q+.5*k;const m=.84+.16*q+.06*k;r=g=b=m
+    }else{
+      const q=.35*mittel(x,y)+.65*fein(x,y);h=name==='Feingummi'?q+.25*k:q;const m=.95+.05*q;r=g=b=m
+    }
+    farbe.set([255*r,255*g,255*b],3*(y*n+x));hoehen[y*n+x]=h
+  }
+  if(!tief)return [png(n,farbe)]
+  const normal=new Uint8ClampedArray(n*n*3),at=(x,y)=>hoehen[(n+y)%n*n+(n+x)%n]
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)normal.set(v((at(x-1,y)-at(x+1,y))*tief,(at(x,y+1)-at(x,y-1))*tief,2).normalize().multiplyScalar(127).addScalar(128).toArray(),(y*n+x)*3)
+  return [png(n,farbe),png(n,normal)]
+}
 export function bodentexturen(bytes){
   const glb=Buffer.from(bytes)
   const ende=20+glb.readUInt32LE(12)
@@ -228,10 +288,10 @@ export function bodentexturen(bytes){
   let offset=teile[0].length
   daten.images=[];daten.textures=[]
   daten.samplers=[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}]
-  for(let name of ['Kies','Granit','Rotbuche','Play','Gewebe']){
+  for(let name of ['Kies','Granit','Rotbuche','Play','Gewebe',...Object.keys(stoffarten)]){
     const material=daten.materials.find(m=>m.name===name)
     if(!material)continue
-    const [basis,normal]=(name==='Play'||name==='Gewebe'?druck(name==='Gewebe'):name==='Rotbuche'?maserung():korn(name==='Granit')).map(png=>{
+    const [basis,normal]=(stoffarten[name]?stoffbild(name):name==='Play'||name==='Gewebe'?druck(name==='Gewebe'):name==='Rotbuche'?maserung():korn(name==='Granit')).map(png=>{
       const bufferView=daten.bufferViews.push({buffer:0,byteOffset:offset,byteLength:png.length})-1
       const source=daten.images.push({mimeType:'image/png',bufferView})-1
       const pad=(4-png.length%4)%4

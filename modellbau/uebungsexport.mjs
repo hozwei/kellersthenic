@@ -95,7 +95,7 @@ function vorlageSuchen(teil,quelle,belegt){
   throw Error('Kein passendes Geräteteil für '+teil.name)
 }
 
-export async function exportieren(szeneId){
+export async function exportieren(szeneId,zusatz=null){
   const figur=szeneId.endsWith('_weiblich')?'weiblich':szeneId.endsWith('_maennlich')?'maennlich':null
   if(!figur)throw Error('Szene ohne Figur · '+szeneId)
   const id=szeneId.slice(0,-figur.length-1)
@@ -162,8 +162,9 @@ export async function exportieren(szeneId){
     if(a.some((e,j)=>Math.abs(e-b[j])>1e-6))throw Error(szeneId+' · Lage weicht ab · '+o.name)
   })
   // Geräte
-  const geraete=[]
-  for(const h of huellen){
+  const geraete=zusatz?.geraete??[]
+  if(zusatz&&huellen.length)throw Error(szeneId+' · Gerät doppelt')
+  if(!zusatz)for(const h of huellen){
     if(h.matrix.elements.some((e,j)=>Math.abs(e-new T.Matrix4().elements[j])>1e-9))throw Error(szeneId+' · Hülle nicht im Ursprung · '+h.name)
     const gdatei='Modelle/'+h.name+'.glb'
     if(!existsSync(basis+gdatei))throw Error(szeneId+' · Gerätedatei fehlt · '+gdatei)
@@ -181,17 +182,19 @@ export async function exportieren(szeneId){
   const fo=formenKodieren(haut.geometry,szeneId),{F,m}=fo
   // Bewegung
   const clip=animations[0]
+  if(zusatz)clip.tracks.push(...zusatz.spuren)
   const bw=bewegungKodieren(clip,F,knoten=>knochen.some(k=>k.name===knoten)||Boolean(blick?.getObjectByName(knoten))||geraete.some(gr=>gr.teile.some(([,n])=>n===knoten)),szeneId)
   const kopf={format:'boulder-uebung',version:UEBUNG_VERSION,id,figur,...(blick?{blicksignal:1}:{}),...(wand?{wand}:{}),...(Object.keys(vorfuss).length?{vorfuss}:{}),...(abrollsohle?{abrollsohle:1}:{}),
     quelle:{datei:quelleDatei,sha256:sha(qb)},basis:{datei:basisDatei,sha256:sha(bb)},bindung,namen,
-    knochen:knochen.length,formen:{netz:'Koerper',anzahl:F,punkte:m,raster:RASTER,normalen:NORMALEN},geraete,
+    knochen:knochen.length,formen:{netz:'Koerper',anzahl:F,punkte:m,raster:RASTER,normalen:NORMALEN},geraete,...(zusatz?.weich?.length?{weich:zusatz.weich.map(w=>w.kopf)}:{}),
     clip:bw.clip}
   const inhalt=datei('BTU1',kopf,[['ruhe',new Uint8Array(ruhe.buffer)],['punkte',fo.punkte],['formen',fo.formen],['normalen',fo.normalen],
-    ['bewegung',bw.bewegung],['gewichtszeiten',bw.gewichtszeiten],['gewichte',bw.gewichte]])
+    ['bewegung',bw.bewegung],['gewichtszeiten',bw.gewichtszeiten],['gewichte',bw.gewichte],
+    ...(zusatz?.weich??[]).flatMap((w,i)=>w.teile.map(([n,b])=>['w'+i+'_'+n,b]))])
   const ziel='Uebungen/'+szeneId+'.ueb.gz'
   const gepackt=zlib.gzipSync(inhalt,{level:9})
   await fs.writeFile(basis+ziel,gepackt)
-  return {szeneId,datei:ziel,bytes:gepackt.length,roh:qb.length,punkte:m,formen:F,abweichung:await vergleichen(szeneId,inhalt,{scene,animations})}
+  return {szeneId,datei:ziel,bytes:gepackt.length,roh:qb.length,punkte:m,formen:F,abweichung:await vergleichen(szeneId,inhalt,{scene,animations:zusatz?[Object.assign(clip.clone(),{tracks:clip.tracks.slice(0,-zusatz.spuren.length||undefined)})]:animations,nurHaut:!!zusatz})}
 }
 
 // Korrekturformen einer Haut (Fassung 1): nur bewegte Punkte, 0,02-mm-Raster,
@@ -282,7 +285,7 @@ export async function vergleichen(szeneId,inhalt,original){
     geraetA.push(...meshes(original.scene.getObjectByName(name)))
     geraetB.push(...meshes(neu.scene.getObjectByName(name)))
   }
-  for(const g of neu.kopf.geraete){geraetA.push(...meshes(original.scene.getObjectByName(g.huelle)));geraetB.push(...meshes(neu.scene.getObjectByName(g.huelle)))}
+  if(!original.nurHaut)for(const g of neu.kopf.geraete){geraetA.push(...meshes(original.scene.getObjectByName(g.huelle)));geraetB.push(...meshes(neu.scene.getObjectByName(g.huelle)))}
   if(geraetA.length!==geraetB.length)throw Error(szeneId+' · Geräteteile fehlen')
   const zt=original.animations[0].tracks.find(t=>t.name.endsWith('.morphTargetInfluences')).times
   const proben=[]

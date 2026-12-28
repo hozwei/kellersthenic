@@ -49,7 +49,12 @@ const uebungen=jsWert('uebungen.js','UEBUNGEN')
 // Name mit Prüfsumme vor der ersten Endung (kh_curl_maennlich.<h>.bew.bin).
 const benennen=(p,inhalt)=>{const d=path.posix.dirname(p),n=path.posix.basename(p),i=n.indexOf('.');return (d==='.'?'':d+'/')+n.slice(0,i)+'.'+hash(inhalt)+n.slice(i)}
 const ausgabe=new Map(),zuordnung={}
-const ablegen=(p,inhalt)=>{const n=benennen(p,inhalt);ausgabe.set(n,Buffer.from(inhalt));return n}
+// Bewegungen und Formen gehen gleich auf die Platte: Bei über 600 Übungen passen sie nicht mehr zusammen in den Speicher.
+const lager=ziel+'.teile';fs.rmSync(lager,{recursive:true,force:true});fs.mkdirSync(lager,{recursive:true})
+const ablegen=(p,inhalt)=>{const n=benennen(p,inhalt)
+  if(n.startsWith('Uebungen/')){const aus=path.join(lager,path.posix.basename(n));if(!ausgabe.has(n))fs.writeFileSync(aus,inhalt);ausgabe.set(n,{aus})}
+  else ausgabe.set(n,Buffer.from(inhalt))
+  return n}
 const abbilden=(p,inhalt)=>(zuordnung[p]=ablegen(p,inhalt))
 
 // Geräte und Muskelkarte über window.DATEIEN. Die Latzugszenen kommen als
@@ -178,8 +183,8 @@ ausgabe.set('sw.js',Buffer.from(text('../Modellbau/sw-vorlage.js').replace("'@KE
 
 fs.rmSync(ziel,{recursive:true,force:true})
 let gesamt=0,gepackt=0
-for(const [n,inhalt] of ausgabe){
-  const datei=path.join(ziel,n)
+for(const [n,wert] of ausgabe){
+  const inhalt=wert.aus?fs.readFileSync(wert.aus):wert,datei=path.join(ziel,n)
   fs.mkdirSync(path.dirname(datei),{recursive:true})
   fs.writeFileSync(datei,inhalt)
   gesamt+=inhalt.length
@@ -189,6 +194,7 @@ for(const [n,inhalt] of ausgabe){
     else gepackt+=inhalt.length
   }else gepackt+=inhalt.length
 }
+fs.rmSync(lager,{recursive:true,force:true})
 const gz=n=>{const f=path.join(ziel,n);return fs.existsSync(f+'.gz')?fs.statSync(f+'.gz').size:fs.statSync(f).size}
 const seite=['index.html',skripte['technik.js'],skripte['uebungen.js'],css,schrift,zuordnung['muskelkarte.svg'],...[...html.matchAll(/src="([\w.-]+\.js)"/g)].map(m=>m[1])]
 bericht.seite_kb=Math.round([...new Set(seite)].reduce((s,n)=>s+gz(n),0)/1e3)

@@ -18,7 +18,7 @@
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, gunzipSync, gzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
@@ -55,6 +55,12 @@ const ziel = join(stufe, '3d')
 const neutral = await import('./neutral.mjs').catch(() => null)
 if (neutral) {
   neutral.ordner(ziel)
+  // Die gepackten Fassungen stammen noch aus der Webfassung: neu packen, wo der Text jetzt anders ist
+  for (const d of readdirSync(ziel, { recursive: true })) {
+    if (!/\.(m?js|json|css|html|svg|txt|webmanifest)\.gz$/.test(d)) continue
+    const klar = readFileSync(join(ziel, d.slice(0, -3)))
+    if (!gunzipSync(readFileSync(join(ziel, d))).equals(klar)) writeFileSync(join(ziel, d), gzipSync(klar, { level: 9 }))
+  }
   const funde = neutral.pruefen(ziel)
   if (funde.length) throw Error('Herkunftsangabe im Paket: ' + funde.map(f => `${f.datei}:${f.zeile}`).join(', '))
 }

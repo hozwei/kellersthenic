@@ -122,11 +122,12 @@ export function figurTeilen(glb,figur,basis){
 }
 
 // Übungsdatei → {bewegung, formen}. Die Bewegung ist dieselbe Datei mit leeren
-// Formabschnitten, die Formdatei (BTUF) trägt nur punkte, formen, normalen.
-const FORMTEILE=['punkte','formen','normalen']
+// Formabschnitten, die Formdatei (BTUF) trägt nur punkte, formen, normalen und,
+// wenn vorhanden, die Feinkorrektur dünner Dreiecke (x_punkte, x_formen).
+const FORMFELDER=['punkte','formen','normalen','x_punkte','x_formen']
 export function uebungTeilen(inhalt){
   const {kopf,teile}=dateiLesen(inhalt)
-  const k={...kopf};delete k.abschnitte
+  const k={...kopf},FORMTEILE=FORMFELDER.filter(n=>teile[n]);delete k.abschnitte
   const bewegung=datei('BTU1',k,kopf.abschnitte.map(([name])=>[name,FORMTEILE.includes(name)?new Uint8Array(0):teile[name]]))
   const formen=datei('BTUF',{format:'boulder-formen',version:UEBUNG_VERSION,id:kopf.id,figur:kopf.figur},FORMTEILE.map(n=>[n,teile[n]]))
   // Gegenprobe: beide Teile ergeben wieder genau die Abschnitte der Übungsdatei.

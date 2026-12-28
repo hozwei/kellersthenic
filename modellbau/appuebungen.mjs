@@ -28,8 +28,11 @@ const uebungen=wert('uebungen.js','UEBUNGEN'),szenen=wert('szenen.js','SZENEN')
 const freigaben=JSON.parse(fs.readFileSync(new URL('./freigaben.json',import.meta.url),'utf8')),fehlt=[]
 // Jede Übung muss die Geräte zeigen, die der Katalog für sie nennt (23.12.2026: eine Kniebeuge stand ohne Hanteln und Bank da).
 const katalog=new Map(JSON.parse(fs.readFileSync(new URL('../Uebungskatalog/03_Übungskatalog/Katalog.json',import.meta.url),'utf8')).map(u=>[u.id,u]))
-const GERAET={kurzhanteln:/kurzhanteln|hantel_lang/,langhantel_frei:/langhantel/,sz_hantel:/sz\.glb/,maxxus_81:/multipresse/,sprossenwand:/sprossen_l/,ringe:/sprossen_zubehoer/,giboard_1:/giboard/,wall:/^wand$/m,none:/(?:)/}
+const GERAET={kurzhanteln:/kurzhanteln|hantel_lang|hantel_kappe/,langhantel_frei:/langhantel/,sz_hantel:/sz(_scheiben)?\.glb/,maxxus_81:/multipresse/,sprossenwand:/sprossen/,ringe:/sprossen_zubehoer|ringe\.glb/,giboard_1:/giboard/,wall:/^wand$/m,none:/(?:)/,mark:/(?:)/,slide:/gleitscheiben/,rod:/gymnastikstab/,
+  lowbar:/tolymp_cross|multipresse/,parallel:/dips|parallettes/,parallettes:/parallettes/,step:/steppbrett/,stick:/gymnastikstab/,kettlebell:/kettlebell/,baender:/baender/,anchor:/sprossen|baender/,bench:/bank/,bar:/multipresse|sprossen|tolymp_cross/,bars:/parallettes/,dipbarren:/dips/,box:/sprungkasten/,reckanlage:/tolymp_cross/,tolymp:/tolymp_cross/,walltowel:/^wand$|handtuch/m,grip:/sprossen|handtuch/,scheiben:/(^|\/)scheiben(_zwei)?\.glb/m}
 function geraetePruefen(id,kopf,umgebung){
+  if(['p2_maxxus_654','p2_maxxus_658'].includes(id)&&kopf.geraete.some(g=>/\/bank/.test(g.datei)))return // Beinteil der Bank, ohne Seilzug
+  if(['p2_frei_842','p2_frei_851'].includes(id))umgebung={...umgebung,bank:null} // Bank nur für eine andere Stufe, gezeigt ist die Fassung an der Wand bzw. am Boden
   const da=[...kopf.geraete.map(g=>g.datei),...(kopf.wand?['wand']:[])].join('\n'),soll=GERAET[umgebung.geraet]
   if(!soll)throw Error(id+' · Gerät '+umgebung.geraet+' ist appuebungen.mjs unbekannt')
   if(!soll.test(da)||(umgebung.bank&&!/\/bank/.test(da)))throw Error(id+' · Gerät laut Katalog fehlt in der Animation: '+umgebung.geraet+(umgebung.bank?' mit Bank':'')+' (vorhanden: '+(da||'nichts')+')')

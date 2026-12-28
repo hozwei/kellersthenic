@@ -92,11 +92,14 @@ function formenfolge(aufnehmen,fehlergrenze=.00022){
   return proben.sort((a,b)=>a.u-b.u)
 }
 
+const DICHT={kniefall:[[192,195].map(y=>y/120)],p2_mac_948:[[29,30],[51,54],[63,64],[66,67],[76,84],[93,102],[156,160],[174,177],[186,189],[204,205],[210,211]].map(x=>x.map(y=>y/120))}
 // Die Abtastzeiten enthalten auch die Übergänge der Formgewichte.
 // Sonst kann die Zeitinterpolation drei Formen gleichzeitig mischen.
-function zeitfolge(proben,umlauf){
+function zeitfolge(proben,umlauf,dicht=[]){
   const rate=120
   const t=Array.from({length:rate*dauer+1},(_,i)=>i/rate)
+  // Schnelle Stellen zusätzlich mit 960 Bildern je Sekunde abtasten, sonst weicht das Zwischenbild über 2 mm ab
+  for(const [a,b] of dicht)for(let i=1;i<(b-a)*960;i++)t.push(a+i/960,dauer-a-i/960)
   for(const {u} of proben){
     if(u===0||u===1)continue
     if(umlauf)t.push(u*dauer)
@@ -153,7 +156,7 @@ export async function clip(pose,figur,seite){
   // Bei gleichzeitiger Knie- und Wandauflage muss die interpolierte
   // Haut zwischen den Schlüsseln innerhalb der Bodenauflage bleiben.
   },['knie_wand','kh_crunch_brust'].includes(pose)?.000033:undefined)
-  const ort=[],gewichte=[],zeiten=zeitfolge(proben,umlauf)
+  const ort=[],gewichte=[],zeiten=zeitfolge(proben,umlauf,DICHT[pose])
   form.stellen(pose,0,s)
   // Diese Attributwerte gelten für eine einzelne Stellung. Eine
   // Standalone-GLB soll kein eingefrorenes Druckbild mitliefern.

@@ -6,7 +6,7 @@ import {ballensohlen} from './sohlenbogen.mjs'
 // Geräten, Bewegung und Korrekturformen wiederherstellen. Läuft im Browser
 // (über technik.js) und in Node. Format: Uebungsformat.md
 //. Erwartet bereits entpackte Daten.
-import {BufferAttribute,BufferGeometry,AnimationClip,Group,Object3D,NumberKeyframeTrack,QuaternionKeyframeTrack,VectorKeyframeTrack} from 'three'
+import {Mesh,BufferAttribute,BufferGeometry,AnimationClip,Group,Object3D,NumberKeyframeTrack,QuaternionKeyframeTrack,VectorKeyframeTrack} from 'three'
 
 const KENNUNG={uebung:'BTU1',bindung:'BTB1',formen:'BTUF',haut:'BTH1',latzugkoerper:'BTK1',flaechen:'BTM1'}
 const DATEIART={uebung:'Übungsdatei',bindung:'Bindungsdatei',formen:'Formdatei',haut:'Hautdatei',latzugkoerper:'Latzugkörper',flaechen:'Muskelflächen'}
@@ -122,6 +122,8 @@ export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
     }
     szene.add(gruppe)
   }
+  // Weiche Geräteteile (Band, Ringgurt): eigenes Netz mit Formen über die Zeit, Material vom Netz des Geräts
+  const weichspuren=(kopf.weich||[]).map((w,i)=>weichSetzen(szene,geraete.get(w.datei)?.scene,w,k=>teile['w'+i+'_'+k]))
   // Bewegung: 60 Hz, int16, Differenzen über die Zeit
   const {name,dauer,rate,proben:N,spuren,gewichte}=kopf.clip
   const zeiten=Float32Array.from({length:N},(_,i)=>i===N-1?dauer:i/rate)
@@ -152,6 +154,7 @@ export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
   // Formgewichte mit eigenen Zeitpunkten
   const gewichtsspur=formgewichte(kopf,teile)
   if(!getrennt)tracks.push(gewichtsspur)
+  tracks.push(...weichspuren)
   const clip=new AnimationClip(name,dauer,tracks)
   ruhezustand(szene,tracks)
   // Getrennte Formen: Haut und Gewichtsspur nachträglich einsetzen. Danach
@@ -164,6 +167,31 @@ export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
     ruhezustand(szene,[gewichtsspur])
   }:null
   return {scene:szene,animations:[clip],kopf,formenEinsetzen}
+}
+
+// Weiches Netz: Punkte der ersten Form ganz (float32), jede weitere als Differenz zur vorigen (int16 im Raster).
+// Normalen werden hier gerechnet. Die Gewichte blenden linear zwischen zwei Formen, Zeitpunkte in kopf.weich[].zeiten.
+function weichSetzen(szene,quelle,w,teil){
+  const netz=quelle?.getObjectByName(w.netz)
+  if(!netz?.isMesh)throw Error('Netz für weiches Teil fehlt · '+w.netz)
+  const n=w.punkte,F=w.formen,lage=f32(teil('lage')),d=ebenen16(teil('formen'),3*n*(F-1))
+  if(lage.length!==3*n)throw Error('Weiches Teil beschädigt')
+  const ix=teil('index'),index=w.index===4?new Uint32Array(ix.buffer.slice(ix.byteOffset,ix.byteOffset+ix.byteLength)):ebenen16(ix,ix.length/2)
+  const g=new BufferGeometry();g.setAttribute('position',new BufferAttribute(lage,3));g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals()
+  for(const [name,gr] of w.felder||[])g.setAttribute(name,new BufferAttribute(f32(teil(name)),gr))
+  const nb=g.attributes.normal.array,P=[new BufferAttribute(new Float32Array(3*n),3)],N=[new BufferAttribute(new Float32Array(3*n),3)],q=new Int32Array(3*n)
+  for(let f=1;f<F;f++){
+    const p=new Float32Array(3*n),h=new BufferGeometry(),z=new Float32Array(3*n)
+    for(let i=0;i<3*n;i++){q[i]+=unzig(d[(f-1)*3*n+i]);p[i]=q[i]*w.raster;z[i]=lage[i]+p[i]}
+    h.setAttribute('position',new BufferAttribute(z,3));h.setIndex(g.index);h.computeVertexNormals()
+    const m=h.attributes.normal.array;for(let i=0;i<3*n;i++)m[i]-=nb[i]
+    P.push(new BufferAttribute(p,3));N.push(new BufferAttribute(m,3))
+  }
+  g.morphAttributes.position=P;g.morphAttributes.normal=N;g.morphTargetsRelative=true
+  const mesh=new Mesh(g,netz.material);mesh.name=w.name;mesh.frustumCulled=false;mesh.castShadow=netz.castShadow;mesh.receiveShadow=netz.receiveShadow;mesh.updateMorphTargets()
+  const huelle=new Group();huelle.name=w.name+'_huelle';huelle.add(mesh);szene.add(huelle)
+  const zeiten=Float32Array.from(w.zeiten.map(z=>z[0])),werte=new Float32Array(zeiten.length*F);w.zeiten.forEach(([,f],i)=>{werte[i*F+f]=1})
+  return new NumberKeyframeTrack(w.name+'.morphTargetInfluences',zeiten,werte)
 }
 
 function formgewichte(kopf,teile){

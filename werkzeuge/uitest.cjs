@@ -132,8 +132,8 @@ const api = huelle(async (sitzung, methode, pfad, daten) => {
       await page.goBack()
       pruefe(name + ': „Zurück“ führt nach dem Griffwechsel zur Seite vor der Übung', await eintritt(() => location.hash === '#start'), page.url())
 
-      // Beispiel einer Grundübung (Kurzhantel): ohne Griffwahl
-      await page.goto(basis + '/#uebung/UEB-000429'); await rahmen()
+      // Beispiel einer Grundübung (Kurzhantel): ohne Griffwahl. Die Übung darf keine eigene Animation haben
+      await page.goto(basis + '/#uebung/UEB-000456'); await rahmen()
       pruefe(name + ': Beispiel aus derselben Grundübung, mit Hinweis und ohne Griffwahl', /Beispiel aus derselben Grundübung/.test(await page.innerText('.drei')) && !await f.locator('[data-griff]:visible').count(), await page.innerText('.drei'))
       await hoehe('Kurzhantel')
       await bild('eingebettet-kurzhantel')

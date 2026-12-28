@@ -161,6 +161,8 @@ async function rechnen({ png, liste, skala }) {
         wo = name; await auf(hash)
         for (const k of klicks) await page.locator(k).first().click()
         await page.locator(da || 'dialog[open]').first().waitFor()
+        // Die Animation anhalten: Läuft sie weiter, wechselt die hervorgehobene Phase zwischen dem Sammeln und dem Bild
+        if (name === 'uebung') { const f = await (await page.waitForSelector('iframe')).contentFrame(); await f.waitForFunction(() => document.querySelector('canvas')?.dataset.modell && document.querySelector('#zeit')?.disabled === false, null, { timeout: 60000 }); await f.evaluate(() => { const z = document.querySelector('#zeit'); z.value = '1800'; z.dispatchEvent(new Event('input', { bubbles: true })) }); await page.waitForSelector('.schritte .jetzt') }
         await messen(name)
         if (['start', 'training', 'uebungen', 'fortschritt', 'mehr'].includes(name)) buehnen.set(`${welt} ${name}`, await page.evaluate(() => getComputedStyle(document.querySelector('.kopfzeile')).backgroundColor))
       }

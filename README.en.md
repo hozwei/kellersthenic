@@ -17,7 +17,7 @@ Kellersthenic is a web app for training with the equipment you have at home: in 
 - **Session step by step:** one set after the other, rest with a clock, holds with a signal. Exercises can be swapped, skipped and moved.
 - **Sub-goals:** next to your main goal, pick something specific, for example ten pull-ups in a row or a human flag, and the coach practises the steps to it with you.
 - **Catalog with over 1,100 variants,** filtered by your equipment. Each has instructions and a technical review with evidence, dosage and safety notes.
-- **3D view** for 370 exercises, with the equipment at the same scale, breathing cues and the muscles involved.
+- **3D view** for 1072 exercises, with the equipment at the same scale, breathing cues and the muscles involved.
 - **Bouldering and other activities:** you enter them, and the coach keeps free before and after what you need.
 - **Custom sessions and exercises,** and **grip training** with timer and signal tones.
 - **Progress:** body areas, development of each exercise, tests and a yearly look back; export as CSV and PDF.

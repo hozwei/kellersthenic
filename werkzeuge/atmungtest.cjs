@@ -12,7 +12,7 @@ const [basis, ziel = 'atmungtest-erg'] = process.argv.slice(2)
 const aus = ziel.endsWith('.json') ? path.dirname(ziel) : ziel; fs.mkdirSync(aus, { recursive: true })
 const erg = { proben: 0, pruefungen: [], fehler: [] }
 const pruefe = (name, ok, wert) => { erg.pruefungen.push({ name, ok: !!ok, wert }); console.log(ok ? 'ok' : 'ABWEICHUNG', name, ok ? '' : JSON.stringify(wert)) }
-const LATZUG = 'UEB-000296', BEISPIEL = 'UEB-000429', QUELLE = 'UEB-000428' // Frontheben im Sitz zeigt die Animation von Frontheben im Stand
+const LATZUG = 'UEB-000296', BEISPIEL = 'UEB-000431', QUELLE = 'UEB-000422' // Armheben in der Schulterblattebene hat keine eigene Animation und zeigt die vom Seitheben im Stand
 const TITEL = { ein: 'Einatmen', aus: 'Ausatmen', neutral: 'Atmen' }
 
 /** Art der Atmung aus dem Katalogtext: gleiche Regel wie Modellbau/atmung.mjs (atemArt), hier als Gegenprobe nachgeschrieben. */
@@ -119,13 +119,13 @@ async function zeitreihe(f, name) {
     await menue(f, '#atemschalter')
     pruefe('Atemhinweis lässt sich ausschalten und wieder zeigen', weg && (await anzeige(f)).sichtbar, weg)
 
-    // 4. Beispiel einer Grundübung: Frontheben im Sitz zeigt die Animation von Frontheben im Stand mit deren Phasen
+    // 4. Beispiel einer Grundübung: Armheben in der Schulterblattebene zeigt die Animation vom Seitheben im Stand mit deren Phasen
     let erst
-    ;[f, erst] = await ansicht(BEISPIEL, 'kh_frontheben_', QUELLE)
-    pruefe('Beispiel nennt, woher die Atmung stammt', /Frontheben im Stand mit zwei Kurzhanteln/.test((await anzeige(f)).quelle), (await anzeige(f)).quelle)
+    ;[f, erst] = await ansicht(BEISPIEL, 'kh_seitheben_', QUELLE)
+    pruefe('Beispiel nennt, woher die Atmung stammt', /Seitheben im Stand mit Kurzhanteln/.test((await anzeige(f)).quelle), (await anzeige(f)).quelle)
     await zeitreihe(f, erst + ' als Beispiel')
     const andere = erst.endsWith('_weiblich') ? 'maennlich' : 'weiblich'
-    await menue(f, `[data-figur=${andere}]`); await zeitreihe(f, await bereit(f, 'kh_frontheben_' + andere) + ' als Beispiel')
+    await menue(f, `[data-figur=${andere}]`); await zeitreihe(f, await bereit(f, 'kh_seitheben_' + andere) + ' als Beispiel')
     /** Text der Seite an die Ansicht geben und die Anzeige bei 1 s lesen, sobald die Nachricht verarbeitet ist. */
     const mitText = async (phasen, katalog = QUELLE) => {
       await page.evaluate(([k, p]) => document.querySelector('iframe').contentWindow.postMessage({ art: 'ks-atmung', katalog: k, phasen: p }, location.origin), [katalog, phasen])
@@ -166,7 +166,7 @@ async function zeitreihe(f, name) {
     pruefe('Die laufende Einheit holt Anleitungen und Animationen von selbst', !rest.length, rest.slice(0, 5))
     await ctx.setOffline(true); ohneNetz = true
     await page.reload(); await page.waitForSelector('header .stand')
-    for (const [id, modell, quelle] of [[LATZUG, 'latzug_', LATZUG], [BEISPIEL, 'kh_frontheben_', QUELLE]]) {
+    for (const [id, modell, quelle] of [[LATZUG, 'latzug_', LATZUG], [BEISPIEL, 'kh_seitheben_', QUELLE]]) {
       let m
       ;[f, m] = await ansicht(id, modell, quelle)
       await zeitreihe(f, m + ' ohne Netz')

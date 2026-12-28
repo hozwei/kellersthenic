@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
 import {Vector3,Matrix4} from 'three'
+import {posen} from './posen.mjs'
+import {einarmig,handab,inLuft} from './stuetzen.mjs'
+const eintraege=()=>posen.filter?posen.map(p=>[p.id,p]):Object.entries(posen)
+const vierer=new Set(eintraege().filter(([,p])=>p.stuetze?.boden==='vier').map(([i])=>i))
+const haendeluft=new Set(eintraege().filter(([,p])=>p.stuetze?.boden==='haende'&&p.stuetze.hand==='beide'&&p.stuetze.luft).map(([i])=>i))
 
 // Gilt ausschließlich für den federnden Liegestütz. In allen
 // anderen Fällen bleibt die bisherige ortsgebundene Stützprobe zuständig.
@@ -15,6 +20,14 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
     assert(schuhe.size===1&&schuhe.has(fuss),wo+' · seitliche Fußkante fehlt')
     const arm='arm'+(-richtung)
     assert(gewicht.length===1&&gewicht[0].id===arm&&gewicht[0].tiefe>0,wo+' · falsche Unterarmauflage')
+    return
+  }
+  const einarm=pose==='plank_zug'?'gegen':einarmig(pose)
+  if(einarm){
+    // Einarmiger Stütz: genau eine Hand und beide Vorfüße tragen. plank_zug: die Hand der Gegenseite, sonst nach dem Poseneintrag.
+    assert([1,-1].includes(richtung)&&schuhe instanceof Set,wo+' · Lastseite fehlt')
+    assert(schuhe.size===2&&schuhe.has('foot_L')&&schuhe.has('foot_R'),wo+' · Vorfuß fehlt')
+    assert(gewicht.length===1&&gewicht[0].id==='hand'+(einarm==='akt'?richtung:-richtung)&&gewicht[0].tiefe>0,wo+' · Stützhand oder Fremdkontakt')
     return
   }
   if(pose==='liege_fingerspitzen'||pose==='planke_lang'||pose==='planke_tippen'||pose==='planke_diagonal'||pose==='planke_wechsel'){
@@ -77,6 +90,8 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
     }
     return
   }
+  if(handab(pose,t))gewicht=gewicht.filter(o=>!/^hand/.test(o.id))
+  gewicht=gewicht.filter(o=>!/^hand-?1$/.test(o.id)||!inLuft(pose,o.id==='hand'+richtung,t))
   const art=lastart(pose,t)
   if(art==='flug'){
     assert.equal(gewicht.length,0,wo+' · Restdruck in der Flugphase')
@@ -93,7 +108,16 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
     assert(schuhe instanceof Set&&schuhe.has('foot_L')&&schuhe.has('foot_R'),wo+' · Fußkontakt fehlt')
     for(const s of [-1,1])assert(gewicht.some(d=>d.id==='rumpf'+s&&d.tiefe>0),wo+' · Rückenauflage fehlt '+s)
   }
-  assert(gewicht.length>=2,wo+' · Auflagen fehlen')
+  // Halber Kniestand (Freigabe 25.12.2026): Nur beim Eintrag "stuetze":{"boden":"vier"} zählt ein aufstehender Schuh als zweite Auflage.
+  // Eine Druckstelle aus Haut muss bleiben, das Gleichgewicht prüft bodenprobe unverändert.
+  if(vierer.has(pose)&&gewicht.length===1&&gewicht[0].tiefe>0&&schuhe instanceof Set&&schuhe.size>0)return
+  // Umsetzen einer Hand im Stütz auf Händen und Füßen (27.12.2026): Nur beim Eintrag "boden":"haende" mit "luft" zählen beide aufstehenden Schuhe zusammen
+  // als zweite Auflage. Die andere Hand muss drücken, beide Schuhe müssen stehen, das Gleichgewicht prüft bodenprobe unverändert.
+  if(haendeluft.has(pose)&&gewicht.length===1&&/^hand/.test(gewicht[0].id)&&gewicht[0].tiefe>0&&schuhe instanceof Set&&schuhe.has('foot_L')&&schuhe.has('foot_R'))return
+  // Auflage auf der Slackline (Freigabe 25.12.2026): Die in koerpertest.mjs gemessenen Stellen auf dem Band und die Schuhe zählen neben den
+  // Druckstellen am Boden. Es bleiben mindestens zwei Auflagen nötig.
+  const mitBand=schuhe instanceof Set&&[...schuhe].some(n=>n.startsWith('band_'))
+  assert(gewicht.length+(mitBand?schuhe.size:0)>=2,wo+' · Auflagen fehlen')
   if(['langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose))for(const s of [-1,1])
     assert(gewicht.some(d=>d.id==='hand'+s&&d.tiefe>0),wo+' · fehlender Handdruck '+s)
   if(['flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute'].includes(pose))assert.equal(gewicht.length,2,wo+' · zusätzliche Bodenauflage')
@@ -231,6 +255,35 @@ export const sprungplan=new Map([
   ["sprung_skater",{"ab":0.45,"an":0.6,"dauer":0.571,"start":"wechsel","ende":"gegen","vor":0,"quer":0.38,"hub":0}]
 ])
 
+// Weitere Sprünge stehen im Poseneintrag: "sprung":{"ab","an","dauer","start","ende","vor","quer","hub"}, dieselben Felder wie oben,
+// oder eine Liste solcher Einträge für mehrere Flugphasen hintereinander (Tiefensprung).
+// Der Eintrag nennt nur den Sollablauf. sprungfolge prüft ihn an der Bahn: freier Fall mit 9,81 m/s² über genau diese Dauer,
+// in der Luft trägt nichts, davor und danach die normale Standreserve, Abdruck und Abfedern im Druckmittelpunkt.
+export const LAENGSTER_FLUG=.65
+const raster=t=>Number.isFinite(t)&&Math.abs(t*20-Math.round(t*20))<1e-9
+for(const [i,p] of eintraege()){
+  if(!p.sprung)continue
+  assert(!sprungplan.has(i),i+' · Sprung · steht schon in der Liste')
+  const liste=Array.isArray(p.sprung)?p.sprung:[p.sprung]
+  assert(liste.length>0,i+' · Sprung · leer')
+  for(const [j,q] of liste.entries()){
+    assert.deepEqual(Object.keys(q).sort(),['ab','an','dauer','ende','hub','quer','start','vor'],i+' · Sprung · Felder')
+    assert(raster(q.ab)&&raster(q.an)&&q.ab>=.1&&q.an<=.95&&q.an-q.ab>=.1-1e-9,i+' · Sprung · Zeitpunkte')
+    assert(q.dauer>=.15&&q.dauer<=LAENGSTER_FLUG,i+' · Sprung · Flugdauer')
+    assert(['paar','ein','wechsel'].includes(q.start)&&['paar','ein','gegen'].includes(q.ende),i+' · Sprung · Füße')
+    assert([q.vor,q.quer,q.hub].every(x=>Number.isFinite(x)&&x>=0),i+' · Sprung · Weg')
+    if(j){
+      const v=liste[j-1]
+      // Zwischen zwei Flügen liegt mindestens eine Stellung mit normaler Standprüfung, dazu Landung und Abdruck selbst
+      assert(q.ab-v.an>=.1-1e-9,i+' · Sprung · keine Standphase zwischen den Flügen')
+      assert(q.start===v.ende&&q.start==='paar',i+' · Sprung · Füße zwischen den Flügen')
+      assert(Math.abs(q.dauer/(q.an-q.ab)/(v.dauer/(v.an-v.ab))-1)<.01,i+' · Sprung · Zeitmaß der Flüge verschieden')
+    }
+  }
+  sprungplan.set(i,Array.isArray(p.sprung)?{liste:liste.map(q=>({...q}))}:{...p.sprung})
+}
+export const imFlug=(plan,t)=>!!plan&&(plan.liste??[plan]).some(q=>t>q.ab&&t<q.an)
+
 export function sprunglage(haut,d,schwerpunkt,sohlen,flaeche,reserve){
   const c=schwerpunkt(d).applyMatrix4(haut.matrixWorld)
   const fuss=[]
@@ -247,7 +300,61 @@ export function sprunglage(haut,d,schwerpunkt,sohlen,flaeche,reserve){
   return {c,fuss,flaeche,reserve}
 }
 
+// Mehrere Flüge: Jeder wird für sich mit denselben Grenzen geprüft wie ein einzelner. Der Bodenkontakt dazwischen
+// überträgt den Impuls von der Landung in den nächsten Abdruck, sein Druckmittelpunkt muss in der Standfläche liegen.
+function sprungreihe(plan,reihe,s,abstand,wo){
+  const g=9.81,L=plan.liste,bei=t=>reihe.get(t),zeiten=[...reihe.keys()]
+  for(let i=0;i<=20;i++)assert(bei(i/20),wo+' · Stellung fehlt '+i)
+  for(const [j,t] of zeiten.entries())if(j)assert(t>zeiten[j-1],wo+' · Reihenfolge')
+  const mass=L[0].dauer/(L[0].an-L[0].ab)
+  const werte=L.map(({ab,an,dauer,hub,vor,quer},n)=>{
+    const A=bei(ab).c,B=bei(an).c,v=B.clone().sub(A).divideScalar(dauer)
+    v.y+=.5*g*dauer
+    const w=v.clone();w.y-=g*dauer
+    assert(v.y>0&&w.y<0&&v.y**2/(2*g)>=hub,wo+' · Flugrichtung oder Höhe '+n)
+    if(vor)assert(Math.abs(B.z-A.z)>=vor,wo+' · Sprungweite '+n)
+    if(quer)assert((A.x-B.x)*s>=quer,wo+' · Seitenwechsel '+n)
+    let fehler=0,schwerkraft=0,luft=Infinity
+    for(const [j,t] of zeiten.entries()){
+      if(!(t>ab&&t<an))continue
+      const {c,fuss}=bei(t)
+      assert(!fuss.some(p=>p.traegt),wo+' · Bodenkontakt im Flug '+t)
+      luft=Math.min(luft,...fuss.map(p=>p.y))
+      const dt=dauer*(t-ab)/(an-ab),soll=A.clone().addScaledVector(v,dt);soll.y-=.5*g*dt**2
+      fehler=Math.max(fehler,c.distanceTo(soll))
+      const l=zeiten[j-1],r=zeiten[j+1],links=(c.y-bei(l).c.y)/(t-l),rechts=(bei(r).c.y-c.y)/(r-t)
+      schwerkraft=Math.max(schwerkraft,Math.abs(2*(links-rechts)/(r-l)*((an-ab)/dauer)**2-g))
+    }
+    assert(luft>.0002&&fehler<.001&&schwerkraft<.01,wo+' · Wurfparabel oder Bodenfreiheit '+[n,fehler,schwerkraft,luft])
+    assert(bei(zeiten[zeiten.indexOf(ab)-1]).c.y<A.y&&bei(zeiten[zeiten.indexOf(an)+1]).c.y<B.y,wo+' · Abdruck oder Abfederung '+n)
+    return {v,w,A,B,fehler,schwerkraft,luft}
+  })
+  assert(bei(1).c.y<werte.at(-1).B.y-.02,wo+' · Abfederung am Ende')
+  for(const t of zeiten){
+    if(imFlug(plan,t))continue
+    const {fuss,reserve}=bei(t)
+    assert(fuss.every(p=>Number.isFinite(p.y)&&p.y>=-.00001&&p.traegt),wo+' · Fußkontakt fehlt '+t)
+    assert(reserve>.004,wo+' · Stützreserve '+t)
+  }
+  const impuls=(von,bis,v0,v1)=>{
+    const ts=zeiten.filter(t=>von<=t&&t<=bis),T=(bis-von)*mass,J=g*T+v1.y-v0.y,p=new Vector3()
+    assert(J>0,wo+' · negativer Bodenimpuls')
+    for(const a of ['x','z']){
+      const moment=(c,u)=>c[a]*u.y-c.y*u[a]
+      let m=moment(bei(bis).c,v1)-moment(bei(von).c,v0)
+      for(let i=1;i<ts.length;i++)m+=.5*g*T*(ts[i]-ts[i-1])/(bis-von)*(bei(ts[i-1]).c[a]+bei(ts[i]).c[a])
+      p[a]=m/J
+    }
+    const rand=abstand(ts.flatMap(t=>bei(t).flaeche),p)
+    assert(rand>.004,wo+' · Druckmittelpunkt ab '+von+' · '+rand)
+    return {J,rand,p}
+  }
+  const null0=()=>new Vector3()
+  return {phasen:werte,stoesse:[impuls(0,L[0].ab,null0(),werte[0].v),...L.slice(1).map((q,n)=>impuls(L[n].an,q.ab,werte[n].w,werte[n+1].v)),impuls(L.at(-1).an,1,werte.at(-1).w,null0())]}
+}
+
 export function sprungfolge(plan,reihe,s,abstand,wo){
+  if(plan.liste)return sprungreihe(plan,reihe,s,abstand,wo)
   const {ab,an,dauer,start,ende,hub,vor,quer}=plan
   const g=9.81,bei=t=>reihe.get(t)
   for(let i=0;i<=20;i++)assert(bei(i/20),wo+' · Stellung fehlt '+i)
@@ -310,4 +417,57 @@ export function sprungfolge(plan,reihe,s,abstand,wo){
     return {J,rand,p}
   }
   return {fehler,schwerkraft,luft,v,w,abdruck:impuls(0,ab,new Vector3(),v),fang:impuls(an,1,w,new Vector3())}
+}
+
+// Sprung im Stütz (Freigabe 25.12.2026, Nr. 236 bis 238): Die Hände bleiben fest am Boden, beide Füße fliegen.
+// Poseneintrag "fussflug":{"ab":0.3,"an":0.7,"dauer":0.35} oder eine Liste davon, dazu "stuetze":{"boden":"haende","hand":"beide"}.
+// Statt der ruhenden Projektion gilt im Flug der dynamische Druckmittelpunkt aus den Teilmassen:
+//   p = Σ w·[(ÿ+g)·x − ẍ·y] / Σ w·(ÿ+g), Beschleunigungen aus den Nachbarstellungen über die eingetragene Dauer.
+// Er muss in jeder Flugstellung mit derselben Mindestreserve in der Fläche der Hände liegen, und die Kraft am Boden muss nach oben zeigen.
+export const fussflug=new Map()
+for(const [i,p] of eintraege()){
+  if(!p.fussflug)continue
+  const liste=Array.isArray(p.fussflug)?p.fussflug:[p.fussflug]
+  assert(liste.length>0&&!p.sprung&&!p.bank,i+' · Fußflug · leer oder mit Sprung oder Bank')
+  assert(p.stuetze?.boden==='haende'&&p.stuetze?.hand==='beide',i+' · Fußflug · nur mit beiden Händen am Boden')
+  for(const [j,q] of liste.entries()){
+    assert.deepEqual(Object.keys(q).sort(),['ab','an','dauer'],i+' · Fußflug · Felder')
+    // Mindestens fünf Stellungen im Flug, sonst sind die Beschleunigungen nicht belastbar
+    assert(raster(q.ab)&&raster(q.an)&&q.ab>=0&&q.an<=1&&q.an-q.ab>=.3-1e-9,i+' · Fußflug · Zeitpunkte')
+    assert(q.dauer>=.15&&q.dauer<=LAENGSTER_FLUG,i+' · Fußflug · Dauer')
+    if(j)assert(q.ab-liste[j-1].an>=.1-1e-9,i+' · Fußflug · keine Standphase dazwischen')
+  }
+  fussflug.set(i,liste.map(q=>({...q})))
+}
+export const imFussflug=(pose,t)=>!!fussflug.get(pose)?.some(q=>t>q.ab&&t<q.an)
+export function fussfluglage(haut,d,schwerpunkt,sohlen,flaeche){
+  const teile=[],p=new Vector3();let y=Infinity
+  schwerpunkt(d,(ort,w)=>teile.push([ort.clone().applyMatrix4(haut.matrixWorld),w]))
+  for(const n of ['L','R'])haut.skeleton.getBoneByName('foot_'+n).getObjectByName('Schuh'+n).traverse(o=>{
+    if(o.isMesh)for(let i=0;i<o.geometry.attributes.position.count;i++)y=Math.min(y,o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).y)
+  })
+  return {teile,schuhe:sohlen.size,y,flaeche:flaeche.map(q=>({...q}))}
+}
+export function fussflugfolge(pose,reihe,abstand,wo){
+  const g=9.81,zeiten=[...reihe.keys()],bei=t=>reihe.get(t),aus=[]
+  for(let i=0;i<=20;i++)assert(bei(i/20),wo+' · Stellung fehlt '+i)
+  for(const {ab,an,dauer} of fussflug.get(pose)){
+    assert(bei(ab).schuhe===2&&bei(an).schuhe===2,wo+' · Fußflug beginnt und endet mit beiden Füßen am Boden')
+    const innen=zeiten.filter(t=>t>ab&&t<an);let kleinste=Infinity,kraft=Infinity
+    for(const t of innen){
+      const q=bei(t),j=zeiten.indexOf(t),v=bei(zeiten[j-1]),n=bei(zeiten[j+1])
+      assert(q.schuhe===0&&q.y>.0002,wo+' · Fuß berührt im Flug den Boden '+t)
+      const h1=dauer*(t-zeiten[j-1])/(an-ab),h2=dauer*(zeiten[j+1]-t)/(an-ab),m=new Vector3();let N=0
+      q.teile.forEach(([r,w],i)=>{
+        const a=n.teile[i][0].clone().sub(r).divideScalar(h2).sub(r.clone().sub(v.teile[i][0]).divideScalar(h1)).multiplyScalar(2/(h1+h2))
+        N+=w*(a.y+g);m.x+=w*((a.y+g)*r.x-a.x*r.y);m.z+=w*((a.y+g)*r.z-a.z*r.y)
+      })
+      assert(N>0,wo+' · Kraft am Boden zeigt nicht nach oben '+t+' · '+N)
+      const rand=abstand(q.flaeche.map(x=>({...x})),m.divideScalar(N))
+      assert(rand>.004,wo+' · Druckmittelpunkt außerhalb der Hände '+t+' · '+rand)
+      kleinste=Math.min(kleinste,rand);kraft=Math.min(kraft,N)
+    }
+    aus.push({kleinste,kraft})
+  }
+  return aus
 }

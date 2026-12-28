@@ -78,7 +78,7 @@ export function pruefePolster(haut,id,pose='latzug',seite=1){
   assert(lage?.normalized&&lage.itemSize===4&&lage.count===count,wo+' fehlt')
   const namen=haut.skeleton.bones.map(b=>b.name)
   const einzeln=['planke_tippen','planke_diagonal','plank_zug','brust_aufdrehen'].includes(pose)
-  const beide=['planke_lang','liege_fingerspitzen','stuetz_wippe','handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||['sitz_bizeps','planche_vor','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose)||['bergwechsel','gang_baer','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hund_hoch'].includes(pose)
+  const beide=['planke_lang','liege_fingerspitzen','stuetz_wippe','handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||['sitz_bizeps','planche_vor','liege_breit','liege_schulter','liege_knie','liege_eng','liege_versetzt','liege_feder','langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose)||['bergwechsel','gang_baer','handstand_v','knoechel_stuetz','maultierschub','fussruecken_schub','blatt_liegestuetz','blatt_vierkreis','handlast_vor','katze_kuh','kind_rund','handlast_hinten','knie_seithoch','hueftkreis_stuetz','hund_hoch','liege_bogen','liege_schreiben'].includes(pose)
   const akt=(einzeln?-seite:seite)===1?'L':'R'
   const teile=namen.map(name=>({
     arm:/^(upperarm|lowerarm|wrist|finger)/.test(name),
@@ -115,10 +115,15 @@ export function pruefePolster(haut,id,pose='latzug',seite=1){
   }
 }
 
+// So viele Stellungen merkt sich ansehen() in haltung.mjs.
+const MERKT=21
 // Im Betrachter müssen gespeicherte Stellungen einschließlich der
 // Druckspuren an Kopf, Händen und Beinen bitgleich zur Neuberechnung
 // sein. Beim Wechsel der Farbe darf sich die Geometrie nicht ändern.
-export function pruefeRueckspruenge(haut,form,id,posen){
+// Die Fahrt hat fünf Durchgänge: einen ohne Vergleich und vier in anderer
+// Folge. Posenfäden prüfen je einen Abschnitt [von,bis) davon. Der Vorlauf
+// stellt vorher dieselben Vorgänger ein, auch im Gedächtnis des Betrachters.
+export function pruefeRueckspruenge(haut,form,id,posen,abschnitt=[0,5*posen.length]){
   const kopf=haut.skeleton.bones.find(o=>o.name==='head').getObjectByName('Kopfdetails')
     .children.find(o=>o.isMesh).geometry.attributes
   function pruefsumme(){
@@ -130,18 +135,36 @@ export function pruefeRueckspruenge(haut,form,id,posen){
     return h.digest('hex')
   }
   const fahrt=posen.map((pose,i)=>[pose,i%3===0?.35:1,i%2===0?1:-1])
-  const erwartung=fahrt.map(p=>{form.stellen(...p);return pruefsumme()})
-  for(const p of fahrt)form.ansehen(...p)
-  for(let n=0;n<4;n++){
-    const farben=haut.geometry.attributes.color
-    form.markieren(new Set([n%2?'waden':'bizeps']))
-    const auswahl=farben.array.slice()
-    for(let i=fahrt.length-1;i>=0;i--){
-      const k=(i*3+n)%fahrt.length
-      form.ansehen(...fahrt[k])
-      assert.equal(pruefsumme(),erwartung[k],id+' · Rücksprung zu '+fahrt[k].join(' '))
-      assert.deepEqual(farben.array,auswahl,id+' · Markierung beim Stellungswechsel')
+  const L=fahrt.length,[von,bis]=abschnitt,ab=Math.max(0,von-MERKT-1)
+  assert(Number.isInteger(von)&&Number.isInteger(bis)&&von>=0&&von<bis&&bis<=5*L,id+' · Abschnitt der Rücksprünge')
+  const runde=j=>Math.floor(j/L)-1
+  const platz=j=>j<L?j:((L-1-j%L)*3+runde(j))%L
+  const folge=Array.from({length:bis-ab},(_,i)=>platz(ab+i)),erwartung=[]
+  // Manche Bahnen richten beim ersten Aufruf Hilfswerte ein. Im Hauptablauf
+  // ist das hier längst geschehen, in einem eigenen Faden noch nicht.
+  for(const k of new Set(folge))form.achsenStellen(...fahrt[k])
+  for(const k of new Set(folge)){form.stellen(...fahrt[k]);erwartung[k]=pruefsumme()}
+  const farben=haut.geometry.attributes.color
+  let auswahl=null,zuletzt=-1
+  const vergleichen=k=>{
+    assert.equal(pruefsumme(),erwartung[k],id+' · Rücksprung zu '+fahrt[k].join(' '))
+    if(auswahl)assert.deepEqual(farben.array,auswahl,id+' · Markierung beim Stellungswechsel')
+  }
+  for(let j=ab;j<bis;j++){
+    const n=runde(j),k=folge[j-ab]
+    if(n>=0&&n!==zuletzt){
+      form.markieren(new Set([n%2?'waden':'bizeps']))
+      auswahl=farben.array.slice()
     }
+    zuletzt=n
+    form.ansehen(...fahrt[k])
+    if(n>=0&&j>=von)vergleichen(k)
+  }
+  // Der Betrachter merkt sich die letzten Stellungen. Bei vielen Posen trifft
+  // die Fahrt oben fast nie eine davon. Deshalb hier gezielt zurückspringen.
+  for(const k of [...new Set(folge.slice().reverse())].slice(0,MERKT).reverse()){
+    form.ansehen(...fahrt[k])
+    vergleichen(k)
   }
   form.markieren(new Set())
   form.stellen('stand')

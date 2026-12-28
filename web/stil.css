@@ -693,8 +693,8 @@ th { color: var(--leise); font-size: .8125rem; font-weight: 550; }
 .schritt .text { min-width: 0; padding-top: .25rem; overflow-wrap: anywhere; }
 .schritt .text small { display: block; color: var(--leise); }
 .schritte .jetzt .nr { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
-.schritte .jetzt[data-art=aus] .schritt { background: var(--aus-hg); } .schritte .jetzt[data-art=aus] .nr { background: var(--aus); border-color: var(--aus); color: #15121C; }
-.schritte .jetzt[data-art=ein] .schritt { background: var(--ein-hg); } .schritte .jetzt[data-art=ein] .nr { background: var(--ein); border-color: var(--ein); color: #15121C; }
+.schritte .jetzt[data-art=aus] .schritt { background: var(--aus-hg); } .schritte .jetzt[data-art=aus] .nr { background: var(--aus); border-color: var(--rand-stark); color: #15121C; }
+.schritte .jetzt[data-art=ein] .schritt { background: var(--ein-hg); } .schritte .jetzt[data-art=ein] .nr { background: var(--ein); border-color: var(--rand-stark); color: #15121C; }
 
 /* Kurven mit Ablesen: eine Linie in der Farbe des Bereichs, eine zweite (andere Seite) in der Gegenfarbe */
 .kurve { display: grid; gap: var(--a2); margin: 0; }

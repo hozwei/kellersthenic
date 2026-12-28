@@ -10,12 +10,13 @@ import {verbindung,anschluesse,abgleichen} from './verbindungen.mjs'
 // die Einzellagen, Knochenlängen und der Schleifenübergang stimmen.
 // Deshalb jede Gelenkbahn im Zeitverlauf des 5-s-Exports prüfen.
 // Die Tempogrenzen beziehen sich nur auf diese Bewegungsstudien.
-export function pruefeGelenkbahnen(haut,form,id){
+// Ohne namen alle Bewegungen. Posenfäden prüfen je einen Teil davon.
+export function pruefeGelenkbahnen(haut,form,id,namen=bewegungen){
   const knochen=haut.skeleton.bones,fps=120
   const vorher=knochen.map(b=>b.quaternion.clone())
   const start=knochen.map(()=>new Vector3()),p=new Vector3()
   let schritte=0,spitze=0,amAnfang=0
-  for(const name of bewegungen){
+  for(const name of namen){
     const {umlauf}=posen[name]
     const n=(umlauf?5:2)*fps
     for(const s of studien.includes(name)?[1,-1]:[1]){

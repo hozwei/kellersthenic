@@ -468,7 +468,7 @@ function handpolster(haut,klein){
      const druck=radial.clone().multiplyScalar(.85).addScaledVector(innen,.53).normalize()
      const drehen=weich(Math.abs(a.rotation),1.81,2.38)*(1-weich(handZ.dot(ua),.30,.53))
      // Die Haut gleitet bei gestreckter Stützhand bis auf die distale Speichenkante.
-     const randlast=speichenrand===s?weich(handY.angleTo(ua),.24,.49)*weich(Math.abs(a.rotation),1.52,1.91):0
+     const randlast=(speichenrand===s||speichenrand===true)?weich(handY.angleTo(ua),.24,.49)*weich(Math.abs(a.rotation),1.52,1.91):0
      const randort=randlast?W.clone().addScaledVector(radial,.02195*k).addScaledVector(ua,.0007*k).addScaledVector(innen,.00512*k):null
      const wurzel=punkt('finger5-1')
      const beugen=weich(punkt('finger5-2').sub(wurzel).normalize().dot(handZ),.52,.83)

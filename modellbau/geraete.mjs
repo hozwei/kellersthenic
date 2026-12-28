@@ -1,5 +1,6 @@
 import {aussenanlage,bodentexturen} from './boden.mjs'
 import * as T from 'three'
+import * as Z from './zubehoer.mjs'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {v,node,ball,mat,mesh,tube,box,save,pi,rad} from './bauen.mjs'
 const steel=mat(0xb9c7d0,.52),iron=mat(0x485565,.21),black=0x202931,grip=0x39464d,wood=0xe6b276,oak=0xc18450,teal=0x10968a,light=0xa9dace,grey=0x8596a2
@@ -28,7 +29,8 @@ async function asset(id,name,details,build){
    quelle[id]='https://www.tolymp.de/bestseller/tolymp-cross/'
  }
  const verbund={hangboard:'backboard',leisten:'backboard',griffe:'backboard',pockets:'backboard',sloper:'backboard',
-   sprossenwand:'sprossen_l',deckensprossen:'sprossen_l',klimmzugstange:'multipresse',langhantel:'multipresse'}
+   sprossenwand:'sprossen_l',deckensprossen:'sprossen_l',klimmzugstange:'multipresse',langhantel:'multipresse',
+   sprungkasten_30:'sportpark',sprungkasten_40:'sportpark',sprungkasten_50:'sportpark'}
  const wetter=standort==='garten'?'Schönes Wetter':'Kein schönes Wetter'
  o.userData={standort,wetter,masse,bezug:bezug[id]||'Näherung',quelle:quelle[id]||''}
  if(id==='rudergeraet')o.userData.airrow={
@@ -48,7 +50,7 @@ async function asset(id,name,details,build){
  }else if(id==='tolymp_cross'){
    catalog.find(g=>g.id==='sportpark').variante={id,name,info:details,...o.userData}
  }else catalog.push({id,name,gruppe:category,info:details,...o.userData})
- await save(o,id,Array.isArray(clips)?clips:[],['sportpark','backboard','hangboard','griffe','leisten','pockets','giboard'].includes(id)?bodentexturen:null)
+ await save(o,id,Array.isArray(clips)?clips:[],['sportpark','backboard','hangboard','griffe','leisten','pockets','giboard'].includes(id)||/^(steppbrett_|sprungkasten_|fersenkeil|gleitscheiben|medizinball|zugstange_lang|fussschlaufe)/.test(id)?bodentexturen:null)
 }
 const geo=new Map()
 function rod(g,c,r,a,b,n=24){
@@ -518,6 +520,8 @@ await asset('dips','Dip-Barren','GORNATION Premium · 90 cm hoch, 80 cm lang. Gr
  }
 })
 await asset('parallettes','Parallettes','Hohe Liegestützgriffe mit Holzholm und schwarzen Standfüßen.',stands)
+// Zubehör vom 24.12.2026, Bau in zubehoer.mjs
+for(const h of [15,20,25])await asset('steppbrett_'+h,'Steppbrett '+h+' cm','GORILLA SPORTS Aerobic Stepper XL · 95 cm lang, oben 28 cm tief, Höhe '+h+' cm von drei Stufen (15, 20, 25 cm). Nach Maßzeichnung und Produktbildern.',g=>Z.steppbrett(g,h/100))
 category='Freie Gewichte'
 function bell(o){
  xbar(o,steel,.016,0,0,0,.32)
@@ -594,8 +598,18 @@ function plate(g,r,d,gewicht){
    }
  }
 }
+await asset('fersenkeil','Fersenkeile','VLFIT Korkkeile · 2 Stück, je 23 × 12 × 6,5 cm. Profil nach Produktbild.',Z.fersenkeil)
+await asset('gleitscheiben','Gleitscheiben','CAMPTECK Gleitscheiben · 2 Stück, Ø 17,8 cm, 7,5 mm dick, Stoff und Kunststoff.',Z.gleitscheiben)
+await asset('gymnastikstab','Gymnastikstab','SPORT-TEC Turnstab · 120 cm, Ø 2,5 cm, blauer Kunststoff.',Z.gymnastikstab)
+for(const [id,kg] of [['medizinball',3],['medizinball_5',5]])await asset(id,'Medizinball '+kg+' kg','GORILLA SPORTS Medizinball Schwarz/Silber · Gummi, Ø 23 cm, '+kg+' kg. Griffflächen und Linien nach Produktbild.',g=>Z.medizinball(g,kg))
 await asset('scheiben','Hantelscheiben','Beispielgrößen für 2,5 kg, 5 kg und 10 kg mit 50-mm-Aufnahme.',g=>{
  for(let [k,r] of [.102,.14,.181].entries())plate(node(g,'Scheibe'+k,(k-1)*.332,r,0),r,.022+.006*k,['2.5','5','10'][k])
+})
+// Zum Heben vom Boden: je Seite eine 10-kg-Scheibe (Durchmesser 36,2 cm) direkt am Stellring. Die Schaftmitte liegt damit 18,1 cm hoch.
+await asset('sz_scheiben','SZ-Stange mit Scheiben','GORILLA SPORTS · SZ-Curlstange mit je einer 10-kg-Scheibe je Seite, Schaftmitte 18,1 cm über dem Boden.',g=>{
+ const o=node(g,'Stange',0,.181,0)
+ barbell(o,true)
+ for(let i of sides){const s=node(o,'Scheibe_'+i,i*.4382,0,0);s.rotation.y=i*pi/2;plate(s,.181,.034,'10')}
 })
 category='Kraftstation'
 // Reihenfolge der Aufnahmen. Stufe 0 ist per Definition waagerecht.
@@ -698,8 +712,11 @@ function bankSpuren(g){
  spuren.push(new T.VectorKeyframeTrack('Sitzpolster.position',zeiten,
    zeiten.flatMap(i=>[0,polster.position.y,polster.position.z+versatz[i]]),T.InterpolateDiscrete))
  const bankClip=new T.AnimationClip('Bankstufen',-1,spuren)
+ // Mit eingestecktem Curlpult stößt der Beinstrecker ab 43 Grad an das Armpolster, die Bewegung hält dort bei 40 Grad an.
+ // Die Zeit bleibt Winkel durch 65, damit der Regler der Geräteansicht weiter die richtigen Grad zeigt.
+ const winkel=w=>new T.Quaternion().setFromAxisAngle(v(1,0,0),-w*rad).toArray(),pult=!!g.getObjectByName('Curlpult')
  const beinClip=new T.AnimationClip('Fusstrainer',-1,[new T.QuaternionKeyframeTrack(
-   hebel.name+'.quaternion',[0,1],[0,0,0,1,...new T.Quaternion().setFromAxisAngle(v(1,0,0),-65*rad).toArray()])])
+   hebel.name+'.quaternion',pult?[0,40/65,1]:[0,1],pult?[0,0,0,1,...winkel(40),...winkel(40)]:[0,0,0,1,...winkel(65)])])
  teile.slice(0,4).forEach((teil,i)=>(i?teil.quaternion:teil.position).fromArray(positionen[0][i]))
  return [bankClip,beinClip]
 }
@@ -815,9 +832,11 @@ function bench(g,aufbau=false){
  zbar(aufnahme,chrom,.039,0,0,.269,.006)
  if(aufbau){
    const curl=node(g,'Curlpult',0,0,.457)
-   ybar(curl,chrom,.026,0,.695,0,.592)
-   box(curl,rahmen,.083,.045,.147,0,.986,.006,.005).rotation.x=.74
-   box(curl,polsterton,.517,.078,.38,0,1.043,.025,.023).rotation.x=.74
+   // Höhe angenommen: Oberkante des Armpolsters bei 0,90 m, damit die sitzende Figur (Schultergelenk 1,04 m) die Oberarme auflegen kann
+   const t=.29
+   ybar(curl,chrom,.026,0,.695-t/2,0,.592-t)
+   box(curl,rahmen,.083,.045,.147,0,.986-t,.006,.005).rotation.x=.74
+   box(curl,polsterton,.517,.078,.38,0,1.043-t,.025,.023).rotation.x=.74
  }
  return bankSpuren(g)
 }
@@ -902,7 +921,9 @@ function drehteil(g,profil,y,z){
  const punkte=profil.map(([x,r])=>new T.Vector2(r,x))
  return mesh(g,new T.LatheGeometry(punkte,64),silber,0,y,z).rotateZ(-pi/2)
 }
-function parallelgriff(g,winkel=0){
+// zu: Drehhülse als geschlossener Ring mit 0,2 mm Spiel zum Rohr. Offen hing die Lage innen/außen von der Neigung ab, sobald sich der Griff im Film dreht (25.12.2026).
+// Der ruhende Griff an der Multipresse behält die offene Form, damit sich deren Modell nicht ändert.
+function parallelgriff(g,winkel=0,zu=false){
  const h=node(g,'Rudergriff')
  const achse=.111
  for(const i of sides){
@@ -921,7 +942,7 @@ function parallelgriff(g,winkel=0){
  drehteil(h,[[-.083,0],[-.082,.008],[-.078,.0125],[-.075,.013],[.075,.013],[.078,.0125],[.082,.008],[.083,0]],achse,0)
  const dreh=node(h,'Drehhuelse',0,achse,0)
  dreh.rotation.x=winkel
- drehteil(dreh,[[-.036,.013],[-.035,.014],[-.03,.0195],[-.029,.0205],[-.023,.0205],[-.022,.019],
+ drehteil(dreh,zu?[[.036,.0132],[-.036,.0132],[-.035,.014],[-.03,.0195],[-.029,.0205],[-.023,.0205],[-.022,.019],[-.021,.0205],[.021,.0205],[.022,.019],[.023,.0205],[.029,.0205],[.03,.0195],[.036,.0132]]:[[-.036,.013],[-.035,.014],[-.03,.0195],[-.029,.0205],[-.023,.0205],[-.022,.019],
     [-.021,.0205],[.021,.0205],[.022,.019],[.023,.0205],[.029,.0205],[.03,.0195],[.035,.014],[.036,.013]],0,0)
  zbar(dreh,0x151519,.0026,0,0,.0205,.0006)
  const lasche=new T.Shape()
@@ -1152,7 +1173,25 @@ await asset('kabelgriffe','Kabelzuggriffe','MOST GRIP · Je zwei enge, mittlere 
  mesh(g,new T.TorusGeometry(.025,.008,10,26),steel,0,-.151,0)
  parallelgriff(g).position.y=-.078
 })
-await asset('rudergriff','Rudergriff','Verchromter Parallelgriff mit Kreuzrändelung, vier schrägen Streben und drehbarer Zugöse.',g=>parallelgriff(g))
+// Seilgriff für Übungen am Kabelzug: Ring am Karabiner, je Seite ein freies Seilstück und ein Griffstück mit Endkappe. Am Gelenk knickt das Seil neben der Faust ab.
+// Seil des Sets B07Z3YW8PS: 68 cm lang, 2,8 cm dick (Geraete.md), je Seite also 34 cm vom Ring bis zur Endkappe. Griffstück: Handmitte im Ursprung, Gelenk 7,8 cm darüber, damit der Daumen frei bleibt. Freies Stück: vom Gelenk 14 cm bis zum Ring.
+await asset('zugseilgriff','Seilgriff','MAXXUS-Kabelzug · Nylonseil 68 cm, Ø 2,8 cm, zwei bewegliche Schenkel mit Endkappen an einem Ring. Ring und Kappen geschätzt.',g=>{
+ const o=node(g,'Seilring',0,.31,0)
+ mesh(o,new T.TorusGeometry(.021,.0045,12,40),steel).rotation.y=pi/2
+ for(let i of sides){
+   const x=i>0?'L':'R',w=.26,n=(l)=>[i*l*Math.sin(w),.31-l*Math.cos(w),0],frei=node(g,'Seilfrei'+x,...n(.14)),griff=node(g,'Seilgriff'+x,...n(.218))
+   frei.rotation.z=griff.rotation.z=i*w
+   ybar(frei,grip,.014,0,.061,0,.128,40)
+   ball(frei,grip,0,0,0,.0145)
+   ybar(griff,grip,.014,0,-.001,0,.162,40)
+   ball(griff,black,0,-.096,0,.024)
+ }
+})
+await asset('zugstange_kurz','Kurze Zugstange','GORILLA SPORTS Trizeps-Bizeps-Stange · 50 cm, Griff Ø 2,5 cm, Chrom, mit Drehgelenk.',Z.zugstangeKurz)
+await asset('zugstange_lang','Lange Zugstange','Latzugstange 85 cm · dreiteilig, gummierte Arme, Enden 20 Grad geneigt, Drehgelenk. Nach Produktbild ausgemessen.',Z.zugstangeLang)
+await asset('einhandgriff','Einhandgriff','YES4ALL Einhandgriff · 15,5 × 14,2 cm, Chrom, drehbarer Rändelgriff. Form nach Produktbild.',Z.einhandgriff)
+await asset('fussschlaufe','Fußschlaufe','GORILLA SPORTS Fußschlaufe · Nylon mit Neoprenpolster, 50 cm lang, D-Ring. Nach Produktbild, Bandbreite geschätzt.',Z.fussschlaufe)
+await asset('rudergriff','Rudergriff','Verchromter Parallelgriff mit Kreuzrändelung, vier schrägen Streben und drehbarer Zugöse.',g=>parallelgriff(g,0,true))
 category='Ausdauer & Bänder'
 function consoleUnit(g,y,z){
  let o=node(g,'Display',0,y,z);o.rotation.x=-.41
@@ -1492,7 +1531,15 @@ function tolymp(g){
 await asset('sportpark','TOLYMP Cross','Sportpark im Garten mit Granitumrandung, Kiesbett, 298 cm langer Hangelleiter, Reck und Barren.',g=>aussenanlage(g,tolymp))
 await asset('tolymp_cross','TOLYMP Cross','Hangelleiter 298 cm mit acht Sprossen, Profi-Stange 181 cm, Sprossenwand und 150 cm lange Dip-Barren.',tolymp)
 category='Freie Gewichte'
+// Sprungkasten nur für den Garten
+for(const h of [30,40,50])await asset('sprungkasten_'+h,'Sprungkasten '+h+' cm','PTC SPORT Plyo Box · Birkensperrholz, 50 × 40 × 30 cm, hier '+h+' cm hoch. Bis 150 kg.',g=>Z.sprungkasten(g,h/100))
 await asset('garten_langhantel','Langhantel','Gerade Stange mit zwei Scheibenaufnahmen. Beispielmaß für die Gartenhantel.',g=>barbell(g,false))
+// Zum Heben vom Boden: je Seite eine 10-kg-Scheibe (Durchmesser 36,2 cm), direkt am Stellring. Die Schaftmitte liegt damit 18,1 cm hoch.
+await asset('garten_langhantel_scheiben','Langhantel mit Scheiben','Gerade Stange mit je einer 10-kg-Scheibe je Seite. Beispielmaß für die Gartenhantel, Schaftmitte 18,1 cm über dem Boden.',g=>{
+ const o=node(g,'Stange',0,.181,0)
+ barbell(o,false)
+ for(let i of sides){const s=node(o,'Scheibe_'+i,i*.7112,0,0);s.rotation.y=i*pi/2;plate(s,.181,.034,'10')}
+})
 await asset('garten_sz','SZ-Hantel','Gebogene Hantelstange für den Garten. Bauform und Maße angenähert.',g=>barbell(g,true))
 await asset('garten_kurzhanteln','Kurzhanteln','Beispielpaar mit Metallgriffen. Bauform und Abmessungen geschätzt.',g=>{
  for(let i of sides){
