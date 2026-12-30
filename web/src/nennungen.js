@@ -8,7 +8,8 @@ const zellen = (zeile) => zeile.trim().replace(/^\|/, '').replace(/\|$/, '').spl
  * Navigationszeile unter der Überschrift (nur Links ins Repo).
  */
 export function bloecke(md) {
-  const zeilen = md.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n/g, '\n').split('\n')
+  // Zwischen den Textstücken einen Abstand lassen, damit keine neue Markierung entsteht.
+  const zeilen = md.replace(/<!--[\s\S]*?(?:-->|$)/g, ' ').split(/\r\n?|\n/)
   const aus = []
   for (let i = 0; i < zeilen.length;) {
     const z = zeilen[i]

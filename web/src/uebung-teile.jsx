@@ -106,6 +106,14 @@ export function Drei({ animation, id, phasen, beiPhase, beiWechsel, steuerung, f
   }, [!!hoehe, versuch])
   const nochmal = () => { setStumm(false); setVersuch(versuch + 1); if (imRahmen()) rahmen.current.contentWindow.location.reload(); else rahmen.current.src = adresse }
   return <section class="drei">
+    {(id === 'UEB-000593' || id === 'UEB-000998') && <p class="klein">{t('uebung.3d_aufstehen')}</p>}
+    {id === 'UEB-001289' && <p class="klein">{t('uebung.3d_wandhandstand')}</p>}
+    {id === 'UEB-000268' && <p class="klein">{t('uebung.3d_crosstrainer')}</p>}
+    {id === 'UEB-001290' && <p class="klein">{t('uebung.3d_handstand_gehen')}</p>}
+    {id === 'UEB-001286' && <p class="klein">{t('uebung.3d_froschstuetz')}</p>}
+    {id === 'UEB-001282' && <p class="klein">{t('uebung.3d_handstand_graetsche')}</p>}
+    {id === 'UEB-001084' && <p class="klein">{t('uebung.3d_parallettes_tief')}</p>}
+    {id === 'UEB-001014-A01' && <p class="klein">{t('uebung.3d_ringstuetz')}</p>}
     {!animation.genau && <p class="leise klein">{t('uebung.3d_beispiel')}</p>}
     {stumm && <div class="drei-stumm" role="status"><p>{t(navigator.onLine === false ? 'uebung.3d_ohne_netz' : 'uebung.3d_laedt_nicht')}</p><button type="button" class="nebenknopf" onClick={nochmal}>{t('allgemein.nochmal')}</button></div>}
     <iframe ref={rahmen} title={t('uebung.3d_titel')} loading="lazy" referrerpolicy="same-origin" allow="fullscreen"
@@ -145,6 +153,7 @@ export function Aufbau({ u, children }) {
   const zeilen = a ? [...(a.bank ? [['bank', bankText(a.bank)]] : []), ...a.angaben] : []
   if (!zeilen.length && !a?.text && !platz && !u.voraussetzung && !children) return null
   return <Abschnitt titel={t('aufbau.titel')} data-aufbau>
+    {u.id === 'UEB-001014-A01' && <Hinweis>{t('aufbau.ringe_gesperrt')}</Hinweis>}
     {(zeilen.length > 0 || platz) && <dl class="kennzeilen">{(platz ? [...zeilen, ['platz', platz]] : zeilen).map(([k, w]) => <div key={k} class={String(w).length > 42 ? 'kenn-lang' : undefined}><dt>{t('aufbau.' + k)}</dt><dd>{w}</dd></div>)}</dl>}
     {a?.text && <p>{a.text}</p>}
     {u.voraussetzung && <p class="leise">{u.voraussetzung}</p>}

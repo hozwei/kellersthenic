@@ -91,23 +91,27 @@ export function figurTeilen(glb,figur,basis){
   const knochen=json.skins[knoten.skin].joints.length
   const gewichte=datei('BTB1',{format:'boulder-bindung',version:UEBUNG_VERSION,figur,punkte:n,knochen,basis,ebenen:3},
     [['index',idx],['gewichte',Buffer.concat(w.slice(0,3).map(ebenen16))]])
-  // Hülle: dieselbe GLB, die Daten von Koerper genullt. Die übrigen Netze
-  // (Kopfdetails, Schuhe) im selben Raster wie die Haut, damit gzip sie
-  // besser packt (Lage 0,02 mm, Normalen 1/511).
+  // Die Hülle trägt die unveränderten Positionen. Farbe, Normalen und Bindung
+  // der Haut werden beim Laden ergänzt. Das bisherige Hautformat bleibt lesbar.
   const leer=Buffer.from(bin)
-  for(const a of eigene){const v=json.bufferViews[a];leer.fill(0,v.byteOffset||0,(v.byteOffset||0)+v.byteLength)}
+  for(const a of eigene){
+    if(a===teil.lage.ansicht)continue
+    const v=json.bufferViews[a];leer.fill(0,v.byteOffset||0,(v.byteOffset||0)+v.byteLength)
+  }
+  const kontrollpunkte=zugriff(json,leer,at.POSITION).werte
+  if(kontrollpunkte.some((x,i)=>!Object.is(x,teil.lage.werte[i])))throw Error('Punktlage der Grundfigur verändert')
   let rf=0
   json.meshes.forEach((m,i)=>{if(i===knoten.mesh)return;for(const q of m.primitives)for(const [name,raster] of [['POSITION',RASTER],['NORMAL',1/NORMALEN]]){
     const a=q.attributes[name];if(a==null)continue
     const A=json.accessors[a],v=json.bufferViews[A.bufferView]
     if(A.componentType!==5126||v.byteStride&&v.byteStride!==4*ANZ[A.type])throw Error('Unerwartetes Netz')
     const f=new Float32Array(leer.buffer,leer.byteOffset+(v.byteOffset||0)+(A.byteOffset||0),A.count*ANZ[A.type])
-    for(let k=0;k<f.length;k++){const r=Math.fround(Math.round(f[k]/raster)*raster);rf=Math.max(rf,name==='POSITION'?Math.abs(r-f[k]):0);f[k]=r}
+    for(let k=0;k<f.length;k++){const r=name==='POSITION'?f[k]:Math.fround(Math.round(f[k]/raster)*raster);rf=Math.max(rf,name==='POSITION'?Math.abs(r-f[k]):0);f[k]=r}
     if(name==='POSITION'){
       for(let c=0;c<3;c++){let lo=Infinity,hi=-Infinity;for(let k=c;k<f.length;k+=3){lo=Math.min(lo,f[k]);hi=Math.max(hi,f[k])};A.min[c]=lo;A.max[c]=hi}
     }
   }})
-  json.asset.extras={...(json.asset.extras||{}),app:'Koerper leer, Daten in der Hautdatei (Uebungsformat.md, Fassung 2)'}
+  json.asset.extras={...(json.asset.extras||{}),app:'Originalpositionen, weitere Daten in der Hautdatei',lageImModell:true}
   const huelle=glbSchreiben(json,leer)
   // Gegenprobe
   const h=hautLesen(haut)

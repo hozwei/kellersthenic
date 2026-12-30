@@ -4,6 +4,21 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 import { dienstAnpassen } from '../werkzeuge/dienst-3d.mjs'
+import { skripteAuslagern } from '../werkzeuge/skripte-3d.mjs'
+
+test('Modellpaket lagert Skripte in Reihenfolge aus und erhält lokale Verweise', () => {
+  const dateien = []
+  const html = '<head><SCRIPT > eins() </ScRiPt \n><script SRC="a.js"></script><script>zwei()</script></head>'
+  const ausgabe = skripteAuslagern(html, (name, inhalt) => {
+    dateien.push([name, inhalt.toString()])
+    return name
+  })
+  assert.deepEqual(dateien, [['inline-0.js', 'eins()\n'], ['inline-1.js', 'zwei()\n']])
+  assert.equal(ausgabe, '<head><script src="inline-0.js"></script><script src="a.js"></script><script src="inline-1.js"></script></head>')
+  for (const vorlage of ['<script>', '<script async>eins()</script>', '<script src="a.js">zwei()</script>']) {
+    assert.throws(() => skripteAuslagern(vorlage, assert.fail), /Skript/)
+  }
+})
 
 const BASIS = 'https://app.test/3d/'
 // Auszug aus Modellbau/sw-vorlage.js (die geprüften Stellen wörtlich)

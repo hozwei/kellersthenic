@@ -136,7 +136,8 @@ export function Mehr({ ich }) {
         <Posten tun={() => setBlatt('abgleich')} titel={t('mehr.abgleich')} angabe={offen ? anzahl('mehr.hinweis', offen) : standText(a)} data-abgleich-zeile />
         <Posten tun={() => setBlatt('training')} titel={t('mehr.training')} data-training-einstellungen />
         <Posten tun={() => setBlatt('farben')} titel={t('mehr.farben')} angabe={t('mehr.farben_' + farbwahl())} data-farben />
-        {anleitungen && <li><p class="posten-ruhig">{t('mehr.anleitungen')}<span class="angabe">{anleitungen}</span></p></li>}
+        {/* Der Offline-Stand kommt später. Die Zeile bleibt stehen, damit die Schaltflächen darunter beim Tippen nicht verrutschen. */}
+        <li><p class="posten-ruhig">{t('mehr.anleitungen')}{anleitungen ? <span class="angabe">{anleitungen}</span> : <span class="leise">–</span>}</p></li>
         <Posten href="#fachpruefung" titel={t('nav.fachpruefung')} />
         <Posten href="#lizenzen" titel={t('nav.lizenzen')} />
         <Posten tun={ich.abmelden} titel={t('nav.abmelden')} symbol={null} data-abmelden /></Gruppe>

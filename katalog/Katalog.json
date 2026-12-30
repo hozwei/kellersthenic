@@ -4215,9 +4215,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Grundsätzlich möglich",
     "art": "Kraft",
     "ziel": "Druckkraft",
     "muster": "Stützdrücken",
@@ -4250,8 +4250,8 @@
     "umgebung": {
       "geraet": "ball",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Grundsätzlich möglich",
+      "garten": "Grundsätzlich möglich",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -4261,7 +4261,7 @@
       "platz": "Freie Stützfläche in Körperlänge",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Medizinball. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Medizinball."
     },
     "bouldern": {
       "nutzen": "Antagonistentraining",
@@ -4649,7 +4649,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status": "Erfasst",
     "art": "Kraftausdauer",
@@ -4687,7 +4687,7 @@
     "umgebung": {
       "geraet": "slide",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Grundsätzlich möglich",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [],
@@ -4698,7 +4698,7 @@
       "platz": "Freie Bahn oder Platz für Schritte auf der Stelle",
       "boden": "Nur glatte Fläche mit kontrollierter Gleitstrecke.",
       "partner": "Allein möglich",
-      "zusatzbedarf": "Gerät fehlt: Gleitscheiben. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Gleitscheiben."
     },
     "bouldern": {
       "nutzen": "Körperspannung",
@@ -7313,9 +7313,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Grundsätzlich möglich",
     "art": "Kraft",
     "ziel": "Druckkraft",
     "muster": "Horizontales Heranführen",
@@ -7346,7 +7346,7 @@
     "umgebung": {
       "geraet": "slide",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Grundsätzlich möglich",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [],
@@ -7357,7 +7357,7 @@
       "platz": "Freie Stützfläche in Körperlänge",
       "boden": "Nur glatte Fläche mit kontrollierter Gleitstrecke.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Gleitscheiben. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Gleitscheiben."
     },
     "bouldern": {
       "nutzen": "Antagonistentraining",
@@ -30535,9 +30535,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Schnellkraft",
     "ziel": "Explosivkraft",
     "muster": "Sprung und Landung",
@@ -30570,7 +30570,7 @@
       "geraet": "box",
       "ohne_geraet": false,
       "keller": "Nicht vorgesehen",
-      "garten": "Gerät fehlt",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -30580,7 +30580,7 @@
       "platz": "Freie Absprung- und Landefläche mit ausreichender Deckenhöhe",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Plyo-Box. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar. Nur im Garten: Stelle den Kasten auf die feste, ebene Fläche, nicht in den Kies.",
+      "zusatzbedarf": "Sprungkasten im Garten auf einer festen, ebenen Fläche.",
       "ort_moeglich": [
         "draußen"
       ]
@@ -31003,9 +31003,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Schnellkraft",
     "ziel": "Explosivkraft",
     "muster": "Sprung und Landung",
@@ -31038,7 +31038,7 @@
       "geraet": "box",
       "ohne_geraet": false,
       "keller": "Nicht vorgesehen",
-      "garten": "Gerät fehlt",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -31048,7 +31048,7 @@
       "platz": "Freie Absprung- und Landefläche mit ausreichender Deckenhöhe",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Plyo-Box. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar. Nur im Garten: Stelle den Kasten auf die feste, ebene Fläche, nicht in den Kies.",
+      "zusatzbedarf": "Sprungkasten im Garten auf einer festen, ebenen Fläche.",
       "ort_moeglich": [
         "draußen"
       ]
@@ -31417,9 +31417,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Schnellkraft",
     "ziel": "Explosivkraft",
     "muster": "Sprung und Landung",
@@ -31452,7 +31452,7 @@
       "geraet": "box",
       "ohne_geraet": false,
       "keller": "Nicht vorgesehen",
-      "garten": "Gerät fehlt",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -31462,7 +31462,7 @@
       "platz": "Freie Absprung- und Landefläche mit ausreichender Deckenhöhe",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Plyo-Box. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar. Nur im Garten: Stelle den Kasten auf die feste, ebene Fläche, nicht in den Kies.",
+      "zusatzbedarf": "Sprungkasten im Garten auf einer festen, ebenen Fläche.",
       "ort_moeglich": [
         "draußen"
       ]
@@ -31831,9 +31831,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Schnellkraft",
     "ziel": "Explosivkraft",
     "muster": "Sprung und Landung",
@@ -31866,7 +31866,7 @@
       "geraet": "box",
       "ohne_geraet": false,
       "keller": "Nicht vorgesehen",
-      "garten": "Gerät fehlt",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -31876,7 +31876,7 @@
       "platz": "Freie Absprung- und Landefläche mit ausreichender Deckenhöhe",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Plyo-Box. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar. Nur im Garten: Stelle den Kasten auf die feste, ebene Fläche, nicht in den Kies.",
+      "zusatzbedarf": "Sprungkasten im Garten auf einer festen, ebenen Fläche.",
       "ort_moeglich": [
         "draußen"
       ]
@@ -32236,9 +32236,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Schnellkraft",
     "ziel": "Explosivkraft",
     "muster": "Sprung und Landung",
@@ -32271,7 +32271,7 @@
       "geraet": "box",
       "ohne_geraet": false,
       "keller": "Nicht vorgesehen",
-      "garten": "Gerät fehlt",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -32281,7 +32281,7 @@
       "platz": "Gesicherte Plattform, freier Landebereich und Raum über Kopf",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: Plyo-Box. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar. Nur im Garten: Stelle den Kasten auf die feste, ebene Fläche, nicht in den Kies.",
+      "zusatzbedarf": "Sprungkasten im Garten auf einer festen, ebenen Fläche.",
       "ort_moeglich": [
         "draußen"
       ]
@@ -33388,7 +33388,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status": "Erfasst",
     "art": "Kraft",
@@ -33427,8 +33427,8 @@
     "umgebung": {
       "geraet": "stick",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Grundsätzlich möglich",
+      "garten": "Grundsätzlich möglich",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -33438,7 +33438,7 @@
       "platz": "Standfläche mit freiem Schritt und Armweg",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Allein möglich",
-      "zusatzbedarf": "Gerät fehlt: Gymnastikstab. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Gymnastikstab."
     },
     "bouldern": {
       "nutzen": "Antreten und Aufrichten",
@@ -35844,7 +35844,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status": "Erfasst",
     "art": "Balance und Kraft",
@@ -35876,8 +35876,8 @@
     "umgebung": {
       "geraet": "step",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -35887,7 +35887,7 @@
       "platz": "Ebene Standfläche mit erreichbarem Halt",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Allein möglich",
-      "zusatzbedarf": "Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Steppbrett."
     },
     "bouldern": {
       "nutzen": "Trittstabilität",
@@ -36323,9 +36323,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Balance und Kraft",
     "ziel": "Fußkontrolle",
     "muster": "Einbeinbalance",
@@ -36358,8 +36358,8 @@
     "umgebung": {
       "geraet": "step",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -36369,7 +36369,7 @@
       "platz": "Ebene Standfläche mit erreichbarem Halt",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Hilfestellung und Aufbau klären",
-      "zusatzbedarf": "Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Steppbrett."
     },
     "bouldern": {
       "nutzen": "Trittstabilität",
@@ -37480,7 +37480,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status": "Erfasst",
     "art": "Balance und Kraft",
@@ -37510,8 +37510,8 @@
     "umgebung": {
       "geraet": "step",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -37521,7 +37521,7 @@
       "platz": "Ebene Standfläche mit erreichbarem Halt",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Allein möglich",
-      "zusatzbedarf": "Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Steppbrett."
     },
     "bouldern": {
       "nutzen": "Aktives Fußheben",
@@ -57713,7 +57713,7 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.0",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status": "Erfasst",
     "art": "Kraft",
@@ -57748,8 +57748,8 @@
     "umgebung": {
       "geraet": "rod",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Grundsätzlich möglich",
+      "garten": "Grundsätzlich möglich",
       "modell_ids": {
         "keller": [],
         "garten": []
@@ -57759,7 +57759,7 @@
       "platz": "Standfläche mit freiem Schritt und Armweg",
       "boden": "Meide Kies und Granit. Prüfe ebene, feste und rutschfreie Trainingsfläche sowie freie Höhe.",
       "partner": "Allein möglich",
-      "zusatzbedarf": "Gerät fehlt: Gymnastikstab. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar."
+      "zusatzbedarf": "Gymnastikstab."
     },
     "bouldern": {
       "nutzen": "Antreten und Aufrichten",
@@ -94846,9 +94846,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Latissimus und Armbeuger",
     "muster": "Vertikaler Zug",
@@ -94887,7 +94887,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -94907,7 +94907,7 @@
       "platz": "Vor der oberen Rolle genug Abstand für den gesamten Griffbogen. Sieh Platz für die Bank mit vorstehendem Fußtrainer und beide Seiten vor.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -94918,7 +94918,7 @@
         "griffdetail": "Geraden Abschnitt wählen und Handgelenke ohne Abknicken führen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Oberer Seilzug · MAXXUS · Zugstange 48. Schulterbreiter Untergriff. Stufe 0 · Lehne 0°, Sitz 0°. Fußtrainer bleibt montiert. Polster, Schlitten und Lehne sichern.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -96158,9 +96158,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Latissimus und Armbeuger",
     "muster": "Vertikaler Zug",
@@ -96200,7 +96200,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -96213,7 +96213,7 @@
       "platz": "Vor der oberen Rolle genug Abstand für den gesamten Griffbogen.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -96224,7 +96224,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Oberer Seilzug · Einhandgriff. Eine Hand neutral, Daumen umfasst den Griff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -99896,9 +99896,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Trizepskraft",
     "muster": "Ellenbogenstreckung",
@@ -99933,7 +99933,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -99946,7 +99946,7 @@
       "platz": "Vor der oberen Rolle genug Abstand für den gesamten Griffbogen.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 49 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: kurze Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Kurze Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -99957,7 +99957,7 @@
         "griffdetail": "Kurze Zugstange. Griffwinkel am Original klären und Drehgelenk nicht erzwingen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Oberer Seilzug · MAXXUS · Zugstange 49. Beide Griffenden symmetrisch im Obergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -106214,9 +106214,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Rückenzug und Schulterblattführung",
     "muster": "Horizontaler Zug",
@@ -106256,7 +106256,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -106269,7 +106269,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -106280,7 +106280,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · Einhandgriff. Eine Hand neutral, Daumen umfasst den Griff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -111147,9 +111147,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft im Untergriff",
     "muster": "Ellenbogenbeugung",
@@ -111186,7 +111186,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -111199,7 +111199,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -111210,7 +111210,7 @@
         "griffdetail": "Geraden Abschnitt wählen und Handgelenke ohne Abknicken führen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Schulterbreiter Untergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -111796,9 +111796,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Unterarm und Armbeuger",
     "muster": "Pronierte Ellenbogenbeugung",
@@ -111836,7 +111836,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -111849,7 +111849,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -111860,7 +111860,7 @@
         "griffdetail": "Lange Zugstange. Mittige Aufhängung prüfen und links und rechts gleich weit fassen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Gerader Abschnitt im Obergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -112420,9 +112420,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft im Untergriff",
     "muster": "Ellenbogenbeugung",
@@ -112457,7 +112457,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -112470,7 +112470,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -112481,7 +112481,7 @@
         "griffdetail": "Geraden Abschnitt wählen und Handgelenke ohne Abknicken führen",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Schulterbreiter Untergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -113047,9 +113047,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft im Untergriff",
     "muster": "Ellenbogenbeugung",
@@ -113087,7 +113087,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -113100,7 +113100,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -113111,7 +113111,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · Einhandgriff. Einhandgriff mit drehbarer Hülse. In der Beugephase zeigt die Handfläche zur Schulter. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -113703,9 +113703,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Unterarmbeuger belasten",
     "muster": "Handgelenk beugen",
@@ -113736,7 +113736,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -113756,7 +113756,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei. Sieh Platz für die Bank mit vorstehendem Fußtrainer und beide Seiten vor.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -113767,7 +113767,7 @@
         "griffdetail": "Geraden Abschnitt wählen und Handgelenke ohne Abknicken führen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Schulterbreiter Untergriff. Stufe 0 · Lehne 0°, Sitz 0°. Fußtrainer bleibt montiert. Polster, Schlitten und Lehne sichern.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -114249,9 +114249,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Unterarmstrecker belasten",
     "muster": "Handgelenk strecken",
@@ -114282,7 +114282,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -114302,7 +114302,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei. Sieh Platz für die Bank mit vorstehendem Fußtrainer und beide Seiten vor.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -114313,7 +114313,7 @@
         "griffdetail": "Lange Zugstange. Mittige Aufhängung prüfen und links und rechts gleich weit fassen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Gerader Abschnitt im Obergriff. Stufe 0 · Lehne 0°, Sitz 0°. Fußtrainer bleibt montiert. Polster, Schlitten und Lehne sichern.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -115371,9 +115371,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Seitliche Schulter",
     "muster": "Arm seitlich anheben",
@@ -115410,7 +115410,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -115423,7 +115423,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -115434,7 +115434,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · Einhandgriff. Eine Hand am drehbaren Griff. In Zugrichtung ausrichten und das Handgelenk gerade halten. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -115952,9 +115952,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Oberen Trapez belasten",
     "muster": "Schultergürtel anheben",
@@ -115990,7 +115990,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -116003,7 +116003,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -116014,7 +116014,7 @@
         "griffdetail": "Lange Zugstange. Mittige Aufhängung prüfen und links und rechts gleich weit fassen",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Gerader Abschnitt im Obergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -116545,9 +116545,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Oberen Trapez belasten",
     "muster": "Schultergürtel anheben",
@@ -116583,7 +116583,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -116596,7 +116596,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -116607,7 +116607,7 @@
         "griffdetail": "Lange Zugstange. Mittige Aufhängung prüfen und links und rechts gleich weit fassen",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · MAXXUS · Zugstange 48. Gerader Abschnitt im Obergriff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -117146,9 +117146,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Trizepskraft",
     "muster": "Ellenbogenstreckung",
@@ -117184,7 +117184,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -117197,7 +117197,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -117208,7 +117208,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · Einhandgriff. Eine Hand neutral, Daumen umfasst den Griff. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -129941,9 +129941,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft im Untergriff",
     "muster": "Ellenbogenbeugung",
@@ -129977,7 +129977,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -129998,7 +129998,7 @@
       "platz": "Halte Hebel und Lager einschließlich Ausstieg frei. Sieh Platz für die Bank mit vorstehendem Fußtrainer und beide Seiten vor.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Sachkundige Sicherung und Übergabe einplanen, Hände aus dem Mechanismus.",
-      "zusatzbedarf": "Werkseitige Zugstange 48 laut Teileliste. Baue das Curlpult ein und prüfe den freien Hebelraum. Durchlauf bei montiertem Fußtrainer offen. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: lange Zugstange für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Lange Zugstange für den Kabelzug. Baue das Curlpult ein und prüfe den freien Hebelraum. Durchlauf bei montiertem Fußtrainer offen.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -130009,7 +130009,7 @@
         "griffdetail": "Geraden Abschnitt wählen und Handgelenke ohne Abknicken führen",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Curlpult der Bank · MAXXUS · Zugstange 48. Schulterbreiter Untergriff. Stufe 0 · Lehne 0°, Sitz 0°. Pult gesichert einsetzen, Fußtrainer auf Freigängigkeit prüfen.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen"
       }
@@ -134345,9 +134345,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Hintere Schulter und Schulterblattzug",
     "muster": "Arm nach außen hinten führen",
@@ -134385,7 +134385,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -134398,7 +134398,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -134409,7 +134409,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · Einhandgriff. Eine Hand am drehbaren Griff. In Zugrichtung ausrichten und das Handgelenk gerade halten. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -134930,9 +134930,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.3",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft im Untergriff",
     "muster": "Ellenbogenbeugung",
@@ -134970,7 +134970,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -134983,7 +134983,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Händen frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -134994,7 +134994,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Unterer Seilzug · Einhandgriff. Einhandgriff mit drehbarer Hülse. In der Beugephase zeigt die Handfläche zur Schulter. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -236571,9 +236571,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Einseitig betonte Beinstreckung",
     "muster": "Kniebeuge im Schrittstand",
@@ -236612,8 +236612,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -236627,7 +236627,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Sachkundige Sicherung und kontrollierte Übergabe beim Ein- und Ausstieg einplanen. Bei unsicherer Eigenübernahme auslassen.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -246008,9 +246008,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Einbeinige Aufwärtskraft",
     "muster": "Aufsteigen auf eine feste Stufe",
@@ -246048,8 +246048,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -246063,7 +246063,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Bei unsicherer Aufnahme oder Rückgabe Hilfe organisieren, sonst nur mit sicher selbst kontrollierbarer Last.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -246758,9 +246758,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Einbeinige Aufwärtskraft",
     "muster": "Aufsteigen auf eine feste Stufe",
@@ -246799,8 +246799,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -246814,7 +246814,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Sachkundige Sicherung und kontrollierte Übergabe beim Ein- und Ausstieg einplanen. Bei unsicherer Eigenübernahme auslassen.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -247439,9 +247439,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Einbeinige Aufwärtskraft",
     "muster": "Aufsteigen auf eine feste Stufe",
@@ -247479,8 +247479,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -247494,7 +247494,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Sachkundige Sicherung und kontrollierte Übergabe beim Ein- und Ausstieg einplanen. Bei unsicherer Eigenübernahme auslassen.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -248119,9 +248119,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Einbeinige Aufwärtskraft",
     "muster": "Aufsteigen auf eine feste Stufe",
@@ -248162,8 +248162,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -248177,7 +248177,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Bei unsicherer Aufnahme oder Rückgabe Hilfe organisieren, sonst nur mit sicher selbst kontrollierbarer Last.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Passende Bauform für zwei Hände am sicheren Griff. Verwende bei zu wenig Platz eine andere geeignete Kurzhantel. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Passende Bauform für zwei Hände am sicheren Griff. Verwende bei zu wenig Platz eine andere geeignete Kurzhantel.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -259613,9 +259613,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Druck über den Vorfuß",
     "muster": "Fersenheben im Stand",
@@ -259652,8 +259652,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -259667,7 +259667,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Sachkundige Sicherung und kontrollierte Übergabe beim Ein- und Ausstieg einplanen. Bei unsicherer Eigenübernahme auslassen.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Unabhängiger fester Handhalt. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Unabhängiger fester Handhalt.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -261576,9 +261576,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Druck über den Vorfuß",
     "muster": "Fersenheben im Stand",
@@ -261615,8 +261615,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -261630,7 +261630,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Bei unsicherer Aufnahme oder Rückgabe Hilfe organisieren, sonst nur mit sicher selbst kontrollierbarer Last.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -293109,9 +293109,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.4",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Einbeiniges Abbremsen",
     "muster": "Abstieg von der Stufe",
@@ -293149,8 +293149,8 @@
     "umgebung": {
       "geraet": "kurzhanteln",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "modell_ids": {
         "keller": [
           "kurzhanteln"
@@ -293164,7 +293164,7 @@
       "platz": "Zusätzlicher niedriger, belastbarer und rutschfester Tritt mit Platz für den ganzen Fuß. Halte Abstieg und Hantelbahn seitlich frei. Bankpolster sind keine Trittstufen. Teste die Auflagepunkte vor der Belastung einzeln.",
       "boden": "Drinnen oder draußen auf fester, trockener, ebener Fläche mit geeigneter Hantel. Prüfe das Gartenpaar separat, kein Stand auf losem Kies oder dem Rand.",
       "partner": "Sachkundige Sicherung und kontrollierte Übergabe beim Ein- und Ausstieg einplanen. Bei unsicherer Eigenübernahme auslassen.",
-      "zusatzbedarf": "Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Separater, fest stehender Tritt mit passender Höhe und Tragfähigkeit.",
       "ort_moeglich": [
         "drinnen",
         "draußen"
@@ -414980,9 +414980,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.5",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kontrollierter Fersenweg bei gebeugtem Knie",
     "muster": "Wadenheben mit erhöhter Vorfußauflage",
@@ -415017,7 +415017,7 @@
     "umgebung": {
       "geraet": "sz_hantel",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -415037,7 +415037,7 @@
       "platz": "Sitze am freien Ende, stelle beide Füße belastbar ab. Prüfe genügend Abstand zwischen Knien, Stangenmitte und Scheiben.",
       "boden": "Feste, trockene und rutschfeste Fläche. Beide Scheiben brauchen freien, tragfähigen Boden. Alle Bankfüße müssen gleichmäßig aufliegen.",
       "partner": "Eine eingewiesene Hilfsperson für die Übergabe und Rücknahme einplanen.",
-      "zusatzbedarf": "Breite rutschfeste Vorfußstufe mit beidseitiger Fersenfreiheit. Rutschfeste, druckverteilende Polsterung und stabile beidseitige Auflage trotz Kröpfung. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Breite rutschfeste Vorfußstufe mit beidseitiger Fersenfreiheit. Rutschfeste, druckverteilende Polsterung und stabile beidseitige Auflage trotz Kröpfung.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -434132,9 +434132,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Druck über die Füße bei veränderter Standgeometrie",
     "muster": "Kniebetonte geführte Beuge",
@@ -434176,7 +434176,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -434189,7 +434189,7 @@
       "platz": "Stehe auf der ganzen Standfläche sicher. Plane die gesamte Stangenlänge einschließlich Scheiben, freie Sicht und einen sicheren Rückweg ein.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Eine Person trainiert. Beim Einrichten fachkundige Hilfe einplanen, Hände aus dem laufenden Mechanismus.",
-      "zusatzbedarf": "Geprüfter breiter Fersenkeil mit rutschfester Ober- und Unterseite. Keine gestapelten Scheiben. Gerät fehlt: Fersenkeil. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Fersenkeile. Geprüfter breiter Fersenkeil mit rutschfester Ober- und Unterseite. Keine gestapelten Scheiben.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -434229,7 +434229,7 @@
         "griffdetail": "Oberhalb der Schulterblätter auf den Muskelpolstern tragen, Halswirbelsäule frei. Beide Hände außen in gleicher Breite am Schaft, Daumen geschlossen. Hakenweg vorab testen.",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Rückenauflage auf Fersenkeil. Ohne Bank. Auf der ganzen Standfläche sicher stehen. Die gesamte Stangenlänge einschließlich Scheiben, freie Sicht und einen sicheren Rückweg einplanen.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -443649,9 +443649,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Kraft des vorderen Beins bei geteiltem Stand",
     "muster": "Kniebeuge im Schrittstand",
@@ -443694,7 +443694,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -443707,7 +443707,7 @@
       "platz": "Halte vor und hinter dem Standpunkt je eine ganze Schrittlänge frei. Der Schritt hat eine seitliche Breite.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Eine Person trainiert. Beim Einrichten fachkundige Hilfe einplanen, Hände aus dem laufenden Mechanismus.",
-      "zusatzbedarf": "Tragfähige, gegen Kippen und Gleiten gesicherte niedrige Trittfläche für den ganzen Vorderfuß. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Tragfähige, gegen Kippen und Gleiten gesicherte niedrige Trittfläche für den ganzen Vorderfuß.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -443747,7 +443747,7 @@
         "griffdetail": "Oberhalb der Schulterblätter auf den Muskelpolstern tragen, Halswirbelsäule frei. Beide Hände außen in gleicher Breite am Schaft, Daumen geschlossen. Hakenweg vorab testen. Für die Gegenseite die Beinposition erst nach sicherer Ablage wechseln.",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Rückenauflage mit Fußstufe. Ohne Bank. Vor und hinter dem Standpunkt je eine ganze Schrittlänge freihalten. Der Schritt hat eine seitliche Breite.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -463457,9 +463457,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Aufwärtsdruck nach kontrolliertem Fersenabsenken",
     "muster": "Wadenheben mit freier Ferse",
@@ -463501,7 +463501,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -463514,7 +463514,7 @@
       "platz": "Stehe auf der ganzen Standfläche sicher. Plane die gesamte Stangenlänge einschließlich Scheiben, freie Sicht und einen sicheren Rückweg ein.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Eine Person trainiert. Beim Einrichten fachkundige Hilfe einplanen, Hände aus dem laufenden Mechanismus.",
-      "zusatzbedarf": "Lastfeste rutschhemmende Vorfußstufe mit beidseitiger Fersenfreiheit. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Lastfeste rutschhemmende Vorfußstufe mit beidseitiger Fersenfreiheit.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -463554,7 +463554,7 @@
         "griffdetail": "Oberhalb der Schulterblätter auf den Muskelpolstern tragen, Halswirbelsäule frei. Beide Hände außen in gleicher Breite am Schaft, Daumen geschlossen. Hakenweg vorab testen.",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Rückenauflage mit Fußstufe. Ohne Bank. Auf der ganzen Standfläche sicher stehen. Die gesamte Stangenlänge einschließlich Scheiben, freie Sicht und einen sicheren Rückweg einplanen.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -464279,9 +464279,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft und Balance",
     "ziel": "Aufwärtsdruck nach kontrolliertem Fersenabsenken",
     "muster": "Wadenheben mit freier Ferse",
@@ -464324,7 +464324,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -464337,7 +464337,7 @@
       "platz": "Standfuß rutschfest, freies Bein und Rückkehr in den beidbeinigen Stand ohne Hindernis.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Eine Person trainiert. Beim Einrichten fachkundige Hilfe einplanen, Hände aus dem laufenden Mechanismus.",
-      "zusatzbedarf": "Lastfeste Vorfußstufe mit Platz zum beidbeinigen Ein- und Ausstieg. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Lastfeste Vorfußstufe mit Platz zum beidbeinigen Ein- und Ausstieg.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -464377,7 +464377,7 @@
         "griffdetail": "Oberhalb der Schulterblätter auf den Muskelpolstern tragen, Halswirbelsäule frei. Beide Hände außen in gleicher Breite am Schaft, Daumen geschlossen. Hakenweg vorab testen. Für die Gegenseite die Beinposition erst nach sicherer Ablage wechseln.",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Rückenauflage mit Fußstufe. Ohne Bank. Standfuß rutschfest, freies Bein und Rückkehr in den beidbeinigen Stand ohne Hindernis.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -465909,9 +465909,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "In Kniebeugung aus tieferer Fersenlage drücken",
     "muster": "Wadenheben mit gebeugtem Knie und freier Ferse",
@@ -465948,7 +465948,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -465968,7 +465968,7 @@
       "platz": "Sitze am freien Kopfende des langen Polsters aufrecht. Halte Knie und Unterschenkel vor Rollen und Rahmen frei, stelle beide Füße sicher auf.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Nur eine Person am Gerät. Sachkundige Sicherung für Ein- und Ausstieg einplanen. Die Hilfe ersetzt weder die Stopper noch die eigene Hakenkontrolle.",
-      "zusatzbedarf": "Standsichere Stufe für beide Ballen und rutschfestes Polster auf beiden Oberschenkeln. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Standsichere Stufe für beide Ballen und rutschfestes Polster auf beiden Oberschenkeln.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -466008,7 +466008,7 @@
         "griffdetail": "Gegen Rollen gesichertes Druckpolster auf dem unteren Oberschenkel anlegen. Kniegelenk und Kniescheibe frei. Beide Hände kontrollieren den Schaft seitlich.",
         "ausfuehrung": "Grundform / Griffvariante",
         "aufbau": "Banksitz mit Druckpolster und Stufe. Stufe 0 · Lehne 0°, Sitz 0°. Flachlage bestätigt. Am freien Kopfende des langen Polsters aufrecht sitzen. Knie und Unterschenkel vor Rollen und Rahmen frei halten, beide Füße sicher aufstellen.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -466734,9 +466734,9 @@
     "erfasst_am": "2026-12-18",
     "version": {
       "aufgenommen": "1.6",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "In Kniebeugung aus tieferer Fersenlage drücken",
     "muster": "Wadenheben mit gebeugtem Knie und freier Ferse",
@@ -466773,7 +466773,7 @@
     "umgebung": {
       "geraet": "maxxus_81",
       "ohne_geraet": false,
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -466793,7 +466793,7 @@
       "platz": "Sitze am freien Kopfende des langen Polsters aufrecht. Halte Knie und Unterschenkel vor Rollen und Rahmen frei, stelle beide Füße sicher auf.",
       "boden": "Keller. Prüfe ebene, trockene und tragfähige Fläche, Stand und Verankerung der Station nach Anleitung.",
       "partner": "Nur eine Person am Gerät. Sachkundige Sicherung für Ein- und Ausstieg einplanen. Die Hilfe ersetzt weder die Stopper noch die eigene Hakenkontrolle.",
-      "zusatzbedarf": "Stufe und gegen Verschieben gesichertes Druckpolster für ein Bein. Zentrierte Krafteinleitung und Eignung für diese Auflage offen. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Stufe und gegen Verschieben gesichertes Druckpolster für ein Bein. Zentrierte Krafteinleitung und Eignung für diese Auflage offen.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -466833,7 +466833,7 @@
         "griffdetail": "Gegen Rollen gesichertes Druckpolster auf dem unteren Oberschenkel anlegen. Kniegelenk und Kniescheibe frei. Beide Hände kontrollieren den Schaft seitlich. Für die Gegenseite die Beinposition erst nach sicherer Ablage wechseln.",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Banksitz mit Druckpolster und Stufe. Stufe 0 · Lehne 0°, Sitz 0°. Flachlage bestätigt. Am freien Kopfende des langen Polsters aufrecht sitzen. Knie und Unterschenkel vor Rollen und Rahmen frei halten, beide Füße sicher aufstellen.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Geführte Hantel und Scheiben je Seite getrennt erfassen. Reibung und mögliche Entlastung verhindern eine pauschale Umrechnung auf freie Gewichte. Nur geeignete, beidseits gleiche Scheiben und passende Verschlüsse. Gleichmäßig be- und entladen, nie mit einer Person unter dem Schaft."
       }
@@ -808735,7 +808735,7 @@
       "pdf_bis": null,
       "druckseite": null
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Den Vorfuß gegen den Kabelzug zum Schienbein ziehen und kontrolliert absenken",
     "muster": "Vorfußheben gegen Zug im Langsitz",
@@ -809208,7 +809208,7 @@
       "grund": null
     },
     "umgebung": {
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -809221,7 +809221,7 @@
       "platz": "Vor der Fußplatte Platz für den Langsitz mit gestrecktem Arbeitsbein. Zugkorridor zwischen Auslass und Vorfuß frei, das zweite Bein seitlich aufgestellt.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Eine Fußschlaufe für den Kabelzug ist in Geraete.md nicht erfasst. Lass ohne passende, gepolsterte Schlaufe mit Öse für den Karabiner diese Fassung aus. Verwende Seil, Rudergriff und MOST GRIP nicht als Fußschlaufe. Gerät fehlt: Fußschlaufe für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Gepolsterte Fußschlaufe für den Kabelzug. Lass ohne passende, gepolsterte Schlaufe mit Öse für den Karabiner diese Fassung aus. Verwende Seil, Rudergriff und MOST GRIP nicht als Fußschlaufe.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -809232,7 +809232,7 @@
         "griffdetail": "Gepolsterte Fußschlaufe um den Vorfuß erforderlich. Nicht in Geraete.md erfasst und nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · Fußschlaufe am Vorfuß. Langsitz auf der Matte vor der Fußplatte, Arbeitsbein gestreckt. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst den Zug ganz abgeben, dann die Schlaufe an den anderen Fuß legen."
@@ -809259,7 +809259,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.15",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -809440,7 +809440,7 @@
       "pdf_bis": null,
       "druckseite": null
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Den Arm in Schräglage gegen den Tiefzug seitlich bis etwa Schulterhöhe heben",
     "muster": "Arm seitlich anheben in Schräglage",
@@ -809930,7 +809930,7 @@
       "grund": null
     },
     "umgebung": {
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -809943,7 +809943,7 @@
       "platz": "Halte den Zugkorridor zwischen unterer Rolle und Hand frei. Seitlich Platz für die Schräglage und den gestreckten Haltearm.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Bestimme einen festen Rahmenholm als Haltepunkt vor Ort. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug. Bestimme einen festen Rahmenholm als Haltepunkt vor Ort.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -809954,7 +809954,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Unterer Seilzug · Einhandgriff. Haltehand am festen Rahmenholm, Schräglage von der Säule weg. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten und aufrichten, dann auf die Gegenseite wechseln."
@@ -809981,7 +809981,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.15",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -812533,7 +812533,7 @@
       "pdf_bis": null,
       "druckseite": null
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Kraft",
     "ziel": "Den leicht gebeugten Arm vom oberen Zug im Bogen vor den Unterbauch führen und gebremst öffnen",
     "muster": "Arm im Bogen vor den Körper führen",
@@ -813028,7 +813028,7 @@
       "grund": null
     },
     "umgebung": {
-      "keller": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
       "garten": "Nicht vorgesehen",
       "modell_ids": {
         "keller": [
@@ -813041,7 +813041,7 @@
       "platz": "Seitlich der Seillinie Platz für Schrittstellung und vollen Armbogen. Zugkorridor vom oberen Auslass zur Hand frei.",
       "boden": "Keller, eben, tragfähig, trocken und rutschfest. Prüfe den Aufbau gegen Kippen und Wandern.",
       "partner": "Nur eine Person am Gerät. Einstieg und kontrollierte Ablage vorab beherrschen.",
-      "zusatzbedarf": "Lass ohne passenden drehbaren Einzelgriff diese Fassung aus. Am Kabelzug gibt es nur MOST GRIP, Seil und Rudergriff. Gerät fehlt: Einhandgriff für den Kabelzug. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Drehbarer Einhandgriff für den Kabelzug. Lass ohne passenden drehbaren Einzelgriff diese Fassung aus.",
       "ort_moeglich": [
         "drinnen"
       ],
@@ -813052,7 +813052,7 @@
         "griffdetail": "Passender drehbarer Einzelgriff erforderlich. Nicht in B07Z3YW8PS enthalten",
         "ausfuehrung": "Besonderer Aufbau",
         "aufbau": "Oberer Seilzug · Einhandgriff. Seitlich zur Seillinie in Schrittstellung. Ohne Bank.",
-        "pruefstatus": "Gerät fehlt",
+        "pruefstatus": "Aufbau prüfen",
         "einsatz": "BEDINGT",
         "last": "Schlittenbeladung dokumentieren. Übersetzung am Gerät prüfen",
         "seitenwechsel": "Zuerst entlasten, dann auf die Gegenseite wechseln."
@@ -813079,7 +813079,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.15",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [
@@ -926067,7 +926067,7 @@
       "pdf_bis": null,
       "druckseite": null
     },
-    "status": "Gerät fehlt",
+    "status": "Aufbau prüfen",
     "art": "Bewegungskontrolle",
     "ziel": "Von einer niedrigen Stufe absteigen, beidbeinig weich landen und die Landestellung halten",
     "muster": "Beidbeinige Landung aus geringer Höhe",
@@ -926099,10 +926099,10 @@
     ],
     "umgebung": {
       "partner": "Allein möglich.",
-      "zusatzbedarf": "Feste, rutschfeste und kippsichere Stufe von etwa 20–30 cm mit ebener Oberkante und freier Landefläche davor, etwa eine Treppenstufe. In Geraete.md ist keine solche Stufe erfasst; die rollbare Trainingsbank ist dafür nicht vorgesehen. Lege Höhe und Standfestigkeit vor Ort fest. Gerät fehlt: fester Tritt oder Stufe. Die Anschaffung ist geplant. Die Ausführung bleibt im Katalog, ist aber derzeit nicht verwendbar.",
+      "zusatzbedarf": "Steppbrett. Feste, rutschfeste und kippsichere Stufe von etwa 20–30 cm mit ebener Oberkante und freier Landefläche davor, etwa eine Treppenstufe. Die rollbare Trainingsbank ist dafür nicht vorgesehen. Lege Höhe und Standfestigkeit vor Ort fest.",
       "alternative": "Nimm die Landestellung aus dem Zehenstand ohne Stufe ein und halte sie.",
-      "keller": "Gerät fehlt",
-      "garten": "Gerät fehlt",
+      "keller": "Aufbau prüfen",
+      "garten": "Aufbau prüfen",
       "platz": "Vor der Stufe eine freie Landefläche von etwa 1 × 1 m, seitlich frei, über dem Kopf ausreichend Raum.",
       "boden": "Landefläche eben, trocken, rutschfest und fest, ohne lose Matte. Im Garten nicht auf Kies oder dem Granitrand.",
       "geraet": "none",
@@ -926560,7 +926560,7 @@
     "erfasst_am": "2026-12-19",
     "version": {
       "aufgenommen": "1.18",
-      "geaendert": "1.43"
+      "geaendert": "1.44"
     },
     "status_medizin": "NICHT_BEWERTET",
     "fachbelege": [

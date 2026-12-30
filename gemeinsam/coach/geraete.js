@@ -158,6 +158,11 @@ const GERAET = {
   slide: [['gleitscheiben']], rod: [['gymnastikstab']], stick: [['gymnastikstab']]
 }
 
+// Zusätzliche Funktionen für Ausführungen mit mehreren Geräten. Die Kennungen bleiben
+// auch bei umbenannten Übungen und übersetzten Beschreibungen gleich.
+const MIT_STUFE = new Set(['UEB-000086', 'UEB-000087', 'UEB-000090', 'UEB-000511', 'UEB-000524', 'UEB-000525', 'UEB-000526', 'UEB-000527', 'UEB-000543', 'UEB-000546', 'UEB-000591', 'UEB-000746', 'UEB-000781', 'UEB-000804', 'UEB-000805', 'UEB-000807', 'UEB-000808', 'UEB-001304'])
+const MIT_ZUGSTANGE = new Set(['UEB-000299', 'UEB-000325', 'UEB-000326', 'UEB-000327', 'UEB-000329', 'UEB-000330', 'UEB-000333', 'UEB-000334', 'UEB-000358'])
+
 const kreuz = (a, b) => a.flatMap(x => b.map(y => [...new Set([...x, ...y])]))
 
 /**
@@ -187,6 +192,8 @@ export function anforderungen(e) {
   } else {
     alt = GERAET[u.geraet] ?? null
   }
+  if (alt && MIT_STUFE.has(e.id)) alt = kreuz(alt, [['stufe']])
+  if (alt && MIT_ZUGSTANGE.has(e.id)) alt = kreuz(alt, [['zugstange_kabel']])
   const bankZusatz = []
   if (u.bank && u.bank.stufe !== undefined && u.bank.stufe !== null) bankZusatz.push('bank')
   if (u.bank?.curlpult === true) bankZusatz.push('bank', 'bank_curlpult')

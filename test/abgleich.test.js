@@ -6,9 +6,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { umgebung, anfrage, anmelden, adminCookie } from './hilfe.js'
-import { aenderungenLesen } from '../server/module/abgleich.js'
+import { aenderungenLesen, korbSchreiben } from '../server/module/abgleich.js'
 
 const uuid = () => crypto.randomUUID()
+
+test('Interner Abgleich lehnt unbekannte Tabellen einzeln ab und verarbeitet den restlichen Korb', async t => {
+  const u = await umgebung()
+  t.after(() => u.ende())
+  const c = await u.pool.connect()
+  try {
+    await c.query('BEGIN')
+    const korb = ['messwert', 'unbekannt', 'ziel', 'constructor'].map(tabelle => ({ tabelle, id: uuid(), geloescht: true }))
+    const antwort = await korbSchreiben(c, {}, uuid(), korb)
+    assert.deepEqual(antwort.map(r => r.id), korb.map(e => e.id))
+    assert.deepEqual(antwort.map(r => r.fehler ?? r.status), ['ok', 'abgleich.schema', 'ok', 'abgleich.schema'])
+  } finally {
+    await c.query('ROLLBACK')
+    c.release()
+  }
+})
+
 const eintrag = (id, name, extra = {}) => ({
   id, name, level: 2, technik: 2, seite: 'Beidseitig', start: 'Start', version: { aufgenommen: '1.0', geaendert: '1.0' },
   muskeln: { primaer: ['brust'], sekundaer: [], stabilisierend: [] }, quellenbezug: { geheim: 'nicht in die App' },

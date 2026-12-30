@@ -6,6 +6,156 @@ const eintraege=()=>posen.filter?posen.map(p=>[p.id,p]):Object.entries(posen)
 const vierer=new Set(eintraege().filter(([,p])=>p.stuetze?.boden==='vier').map(([i])=>i))
 const haendeluft=new Set(eintraege().filter(([,p])=>p.stuetze?.boden==='haende'&&p.stuetze.hand==='beide'&&p.stuetze.luft).map(([i])=>i))
 
+import {fingerprobe,tragt} from './querschnitt.mjs'
+// Die Tragfähigkeit wird an der Haut der tragenden Hand vermessen.
+// Zulässig ausschließlich beim Handwechsel im freien Handstand ohne Gerät.
+const druckpaare=new Set(),gemessenePaare=new WeakMap()
+for(const [id,p] of eintraege())if(p.druckflaechen!==undefined){
+  const g=p.stuetze
+  assert(p.druckflaechen==='Ballen und Daumenkuppe'&&g?.boden==='haende'&&g.hand==='beide'&&g.luft&&
+    Object.keys(g).every(k=>['boden','hand','luft'].includes(k))&&!p.wandkontakt&&!p.tritt&&!p.sprung&&!p.bank&&!p.wand&&p.einseitig&&haendeluft.has(id)&&!einarmig(id),id+' · Druckflächen nur beim freien Handwechsel')
+  druckpaare.add(id)
+}
+export const hatDruckfelder=pose=>druckpaare.has(pose)
+export function messeDruckfelder(haut,d,pose,s,t,wo,schuhe,schwerpunkt,stuetzabstand){
+  assert(hatDruckfelder(pose)&&schuhe instanceof Set&&schuhe.size===0&&!gemessenePaare.has(schuhe),wo+' · Fremdauflage')
+  for(const {arm:{W,S},bein:{F,H}} of d.seiten)
+    assert(F.y>H.y&&H.y>S.y&&S.y>W.y,wo+' · Linie im freien Handstand')
+  const paar=handdruckwechsel(haut,d,pose,s,t,wo,schwerpunkt,stuetzabstand)
+  gemessenePaare.set(schuhe,{pose,s,t,paar})
+}
+function hautauflagen(gewicht,pose,t,s,schuhe,wo){
+  if(!druckpaare.has(pose))return gewicht
+  const messung=gemessenePaare.get(schuhe)
+  assert(messung&&messung.pose===pose&&messung.t===t&&messung.s===s&&schuhe.size===0&&!schuhe.zehenwand,wo+' · Aktueller Drucknachweis fehlt')
+  const {paar}=messung
+  if(!paar){
+    assert(!inLuft(pose,true,t)&&!inLuft(pose,false,t)&&gewicht.length===2&&[1,-1].every(j=>gewicht.some(d=>d.id==='hand'+j&&d.tiefe>0)),wo+' · Beide Hände müssen tragen')
+    return gewicht
+  }
+  assert(gewicht.length===1&&gewicht[0].id==='hand'+paar.tragend&&gewicht[0].tiefe>0&&paar.reserve>.004,wo+' · Tragende Hand oder Druckreserve')
+  // Gezählt werden die zwingend belasteten, getrennten Flächen. Der
+  // Sammeldruck derselben Hand wird nicht nochmals als Auflage gezählt.
+  const felder=[paar.ballen,paar.daumen]
+  for(const x of felder)assert(x.flaeche>0&&x.punkte>=3&&x.ohne<-.004&&x.anteil>0&&x.anteil<1,wo+' · Belastung nicht nachgewiesen')
+  return felder
+}
+
+
+// Druckflächen im freien Handstand. Alle Koordinaten in Metern.
+// Das vollständige Dreiecksnetz der Stützhand wird an der Kontaktgrenze
+// geschnitten. Eine günstige Wahl zweier Messpunkte genügt nicht.
+function kontaktflaechen(P,flaechen,X,wo,stuetzabstand){
+  const h=.0002,N=P.length
+  const verband=Int32Array.from({length:N},(_,i)=>i),naht=new Map()
+  function gruppe(i){while(i!==verband[i]){verband[i]=verband[verband[i]];i=verband[i]}return i}
+  function verbinden(i,j){verband[gruppe(j)]=gruppe(i)}
+  for(const [i,p] of P.entries()){
+    assert(Number.isFinite(p.x+p.y+p.z+p.druck),wo+' · Hand nicht messbar')
+    if(p.y>h)continue
+    assert(p.y>=-.0001,wo+' · Hand unter dem Boden')
+    const schluessel=[p.x,p.y,p.z].map(x=>x.toFixed(12)).join(':')
+    if(naht.has(schluessel))verbinden(i,naht.get(schluessel))
+    else naht.set(schluessel,i)
+  }
+  for(const dreieck of flaechen){
+    const e=dreieck.filter(i=>P[i].y<=h)
+    for(let j=1;j<e.length;j++)verbinden(e[0],e[j])
+  }
+  const teile=new Map()
+  for(let i=0;i<N;i++)if(P[i].y<=h){
+    const t=gruppe(i)
+    if(!teile.has(t))teile.set(t,{innen:[],druck:[],rand:[],flaeche:0})
+    const d=teile.get(t);d.innen.push(P[i])
+    if(P[i].druck<127)d.druck.push(P[i])
+  }
+  for(const e of flaechen){
+    const i=e.find(j=>P[j].y<=h)
+    if(i===undefined)continue
+    const d=teile.get(gruppe(i)),q=[]
+    for(let j=0;j<3;j++){
+      const a=P[e[j]],b=P[e[(j+1)%3]]
+      if(a.y<=h)q.push(a)
+      if((a.y<=h)!==(b.y<=h)){
+        const k=(h-a.y)/(b.y-a.y)
+        q.push({x:a.x+k*(b.x-a.x),z:a.z+k*(b.z-a.z)})
+      }
+    }
+    const a=q[0]
+    for(let j=2;j<q.length;j++){
+      const b=q[j-1],c=q[j]
+      d.flaeche+=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))*.5
+    }
+    d.rand.push(...q)
+  }
+  const inseln=Array.from(teile.values()),ballen=inseln.filter(d=>d.innen.some(p=>/^(wrist|metacarpal)/.test(p.knochen))),daumen=inseln.filter(d=>d.innen.some(p=>p.knochen.startsWith('finger1-3_')))
+  assert(ballen.length===1&&daumen.length===1&&ballen[0]!==daumen[0],wo+' · Handballen und Daumenkuppe nicht getrennt')
+  const B=ballen[0],D=daumen[0]
+  assert(B.druck.some(p=>/^(wrist|metacarpal)/.test(p.knochen))&&D.druck.some(p=>p.knochen.startsWith('finger1-3_')),wo+' · Kompression an beiden Auflagen erforderlich')
+  const daten=[B,D].map(d=>{
+    assert(d.druck.length>=3&&d.flaeche>0,wo+' · Druckfläche fehlt')
+    const rest=inseln.filter(e=>d!==e).flatMap(e=>e.rand)
+    const ohne=stuetzabstand(rest,X)
+    // Vollständige verbleibende Fläche, auch die nicht eingedrückten
+    // Zwischenbereiche und ALLE übrigen Finger dürfen als Gegenprobe tragen.
+    assert(Number.isFinite(ohne)&&ohne<-.004,wo+' · Einzelauflage nicht zwingend')
+    const arm=Math.max(...d.rand.map(q=>Math.hypot(X.x-q.x,X.z-q.z)))
+    const anteil=(-ohne)/(arm-ohne)
+    assert(anteil>0&&anteil<1,wo+' · Kraftanteil ohne Nachweis')
+    return {flaeche:d.flaeche,punkte:d.druck.length,ohne,anteil}
+  })
+  // Dagegen im positiven Nachweis ausschließlich komprimierte Knoten beider Flächen.
+  const reserve=stuetzabstand([...B.druck,...D.druck],X)
+  assert(reserve>.004&&Number.isFinite(reserve),wo+' · Druckmittelpunkt außerhalb der Stützfläche')
+  assert(daten[0].anteil+daten[1].anteil<=1,wo+' · Lastverteilung')
+  return {ballen:daten[0],daumen:daten[1],reserve}
+}
+
+
+// Druckflächen werden gemeinsam mit dem tatsächlich tragenden Fuß- und
+// Handkontakt am aktuellen Hautnetz bestimmt. Die übrigen Prüfungen des
+// Handstands und des Handwechsels laufen für diese Bewegung vollständig.
+const palmennetze=new WeakMap()
+function drucknetz(haut,seite){
+  const g=haut.geometry.attributes,ix=haut.geometry.index.array
+  const w=new Map(),rand=new Set(),liste=[]
+  const knochen=i=>haut.skeleton.bones[g.skinIndex.getX(i)].name
+  for(let i=0;i<g.position.count;i++){
+    const n=knochen(i)
+    if(n.endsWith('_'+seite)&&/^(wrist|metacarpal\d*|finger\d-\d)_/.test(n))w.set(i,w.size)
+  }
+  for(let j=0;j<ix.length;j+=3){
+    const e=[ix[j],ix[j+1],ix[j+2]]
+    if(!e.some(i=>w.has(i)))continue
+    for(const i of e)if(!w.has(i))rand.add(i)
+    liste.push(e)
+  }
+  assert(w.size&&rand.size&&liste.length,'Unvollständige Handfläche')
+  for(const i of rand)w.set(i,w.size)
+  const punkte=Array.from(w.keys(),i=>({i,knochen:knochen(i),aussen:rand.has(i)}))
+  return {punkte,dreiecke:liste.map(e=>e.map(i=>w.get(i))),kuppen:fingerprobe(haut,seite)}
+}
+function handdruckwechsel(haut,d,pose,s,t,wo,schwerpunkt,stuetzabstand){
+  const aktiv=inLuft(pose,true,t),gegen=inLuft(pose,false,t)
+  if(!aktiv&&!gegen)return null
+  assert(aktiv!==gegen&&(s===1||s===-1),wo+' · Keine eindeutige Stützseite')
+  const tragend=aktiv?-s:s,seite=tragend>0?'L':'R'
+  const netz=palmennetze.get(haut)||{}
+  if(!palmennetze.has(haut))palmennetze.set(haut,netz)
+  const {punkte,dreiecke,kuppen}=netz[seite]??=drucknetz(haut,seite)
+  const g=haut.geometry.attributes,p=new Vector3()
+  for(const a of punkte){
+    haut.getVertexPosition(a.i,p).applyMatrix4(haut.matrixWorld)
+    if(a.aussen)assert(p.y>.001,wo+' · Rand der Hand liegt nicht frei')
+    a.x=p.x;a.y=p.y;a.z=p.z;a.druck=g._unterhaut.array[4*a.i+2]
+  }
+  const druck=kuppen(d.k)
+  for(let j=1;j<=5;j++)assert(tragt(druck,j),wo+' · Druck der Fingerkuppe '+j+' fehlt')
+  const X=schwerpunkt(d).applyMatrix4(haut.matrixWorld)
+  return {...kontaktflaechen(punkte,dreiecke,X,wo,stuetzabstand),tragend}
+}
+
+
 // Gilt ausschließlich für den federnden Liegestütz. In allen
 // anderen Fällen bleibt die bisherige ortsgebundene Stützprobe zuständig.
 export function lastart(pose,t){
@@ -117,7 +267,16 @@ export function druckorte(pose,t,gewicht,wo,richtung,schuhe){
   // Auflage auf der Slackline (Freigabe 25.12.2026): Die in koerpertest.mjs gemessenen Stellen auf dem Band und die Schuhe zählen neben den
   // Druckstellen am Boden. Es bleiben mindestens zwei Auflagen nötig.
   const mitBand=schuhe instanceof Set&&[...schuhe].some(n=>n.startsWith('band_'))
-  assert(gewicht.length+(mitBand?schuhe.size:0)>=2,wo+' · Auflagen fehlen')
+  // Zwei gemessene Schuhspitzen mit positiver gemeinsamer Wandreaktion
+  // zählen zusammen einmal. Die Stützhand muss tatsächlich Druck tragen.
+  const wandpaar=schuhe?.zehenwand
+  if(wandpaar){
+    assert(!mitBand&&schuhe.size===0&&haendeluft.has(pose),wo+' · Widersprüchliche Wandauflage')
+    assert(wandpaar.kraft>0&&wandpaar.kraft<=.5&&wandpaar.reserve>.004,wo+' · Wandkraft oder Gleichgewicht')
+    assert(gewicht.length===1&&gewicht[0].id==='hand'+wandpaar.tragend&&gewicht[0].tiefe>0,wo+' · Stützhand an der Wand')
+  }
+  const flaechen=hautauflagen(gewicht,pose,t,richtung,schuhe,wo)
+  assert(flaechen.length+(mitBand?schuhe.size:0)+(wandpaar?1:0)>=2,wo+' · Auflagen fehlen')
   if(['langsitz_l','langsitz_v','flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute','knie_druck'].includes(pose))for(const s of [-1,1])
     assert(gewicht.some(d=>d.id==='hand'+s&&d.tiefe>0),wo+' · fehlender Handdruck '+s)
   if(['flug_halb','flug_ganz','planche_tief','sturz_presse','sturz_halb','sturz_lang','sturz_raute'].includes(pose))assert.equal(gewicht.length,2,wo+' · zusätzliche Bodenauflage')

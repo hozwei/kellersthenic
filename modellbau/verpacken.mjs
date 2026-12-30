@@ -7,6 +7,7 @@ import {atmungPruefen} from './atmung.mjs'
 import {flaechenAktualisieren,flaechenDatei,FIGUREN} from './muskelflaechen.mjs'
 import {koerpermuskelnAktualisieren} from './koerpermuskeln.mjs'
 import {gzipSync} from 'node:zlib'
+import {skripteEinbetten} from './vorschau-skripte.mjs'
 const basis='../Ansichten/'
 const data=path=>fs.readFileSync(basis+path)
 const lese=path=>data(path).toString('utf8')
@@ -32,7 +33,7 @@ for(const u of Object.values(uebungen)){
 }
 const gepackt=Object.fromEntries(dateien.map(p=>[p,(p.endsWith('.gz')?data(p):gzipSync(data(p),{level:9})).toString('base64')]))
 const css=lese('stil.css').replace('Manrope.ttf','data:font/ttf;base64,'+data('Manrope.ttf').toString('base64'))
-const start=lese('index.html').replace('<!--DATEIMODUS-->','<script>window.DATEN='+JSON.stringify(gepackt)+'</script>')
+const vorlage=lese('index.html').replace('<!--DATEIMODUS-->','<script>window.DATEN='+JSON.stringify(gepackt)+'</script>')
  .replace('<link rel="stylesheet" href="stil.css">',()=>'<style>'+css+'</style>')
- .replace(/<script src="([^"]+)"><\/script>/g,(_,p)=>(p==='technik.js'?'<script id="technik">':'<script>')+lese(p).replace(/<\/script/gi,'<\\/script')+'</script>')
+const start=skripteEinbetten(vorlage,lese)
 fs.writeFileSync(basis+'Vorschau.html',start+'\n<!--\n'+lese('Three-Lizenz.txt')+'\n'+lese('Manrope-Lizenz.txt')+'\n-->')

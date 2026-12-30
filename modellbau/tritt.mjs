@@ -17,6 +17,38 @@
 // dort prüft der Film die Berührung. Schuhe zählen immer. Hände, Knie, Gesäß und Rücken zählen, wenn der Eintrag zusätzlich "stuetze":{"boden":…} hat.
 import assert from 'node:assert/strict'
 import {posen} from './posen.mjs'
+import {Vector3} from 'three'
+const wandauflage=new Set()
+for(const [id,p] of (posen.filter?posen.map(p=>[p.id,p]):Object.entries(posen)))if(p.wandkontakt!==undefined){
+  const g=p.stuetze
+  assert(p.wandkontakt==='Schuhpaar'&&g?.wand===true&&g.boden==='haende'&&g.hand==='beide'&&g.luft&&!p.tritt,id+' · Wandkontakt erfordert Wandstütz und Handwechsel')
+  wandauflage.add(id)
+}
+export const schuheAnWand=pose=>wandauflage.has(pose)
+
+// Oberfläche der beiden bewegten Tritte für eine volle Kurbelumdrehung.
+// Die Tragrippen liegen 101 mm über der Pedalstange. Drehpunkt und
+// Kurbellänge stammen vom Gerät, die Figur liefert keine Kontaktpunkte.
+function pedalfahrt(t){
+  assert(Number.isFinite(t)&&t>=0&&t<=1,'Kurbelstellung')
+  const pedale=[1,-1].map(s=>{
+    const a=.13,l=1.106,y=.22,z=.419-.003500000312924356
+    const kurbel=2*Math.PI*t-Math.asin((.366-y)/(l-a))+(s>0?0:Math.PI)
+    const schraeg=Math.asin((.366-a*Math.sin(kurbel)-y)/l)
+    const b=Math.sin(schraeg),c=Math.cos(schraeg)
+    const nullpunkt=new Vector3(s*.146,y+.165*b+.101*c,z+.569+a*Math.cos(kurbel)-(l-.165)*c-.101*b)
+    return {s,b,c,schraeg,nullpunkt}
+  })
+  const hoehe=(x,z)=>{
+    const {b,c,nullpunkt:p}=pedale[x>0?0:1],tief=(z-p.z)/c
+    if(Math.abs(x-p.x)>.0665||tief<-.1985||tief>.1815)return 0
+    return p.y+b*tief
+  }
+  hoehe.pedale=pedale
+  return hoehe
+}
+
+
 export const BAND=.025,BANDLANG=.525
 // Oberkante: [Weg, Höhe], Mitte des Keils bei 0, plus ist vorn bei den Zehen. Dazwischen gerade. Gemessen an fersenkeil.glb (KeilL, KeilR)
 export const KEIL={breit:.06,lang:.115,profil:[[-.115,.0265],[-.0795,.0632],[-.0745,.065],[-.037,.065],[-.031,.064],[.115,.0125]]}
@@ -25,6 +57,10 @@ const TEILE=/^(?:(?:hand|unterarm|knie|unterschenkel|schuh):(?:beide|akt|gegen)|
 // Höhe: [halbe Länge, halbe Tiefe] der ebenen Fläche. Kästen am Modell gemessen, 2 mm Rand abgezogen
 export const FLAECHEN={.15:[.395,.125],.2:[.395,.125],.25:[.395,.125],.3:[.246,.198],.4:[.246,.148],.5:[.198,.146]}
 const eintraege=new Map((posen.filter?posen.filter(p=>p.tritt).map(p=>[p.id,p.tritt]):Object.entries(posen).filter(([,p])=>p.tritt).map(([i,p])=>[i,p.tritt])).map(([i,t])=>{
+  if(t.pedale){
+    assert(Object.keys(t).length===1&&t.pedale==='crosstrainer',i+' · Nur die beiden festen Trittflächen des Crosstrainers')
+    return [i,pedalfahrt]
+  }
   if(t.keil){
     assert(Object.keys(t).length===1&&t.keil.length===2&&t.keil.every(q=>q.length===3&&q.every(Number.isFinite)),i+' · Tritt · Keil je Fuß [x,z,Drehung]')
     const K=t.keil.map(([x,z,g])=>[x,z,Math.cos(g*Math.PI/180),Math.sin(g*Math.PI/180)])

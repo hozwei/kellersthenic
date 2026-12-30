@@ -8,6 +8,11 @@ import { bloecke } from '../web/src/nennungen.js'
 const wurzel = new URL('../', import.meta.url)
 const lesen = (p) => readFile(new URL(p, wurzel), 'utf8')
 
+test('Leser trennt Text an Kommentaren und lässt offene Kommentare bis zum Ende weg', () => {
+  assert.deepEqual(bloecke('A<!-- zwei\nZeilen -->B\rC<!-- Rest'), [{ art: 'p', text: 'A B C' }])
+  assert.deepEqual(bloecke('<!<!-- Hinweis -->--'), [{ art: 'p', text: '<! --' }])
+})
+
 test('NENNUNGEN.md: Abschnitte, Tabellen, keine Kommentare, keine Navigationszeile', async () => {
   const md = await lesen('NENNUNGEN.md')
   const b = bloecke(md)

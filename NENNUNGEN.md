@@ -48,7 +48,7 @@ Diese Pakete laufen im Image (aus `package-lock.json`, ohne Entwicklungswerkzeug
 | [@fastify/rate-limit](https://www.npmjs.com/package/@fastify/rate-limit) | 11.3.1 | MIT |
 | [@fastify/send](https://www.npmjs.com/package/@fastify/send) | 4.2.1 | MIT |
 | [@fastify/static](https://www.npmjs.com/package/@fastify/static) | 11.0.0 | MIT |
-| [@isaacs/nonrecursive-glob-match](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match) | 1.1.9 | BlueOak-1.0.0 |
+| [@isaacs/nonrecursive-glob-match](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match) | 1.1.14 | BlueOak-1.0.0 |
 | [@lukeed/ms](https://www.npmjs.com/package/@lukeed/ms) | 2.0.2 | MIT |
 | [@noble/ciphers](https://www.npmjs.com/package/@noble/ciphers) | 2.5.0 | MIT |
 | [@noble/hashes](https://www.npmjs.com/package/@noble/hashes) | 2.5.1 | MIT |
@@ -92,7 +92,7 @@ Diese Pakete laufen im Image (aus `package-lock.json`, ohne Entwicklungswerkzeug
 | [linebreak](https://www.npmjs.com/package/linebreak) | 2.2.0 | MIT |
 | [lru-cache](https://www.npmjs.com/package/lru-cache) | 11.6.3 | BlueOak-1.0.0 |
 | [mime](https://www.npmjs.com/package/mime) | 3.0.0 | MIT |
-| [minimatch](https://www.npmjs.com/package/minimatch) | 11.0.19 | BlueOak-1.0.0 |
+| [minimatch](https://www.npmjs.com/package/minimatch) | 11.0.31 | BlueOak-1.0.0 |
 | [minipass](https://www.npmjs.com/package/minipass) | 7.1.3 | BlueOak-1.0.0 |
 | [oauth4webapi](https://www.npmjs.com/package/oauth4webapi) | 3.8.9 | MIT |
 | [on-exit-leak-free](https://www.npmjs.com/package/on-exit-leak-free) | 2.1.2 | MIT |

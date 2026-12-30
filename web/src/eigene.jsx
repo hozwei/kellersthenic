@@ -39,8 +39,13 @@ const zeitText = (z) => datumText(tagVon(z)) + ', ' + uhrText(z)
  * Formular aller Felder (Besitzer und Admin). w: Felder wie in eigene_uebung; setzen((alt) => neu), damit mehrere Felder, die beim
  * Schließen eines Blatts zugleich übernehmen, einander nicht überschreiben. Ergebnis: {liste, blatt} für die Seite.
  */
+// Bis der lokale Katalog gelesen ist, zeigt der Entwurf keine internen Muskelkennungen.
+// Fehlt der Katalog, bleibt das Formular auch offline bedienbar.
+const formularBegriffe = async () => (await begriffeLesen().catch(() => null)) || { muskeln: {} }
+formularBegriffe.sofort = begriffeLesen.sofort
+
 function useFormular(w, setzen, gesperrt) {
-  const b = useWert(begriffeLesen), [thema, setThema] = useState(null), d = w.daten, neuePhase = useRef(false)
+  const b = useWert(formularBegriffe), [thema, setThema] = useState(null), d = w.daten, neuePhase = useRef(false)
   // Eine eben angelegte Phase bekommt den Cursor.
   useEffect(() => { if (neuePhase.current) { neuePhase.current = false; document.querySelector(`dialog[open] [data-phase="${(d.phasen || []).length - 1}"] input`)?.focus() } }, [d.phasen?.length])
   const setD = (k, v) => setzen(alt => {
@@ -96,7 +101,7 @@ function useFormular(w, setzen, gesperrt) {
       <Feld label={t('eigene.training.hinweis')} mehrzeilig rows={2} maxLength={500} wert={training.hinweis || ''} uebernehmen={x => { umfang('hinweis', x.trim() ? x : null) }} /></>]
   }
   return {
-    liste: <ul class="posten">{Object.entries(THEMEN).map(([k, [zusatz]]) => <Posten key={k} data-thema={k} tun={() => setThema(k)} titel={t('eigene.thema.' + k)} zusatz={fest(zusatz)} />)}</ul>,
+    liste: !b && w.muskeln_primaer.length ? <p class="leise" role="status">{t('allgemein.laedt')}</p> : <ul class="posten">{Object.entries(THEMEN).map(([k, [zusatz]]) => <Posten key={k} data-thema={k} tun={() => setThema(k)} titel={t('eigene.thema.' + k)} zusatz={fest(zusatz)} />)}</ul>,
     blatt: thema && <Blatt key={thema} titel={t('eigene.thema.' + thema)} zu={() => setThema(null)} fuss={(schliessen) => <button type="button" class="hauptknopf" onClick={schliessen}>{t('allgemein.fertig')}</button>}>
       <fieldset class="formular" disabled={gesperrt}><legend class="nur-vorleser">{t('eigene.thema.' + thema)}</legend>{THEMEN[thema][1]()}</fieldset></Blatt>
   }

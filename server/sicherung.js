@@ -1,7 +1,7 @@
 // Sicherung mit pg_dump (Format custom), Aufbewahrung, Zeitplan, Wiederherstellen mit pg_restore.
 import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { constants, lstat, mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -63,12 +63,24 @@ export async function vorUpdateSichern(e, offen, stand) {
 
 function artVon(name) { return ARTEN.find(a => name.startsWith(a + '-')) }
 
+async function dateinamen(e) {
+  try {
+    const eintraege = await readdir(e.sicherung.ordner, { withFileTypes: true })
+    return eintraege.filter(d => d.isFile() && MUSTER.test(d.name)).map(d => d.name)
+  } catch (err) {
+    if (err.code === 'ENOENT') return []
+    throw err
+  }
+}
+
 export async function liste(e) {
-  let namen = []
-  try { namen = await readdir(e.sicherung.ordner) } catch (err) { if (err.code !== 'ENOENT') throw err }
   const out = []
-  for (const name of namen.filter(n => MUSTER.test(n))) {
-    const s = await stat(join(e.sicherung.ordner, name))
+  for (const name of await dateinamen(e)) {
+    const s = await lstat(join(e.sicherung.ordner, name)).catch(err => {
+      if (err.code !== 'ENOENT') throw err
+      return null
+    })
+    if (!s?.isFile()) continue
     out.push({ name, groesse: s.size, zeit: s.mtime.toISOString() })
   }
   return out.sort((a, b) => b.zeit.localeCompare(a.zeit) || b.name.localeCompare(a.name))
@@ -85,11 +97,24 @@ export async function aufraeumen(e, behalte = null) {
   }
 }
 
-/** Pfad einer vorhandenen Sicherung, nur über den Namen (kein Pfad aus der Anfrage). */
-export async function pfad(e, name) {
-  if (typeof name !== 'string' || !MUSTER.test(name)) return null
-  const p = join(e.sicherung.ordner, name)
-  try { await stat(p); return p } catch { return null }
+/** Nur einen Verzeichniseintrag öffnen. Auch beim Wechsel zwischen Auflisten und Öffnen keinem Link folgen. */
+export async function oeffnen(e, gesucht) {
+  const name = (await dateinamen(e)).find(n => n === gesucht)
+  if (!name) return null
+  const datei = await open(join(e.sicherung.ordner, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    .catch(err => {
+      if (err.code !== 'ENOENT' && err.code !== 'ELOOP') throw err
+      return null
+    })
+  if (!datei) return null
+  try {
+    if ((await datei.stat()).isFile()) return { name, datei }
+  } catch (err) {
+    await datei.close()
+    throw err
+  }
+  await datei.close()
+  return null
 }
 
 /**

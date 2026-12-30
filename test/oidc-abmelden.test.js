@@ -34,17 +34,22 @@ const merke = (krug, liste) => { for (const s of liste) { const kv = s.split(';'
 const kopf = (krug) => [...krug].map(([k, v]) => `${k}=${v}`).join('; ')
 const gesetzt = (r) => [].concat(r.headers['set-cookie'] || [])
 /** Ein Browser: Cookies der App und des Anbieters bleiben zwischen den Anmeldungen erhalten. */
-function browser(app) {
+function browser(app, issuer) {
   const krug = new Map(), dort = new Map()
   const start = async () => { const r = await app.inject({ method: 'GET', url: '/api/v1/oidc/start', headers: { cookie: kopf(krug) } }); merke(krug, gesetzt(r)); return r }
   const beimAnbieter = async (ort) => {
-    for (let i = 0; i < 12 && !ort.startsWith(APP); i++) {
-      const r = await fetch(ort, { redirect: 'manual', headers: { cookie: kopf(dort) } })
-      merke(dort, r.headers.getSetCookie()); ort = new URL(r.headers.get('location'), ort).href
+    let url = new URL(ort)
+    for (let i = 0; i < 12; i++) {
+      if (url.origin === APP && url.pathname === '/api/v1/oidc/rueckruf') return url.pathname + url.search
+      if (url.origin !== issuer) throw Error('Unerwartetes Ziel der Anmeldung')
+      const r = await fetch(url, { redirect: 'manual', headers: { cookie: kopf(dort) } })
+      const ziel = r.headers.get('location')
+      if (!ziel) throw Error('Weiterleitung fehlt')
+      merke(dort, r.headers.getSetCookie()); url = new URL(ziel, url)
     }
-    return ort
+    throw Error('Zu viele Weiterleitungen')
   }
-  const rueckruf = async (ort) => { const r = await app.inject({ method: 'GET', url: ort.slice(APP.length), headers: { cookie: kopf(krug) } }); merke(krug, gesetzt(r)); return r }
+  const rueckruf = async (ort) => { const r = await app.inject({ method: 'GET', url: ort, headers: { cookie: kopf(krug) } }); merke(krug, gesetzt(r)); return r }
   const ich = async () => (await anfrage(app, 'GET', '/api/v1/ich', { cookie: kopf(krug), roh: true })).json?.name ?? null
   const abmelden = async () => { const r = await anfrage(app, 'POST', '/api/v1/abmeldung', { cookie: kopf(krug), origin: APP, roh: true }); merke(krug, gesetzt(r)); return r }
   return { krug, start, beimAnbieter, rueckruf, ich, abmelden, async anmelden() { return rueckruf(await beimAnbieter((await start()).headers.location)) } }
@@ -56,16 +61,25 @@ async function aufbau(t) {
   return { a, u }
 }
 
+test('Anmeldebrowser akzeptiert ausschließlich den Rückruf der App am richtigen Ursprung', async () => {
+  const b = browser(null, 'https://anbieter.test')
+  const pfad = '/api/v1/oidc/rueckruf?code=probe'
+  assert.equal(await b.beimAnbieter(APP + pfad), pfad)
+  for (const ziel of [APP + '.test' + pfad, APP + ':8443' + pfad, APP + '/anders']) {
+    await assert.rejects(b.beimAnbieter(ziel), /Unerwartetes Ziel/)
+  }
+})
+
 test('Zwischencookie der Anmeldung über den Anbieter gilt nur vom eigenen Host (__Host-)', async (t) => {
   const { a, u } = await aufbau(t)
   // fremde Person beginnt ihre eigene Anmeldung und hebt Cookie und Rückrufadresse auf, ohne sie aufzurufen
   a.zustand.wer = 'fremd'
-  const f = browser(u.app), s = await f.start(), ort = await f.beimAnbieter(s.headers.location)
+  const f = browser(u.app, a.issuer), s = await f.start(), ort = await f.beimAnbieter(s.headers.location)
   const cookie = gesetzt(s).find(x => /ks_oidc=/.test(x))
   t.diagnostic(cookie.replace(/=[^;]+/, '=…'))
   // Opfer: eigenes Konto, der Nachbardienst setzt das Cookie mit Domain=… (geht bei __Secure-, nicht bei __Host-)
   a.zustand.wer = 'anna'
-  const o = browser(u.app); await o.anmelden(); assert.equal(await o.ich(), 'anna')
+  const o = browser(u.app, a.issuer); await o.anmelden(); assert.equal(await o.ich(), 'anna')
   const [name, ...wert] = cookie.split(';')[0].split('=')
   if (!name.startsWith('__Host-')) o.krug.set(name, wert.join('=')) // Regel der Browser (RFC 6265bis, 4.1.3): __Host- nur ohne Domain
   await o.rueckruf(ort)
@@ -74,7 +88,7 @@ test('Zwischencookie der Anmeldung über den Anbieter gilt nur vom eigenen Host 
 })
 
 test('Nach dem Abmelden fragt der Anbieter bei der nächsten Anmeldung wieder nach', async (t) => {
-  const { a, u } = await aufbau(t), b = browser(u.app)
+  const { a, u } = await aufbau(t), b = browser(u.app, a.issuer)
   await b.anmelden(); assert.equal(await b.ich(), 'anna'); assert.equal(a.zustand.gefragt, 1)
   // zweite Anmeldung ohne Abmelden: weiter ohne Nachfrage (einfache Anmeldung bleibt)
   b.krug.delete('__Host-ks'); await b.anmelden(); assert.equal(a.zustand.gefragt, 1)

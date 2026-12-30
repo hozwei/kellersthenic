@@ -81,6 +81,7 @@ export class Bestand {
     auflagen['A-FIXPUNKT'] ??= FIXPUNKT_TEXT
     const zeilen = rows.map(r => {
       const { alternativen, bankZusatz } = anforderungen({
+        id: r.id,
         umgebung: { geraet: r.geraet, kraftstation: r.kraftstation, sprossenwand: r.sprossenwand, band: r.band, bank: r.bank }
       })
       return {

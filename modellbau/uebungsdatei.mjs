@@ -123,7 +123,8 @@ export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
     szene.add(gruppe)
   }
   // Weiche Geräteteile (Band, Ringgurt): eigenes Netz mit Formen über die Zeit, Material vom Netz des Geräts
-  const weichspuren=(kopf.weich||[]).map((w,i)=>weichSetzen(szene,geraete.get(w.datei)?.scene,w,k=>teile['w'+i+'_'+k]))
+  const einordnen=geraetMitGurt.has(kopf.id)
+  const weichspuren=(kopf.weich||[]).map((w,i)=>weichSetzen(szene,geraete.get(w.datei)?.scene,w,k=>teile['w'+i+'_'+k],einordnen?kopf.geraete.find(g=>g.datei===w.datei):null))
   // Bewegung: 60 Hz, int16, Differenzen über die Zeit
   const {name,dauer,rate,proben:N,spuren,gewichte}=kopf.clip
   const zeiten=Float32Array.from({length:N},(_,i)=>i===N-1?dauer:i/rate)
@@ -171,7 +172,9 @@ export function uebungAufbauen(buffer,{figur,bindung,geraete,latzugkoerper}){
 
 // Weiches Netz: Punkte der ersten Form ganz (float32), jede weitere als Differenz zur vorigen (int16 im Raster).
 // Normalen werden hier gerechnet. Die Gewichte blenden linear zwischen zwei Formen, Zeitpunkte in kopf.weich[].zeiten.
-function weichSetzen(szene,quelle,w,teil){
+// Die flexiblen Teile teilen die unveränderte Gerätebasis mit ihren Anschlüssen.
+const geraetMitGurt=new Set(["g3p1_327","g3p1_328","g3p1_330","g3p1_335","g3p1_336","g3p1_337","g3p1_339","g3p1_341","g3p1_342","g3p1_346","g3p1_347","g3p1_353","g3p1_354","g3p1_361","g3p1_364","g3p1_431","g3p1_432","p2_mac_862","p2_mac_864","p2_mac_866","p2_mac_867","p2_mac_869","p2_mac_872","p2_mac_875","p2_mac_877","p2_mac_882","p2_mac_884","p2_mac_885","p2_mac_886","p2_mac_887","p2_mac_888","p2_mac_889","p2_mac_890","p2_mac_891","p2_mac_895","p2_mac_897","p2_mac_905","p2_mac_907","p2_mac_908","p2_mac_909","p2_mac_911","p2_mac_934","p2_mac_950","p2_mac_953","p2_mac_954","p2_mac_974","p2_mac_976","p2_mac_985"])
+function weichSetzen(szene,quelle,w,teil,geraet){
   const netz=quelle?.getObjectByName(w.netz)
   if(!netz?.isMesh)throw Error('Netz für weiches Teil fehlt · '+w.netz)
   const n=w.punkte,F=w.formen,lage=f32(teil('lage')),d=ebenen16(teil('formen'),3*n*(F-1))
@@ -189,7 +192,15 @@ function weichSetzen(szene,quelle,w,teil){
   }
   g.morphAttributes.position=P;g.morphAttributes.normal=N;g.morphTargetsRelative=true
   const mesh=new Mesh(g,netz.material);mesh.name=w.name;mesh.frustumCulled=false;mesh.castShadow=netz.castShadow;mesh.receiveShadow=netz.receiveShadow;mesh.updateMorphTargets()
-  const huelle=new Group();huelle.name=w.name+'_huelle';huelle.add(mesh);szene.add(huelle)
+  const huelle=new Group();huelle.name=w.name+'_huelle';huelle.add(mesh)
+  if(geraet){
+    const gruppe=szene.getObjectByName(geraet.huelle),kennung=netz.userData.bauteil
+    if(!gruppe||gruppe.parent!==szene||!kennung?.startsWith(geraet.huelle+'/'))throw Error('Anschluss fehlt · '+w.netz)
+    gruppe.updateMatrix()
+    if(!gruppe.matrix.equals(huelle.matrix))throw Error('Versetzte Gerätebasis · '+w.netz)
+    mesh.userData.bauteil=kennung
+    gruppe.add(huelle)
+  }else szene.add(huelle)
   const zeiten=Float32Array.from(w.zeiten.map(z=>z[0])),werte=new Float32Array(zeiten.length*F);w.zeiten.forEach(([,f],i)=>{werte[i*F+f]=1})
   return new NumberKeyframeTrack(w.name+'.morphTargetInfluences',zeiten,werte)
 }

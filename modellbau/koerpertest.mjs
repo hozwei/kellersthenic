@@ -1,12 +1,12 @@
 import {bankeintrag,bankreserve} from './bankauflage.mjs'
 import {lineKontakt} from './linekontakt.mjs'
 import {wandprobe} from './wandtest.mjs'
-import {stuetzeintrag,stuetzreserve,bodenhand,nurHaende,griffbankreserve,einarmig,handab,handort,faustauflage,wandstuetze} from './stuetzen.mjs'
-import {trittflaeche,bandauflage,keilnummer} from './tritt.mjs'
+import {inLuft,stuetzeintrag,stuetzreserve,bodenhand,nurHaende,griffbankreserve,einarmig,handab,handort,faustauflage,wandstuetze} from './stuetzen.mjs'
+import {trittflaeche,bandauflage,keilnummer,schuheAnWand} from './tritt.mjs'
 import {sprungplan,sprunglage,sprungfolge,imFlug,fussflug,imFussflug,fussfluglage,fussflugfolge} from './lastwechsel.mjs'
-import {lastart,erfassen,pruefeLage,pruefeFolge} from './lastwechsel.mjs'
+import {lastart,erfassen,pruefeLage,pruefeFolge,hatDruckfelder,messeDruckfelder} from './lastwechsel.mjs'
 import assert from 'node:assert/strict'
-import {MathUtils,Quaternion,Triangle,Vector3} from 'three'
+import {MathUtils,Matrix4,Quaternion,Triangle,Vector3} from 'three'
 import {bewegungsapparat} from './achsen.mjs'
 import {armumfang,gliedmassen,fingerprobe,tragt} from './querschnitt.mjs'
 import {volumenprobe} from './volumentest.mjs'
@@ -182,6 +182,70 @@ export function schwerpunkt(d,moment){
 // Stützpolygon. Die Reserve ist der kleinste Abstand zur Kante,
 // außerhalb mit negativem Vorzeichen. Hand und Knie zählen im Stütz mit.
 // tritt: Höhe der Standfläche je Ort, wenn ein Fuß auf einer Stufe steht (tritt.mjs).
+// Wandhandstand mit wechselnder Hand. Das Paar Schuhspitzen liefert
+// eine gemeinsame waagerechte Reaktion. Kein senkrechter Halt an der Wand.
+function wandfuesse(haut,d,pose,s,t,wand,sohlen,wo){
+  assert(wand&&wand.grund&&sohlen.size===0,wo+' · Wandhandstand ohne Bodenkontakt der Schuhe')
+  for(const name of ['SchuhL','SchuhR']){
+    assert(wand.anzahl[name]>0&&wand.abstand[name]>=0&&wand.abstand[name]<.001,wo+' · Wandkontakt beider Spitzen fehlt '+name)
+    assert(wand.punkte[name].y>1,wo+' · Wandkontakt nicht im Handstand')
+  }
+  assert(wand.hoehe>1&&Math.abs(wand.punkte.SchuhL.x-wand.punkte.SchuhR.x)>.01,wo+' · Wandkontakte getrennt')
+  const a=inLuft(pose,true,t),b=inLuft(pose,false,t)
+  assert(!(a&&b),wo+' · Beide Hände frei')
+  if(!a&&!b)return null
+  const tragend=a?-s:s,seite=tragend===1?'L':'R'
+  // Nur die eine tragende Hand darf hier das Stützpolygon aufspannen.
+  // Auch eine entlastete, noch bodennahe Hand bleibt unberücksichtigt.
+  const punkte=[],p=new Vector3(),{skinIndex,position}=haut.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const name=haut.skeleton.bones[skinIndex.getX(i)].name
+    if(!name.endsWith('_'+seite)||!/^(wrist|metacarpal|finger)/.test(name))continue
+    haut.getVertexPosition(i,p).applyMatrix4(haut.matrixWorld)
+    if(p.y<=.001)punkte.push({x:p.x,z:p.z})
+  }
+  const reaktion={...wand},schwer=schwerpunkt(d).applyMatrix4(haut.matrixWorld)
+  const reserve=stuetzabstand(punkte,schwer,reaktion)
+  assert(reserve>.004,wo+' · Abstand der tragenden Hand zum Stützrand '+reserve)
+  assert(reaktion.kraft>0&&reaktion.kraft<=.5&&reaktion.frei<.004,wo+' · keine tragende Wandreaktion')
+  return {tragend,kraft:reaktion.kraft,reserve}
+}
+
+// Die Slipmessung erfolgt weiterhin zwischen denselben Auftrittspunkten,
+// jetzt im lokalen System des jeweils tragenden Pedals. Zusätzlich wird
+// die Lage jedes Schuhs mit der vom Anfang der Umdrehung verglichen.
+function pedalkontakt(haut,sohlen,pedale,lage,wo){
+  assert(sohlen.size===2,wo+' · Beide Schuhe müssen die Pedale berühren')
+  for(const {s,schraeg,nullpunkt} of pedale){
+    const l=s===1?'L':'R',name='foot_'+l,sohle=sohlen.get(name)
+    assert(sohle&&sohle.hoehe>0&&sohle.ort.x*s>0,wo+' · falsche Pedalseite '+l)
+    const invers=new Matrix4().makeRotationX(-schraeg).setPosition(nullpunkt).invert()
+    const schuh=haut.skeleton.getBoneByName(name).getObjectByName('Schuh'+l)
+    const v=new Vector3()
+    let vorn=Infinity,hinten=Infinity
+    schuh.traverse(o=>{
+      if(!o.isMesh)return
+      for(let i=0;i<o.geometry.attributes.position.count;i++){
+        o.getVertexPosition(i,v).applyMatrix4(o.matrixWorld).applyMatrix4(invers)
+        assert(Math.abs(v.x)<=.0665&&v.z>=-.1985&&v.z<=.1815,wo+' · Schuh außerhalb der Trittfläche '+l)
+        assert(v.y>-.0001,wo+' · Schuh durchdringt die Auflage '+l)
+        if(v.z>0)vorn=Math.min(vorn,v.y)
+        if(v.z<0)hinten=Math.min(hinten,v.y)
+      }
+    })
+    assert(vorn<.0002&&hinten<.0002,wo+' · Vorfuß oder Ferse ohne Auflage '+l)
+    sohle.ort.applyMatrix4(invers)
+    sohle.matrix.premultiply(invers)
+    const ort=lage.get(name)
+    if(!ort)lage.set(name,sohle.matrix.clone())
+    else {
+      const differenz=ort.clone().invert().multiply(sohle.matrix)
+      assert(v.setFromMatrixPosition(differenz).length()<.003,wo+' · Schuh verschiebt sich auf dem Pedal '+l)
+      assert(new Quaternion().setFromRotationMatrix(differenz).angleTo(new Quaternion())<.003,wo+' · Schuh dreht auf dem Pedal '+l)
+    }
+  }
+}
+
 export function standreserve(haut,d,boden=true,sohlen=null,wand=null,auftritt=null,tritt=null,ohneHand=false){
   const punkte=[],p=new Vector3()
   // Hände, die laut Eintrag erst später tragen, zählen bis dahin nicht zur Stützfläche
@@ -301,7 +365,7 @@ export function pruefeGleittuch(haut,sohlen,id,t,wo,alt){
 }
 export function bodenprobe(haut,id,protokoll=null){
   const handstand=new Map()
-  const pruefeWand=wandprobe(haut)
+  const pruefeWand=wandprobe(haut),kurbeln=new Map()
   const folgen=new Map()
   const vorher=new Map(),bankorte=new Map(),bandorte=new Map()
   return (pose,t,d,s=1,meldung=null)=>{
@@ -312,8 +376,8 @@ export function bodenprobe(haut,id,protokoll=null){
     // Den Sohlenweg wie im Stand weiterhin gegen Rutschen prüfen.
     const koerper=vierAuflage.includes(pose)||halbknie.includes(pose)||pose==='kh_knie_auf'
     const plan=sprungplan.get(pose),bank=bankeintrag(pose),stuetze=stuetzeintrag(pose),flaeche=plan||bank||stuetze?[]:null
-    const wand=pruefeWand(pose,t,s,d,wo)
-    let reserve=standreserve(haut,d,wand?.grund||lage||['sitz_bizeps','handkreise','liegestuetz','hueftbruecke','crunch','crunch_fersen'].includes(pose)||koerper||lageAuflage.includes(pose)||liegeAuflage.includes(pose)||['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||!!bank?.b.boden||!!stuetze?.boden||!!bandauflage(pose),sohlen,wand,flaeche,trittflaeche(pose,t),handab(pose,t))
+    const wand=pruefeWand(pose,t,s,d,wo),tritt=trittflaeche(pose,t)
+    let reserve=standreserve(haut,d,wand?.grund||lage||['sitz_bizeps','handkreise','liegestuetz','hueftbruecke','crunch','crunch_fersen'].includes(pose)||koerper||lageAuflage.includes(pose)||liegeAuflage.includes(pose)||['handstand_grat','handstand_frei','handstand_ferse','handstand_zehe'].includes(pose)||!!bank?.b.boden||!!stuetze?.boden||!!bandauflage(pose),sohlen,wand,flaeche,tritt,handab(pose,t))
     if(stuetze){
       assert(!plan&&(!wand||stuetze.wand)&&(!bank||stuetze.fest||stuetze.gurt),wo+' · Stütze nur ohne Wand und Sprung, mit Bank nur fester Griff oder Gurt')
       if(stuetze.wand)wandstuetze(haut,wand,wo)
@@ -461,8 +525,14 @@ export function bodenprobe(haut,id,protokoll=null){
       assert(sohlen.has('foot_'+(s===1?'R':'L')),wo+' · Standbein')
     }
     const key=pose+'/'+s
+    if(tritt?.pedale){
+      assert(!plan&&!wand&&!bank&&!stuetze&&!band&&!schritt,wo+' · Pedalstand')
+      if(t===0)kurbeln.set(key,new Map())
+      assert(kurbeln.has(key),wo+' · Tritt ohne Anfangslage')
+      pedalkontakt(haut,sohlen,tritt.pedale,kurbeln.get(key),wo)
+    }
     const gleiten=pose==='bruecke_tuch'
-    if(gleiten&&t===0)vorher.delete(key)
+    if((gleiten||tritt?.pedale)&&t===0)vorher.delete(key)
     const tuch=gleiten?pruefeGleittuch(haut,sohlen,id,t,wo,vorher.get(key)?.tuch):null
     if(tuch)sohlen.tuch=tuch
     // Gleitende Vorfüße (Nr. 928, 27.12.2026): Nur mit "gleitet":true dürfen beide Schuhe auf ihrer gemeinsamen Unterlage zusammen geradeaus gleiten,
@@ -506,6 +576,18 @@ export function bodenprobe(haut,id,protokoll=null){
     if(['planche_vor','kh_becken_ein','kh_becken_paar','kh_becken_quer','kh_becken_frosch'].includes(pose)||gleiten||seitarm.includes(pose)||pose==='boden_ueberkopf'||pose==='planke_lang'||pose==='liege_fingerspitzen'||pose==='planke_tippen'||pose==='planke_diagonal'||pose==='planke_wechsel'||pose==='plank_zug')return new Set(sohlen.keys())
     // Auflage auf dem Band: druckorte zählt sie zusammen mit den Druckstellen am Boden
     if(band)return auflagen
+    if(hatDruckfelder(pose)){
+      assert(!plan&&!wand&&!bank&&!band&&!tritt&&sohlen.size===0,wo+' · Fremdauflage im Handstand')
+      const schuhe=new Set(sohlen.keys())
+      messeDruckfelder(haut,d,pose,s,t,wo,schuhe,schwerpunkt,stuetzabstand)
+      return schuhe
+    }
+    if(schuheAnWand(pose)){
+      const kontakt=wandfuesse(haut,d,pose,s,t,wand,sohlen,wo)
+      const schuhe=new Set(sohlen.keys())
+      if(kontakt)schuhe.zehenwand=kontakt
+      return schuhe
+    }
     // Halber Kniestand: druckorte braucht die wirklich aufstehenden Schuhe
     if(stuetze?.boden==='vier'||stuetze?.boden==='haende'&&stuetze.hand==='beide'&&stuetze.luft||einarmig(pose))return new Set(sohlen.keys())
     if(wand)return {...wand,reserve}

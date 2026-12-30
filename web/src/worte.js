@@ -34,7 +34,13 @@ export function tagWort(tag) {
 export const amTagWort = (tag) => (Math.abs(mittags(tag) - mittags(heuteDatum())) < 1.5 * 86400000 ? tagWort(tag) : t('zeit.am', { tag: tagWort(tag) }))
 export const uhrText = (zeit) => (zeit ? new Date(zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '')
 /** „Di., 22.12., 18:00“ */
-export const zeitText = (zeit) => new Date(zeit).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+export const zeitText = (zeit) => {
+  const d = new Date(zeit)
+  const tag = am(d, { weekday: 'short' })
+  const datum = am(d, { day: '2-digit', month: '2-digit' })
+  const uhr = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  return [tag, datum, uhr].join(', ')
+}
 export const minutenZwischen = (von, bis = Date.now()) => Math.max(0, Math.round((new Date(bis) - new Date(von)) / 60000))
 /** Dauer einer beendeten Einheit in Minuten; auch eine sehr kurze dauert mindestens eine. */
 export const einheitMinuten = (d) => Math.max(1, minutenZwischen(d.begonnen_am, d.beendet_am))

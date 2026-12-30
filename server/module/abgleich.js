@@ -529,19 +529,19 @@ function eigeneRegeln(alt, daten, e) {
  * menge: {zeilen, byte, grenze} der Tabelle für diese Person (Stand vor dem Eintrag); buchung: Zuwachs, den der Aufrufer
  * nach dem Sicherungspunkt übernimmt ({neu, byte}).
  */
-async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, buchung = {}) {
-  const d = TABELLEN[e.tabelle]
+async function eintragSchreiben(c, req, ich, e, tabelle, herkunft = 'app', menge = null, buchung = {}) {
+  const d = TABELLEN[tabelle]
   const spalten = Object.keys(d.spalten)
   const geraet = geraetezeit(e.geaendert_geraet)
   let id = e.id
-  let alt = (await c.query(`SELECT * FROM ${e.tabelle} WHERE id = $1 FOR UPDATE`, [id])).rows[0]
+  let alt = (await c.query(`SELECT * FROM ${tabelle} WHERE id = $1 FOR UPDATE`, [id])).rows[0]
   if (alt && alt.benutzer_id !== ich) throw new Abgelehnt('abgleich.fremd')
   /** Grenzen der Tabelle nach dem Schreiben (Prüfbericht S3): Wächst die Größe darüber, wird der Eintrag abgelehnt. */
   // Zeilen zählt nur, was gezaehlt() zählt: Wird ein alter Grabstein einer eigenen Übung wiederhergestellt, ist das eine neue
   // Zeile. Byte zählen immer.
   const buchen = (vorher, z) => {
     const jetzt = menge?.jetzt ?? Date.now()
-    const war = !!vorher && gezaehlt(e.tabelle, vorher, jetzt), ist = gezaehlt(e.tabelle, z, jetzt)
+    const war = !!vorher && gezaehlt(tabelle, vorher, jetzt), ist = gezaehlt(tabelle, z, jetzt)
     const byte = (z.groesse ?? 0) - (vorher?.groesse ?? 0)
     if (menge && vorher && ist && !war && menge.zeilen >= menge.grenze.zeilen) throw new Abgelehnt('abgleich.grenze')
     if (menge && byte > 0 && menge.byte + byte > menge.grenze.byte) throw new Abgelehnt('abgleich.grenze')
@@ -554,24 +554,24 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
     // Spalten, die die App nur liest (Begründung, Prüfzeit), darf sie mitsenden; sie werden nicht geschrieben.
     if (d.lesen && Object.keys(d.lesen).some(k => k in e.daten)) { e.daten = { ...e.daten }; for (const k of Object.keys(d.lesen)) delete e.daten[k] }
     if (!req.compileValidationSchema(d.schema)(e.daten) || mitNul(e.daten)) throw new Abgelehnt('abgleich.schema')
-    if (['eigene_uebung', 'entscheidung'].includes(e.tabelle) && Buffer.byteLength(JSON.stringify(e.daten.daten)) > 60000) throw new Abgelehnt('abgleich.schema')
+    if (['eigene_uebung', 'entscheidung'].includes(tabelle) && Buffer.byteLength(JSON.stringify(e.daten.daten)) > 60000) throw new Abgelehnt('abgleich.schema')
     // JSON-Felder höchstens 12 Ebenen tief (sonst scheitern Vergleich und PostgreSQL an der Tiefe)
     if (Object.values(d.spalten).some(([typ], i) => typ === 'json' && tiefe(e.daten[Object.keys(d.spalten)[i]]) > 12)) throw new Abgelehnt('abgleich.schema')
     daten = wohlgeformt(e.daten)
     for (const [k, leer] of Object.entries(d.optional || {})) if (!(k in daten)) daten[k] = alt && alt[k] != null ? alt[k] : leer
   } else if (!e.geloescht) throw new Abgelehnt('abgleich.schema')
-  if (daten && e.tabelle === 'einheit_uebung' && (daten.uebung_quelle === 'frei') !== (daten.uebung_id === null)) throw new Abgelehnt('abgleich.schema')
-  if (daten && e.tabelle === 'einheit_uebung' && daten.uebung_quelle !== 'frei' && !QUELLE_PASST[daten.uebung_quelle].test(daten.uebung_id)) throw new Abgelehnt('abgleich.schema')
-  if (daten && e.tabelle === 'messwert') {
+  if (daten && tabelle === 'einheit_uebung' && (daten.uebung_quelle === 'frei') !== (daten.uebung_id === null)) throw new Abgelehnt('abgleich.schema')
+  if (daten && tabelle === 'einheit_uebung' && daten.uebung_quelle !== 'frei' && !QUELLE_PASST[daten.uebung_quelle].test(daten.uebung_id)) throw new Abgelehnt('abgleich.schema')
+  if (daten && tabelle === 'messwert') {
     if (Object.hasOwn(ALTE_UMFAENGE, daten.art)) { daten.stelle ??= ALTE_UMFAENGE[daten.art]; daten.art = 'umfang' }
     if (typeof daten.stelle === 'string') daten.stelle = daten.stelle.replace(/\s+/g, ' ').trim() || null
     if (MESSWERTE[daten.art] !== daten.einheit || (daten.art === 'umfang') !== (daten.stelle != null) || (daten.seite && daten.art !== 'umfang')) throw new Abgelehnt('abgleich.schema')
   }
   // Sprache der Texte einer eigenen Übung (Paket E2): Voreinstellung de, auch für ältere App-Stände
-  if (daten && e.tabelle === 'eigene_uebung' && !daten.daten.sprache) daten.daten = { ...daten.daten, sprache: 'de' }
+  if (daten && tabelle === 'eigene_uebung' && !daten.daten.sprache) daten.daten = { ...daten.daten, sprache: 'de' }
   // Ein Zielwert: Wiederholungen oder Sekunden
-  if (daten && e.tabelle === 'unterziel' && (daten.wiederholungen === null) === (daten.dauer_s === null)) throw new Abgelehnt('abgleich.schema')
-  if (daten && e.tabelle === 'einheit' && daten.beendet_am && new Date(daten.beendet_am) < new Date(daten.begonnen_am)) throw new Abgelehnt('abgleich.schema')
+  if (daten && tabelle === 'unterziel' && (daten.wiederholungen === null) === (daten.dauer_s === null)) throw new Abgelehnt('abgleich.schema')
+  if (daten && tabelle === 'einheit' && daten.beendet_am && new Date(daten.beendet_am) < new Date(daten.begonnen_am)) throw new Abgelehnt('abgleich.schema')
 
   // Feste IDs: Profil = eigener Benutzer, Rückmeldung = eigene Übung einer Einheit.
   if (d.festeId === 'benutzer' && id !== ich) throw new Abgelehnt('abgleich.fremd')
@@ -585,27 +585,27 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
   }
   // Geräteauswahl: eine Zeile je Funktion. Hat ein anderes Gerät sie schon unter anderer ID angelegt, gilt diese Zeile.
   if (d.schluessel && daten && !alt) {
-    alt = (await c.query(`SELECT * FROM ${e.tabelle} WHERE benutzer_id = $1 AND ${d.schluessel} = $2 FOR UPDATE`, [ich, daten[d.schluessel]])).rows[0]
+    alt = (await c.query(`SELECT * FROM ${tabelle} WHERE benutzer_id = $1 AND ${d.schluessel} = $2 FOR UPDATE`, [ich, daten[d.schluessel]])).rows[0]
     if (alt) id = alt.id
   }
   if (alt && d.schluessel && daten && alt[d.schluessel] !== daten[d.schluessel]) throw new Abgelehnt('abgleich.schema')
   if (daten) {
-    if (e.tabelle === 'einheit_uebung' && daten.uebung_quelle === 'katalog' &&
+    if (tabelle === 'einheit_uebung' && daten.uebung_quelle === 'katalog' &&
       !(await c.query('SELECT 1 FROM katalog_uebung WHERE id = $1', [daten.uebung_id])).rowCount) throw new Abgelehnt('abgleich.bezug_fehlt')
     // Eigene Übung: die eigene (auch gelöschte, sie bleibt im Verlauf) oder eine freigegebene einer anderen Person. Ist sie
     // inzwischen zurückgezogen, gelöscht oder unbekannt (z. B. offline aus einem alten Stand gewählt), wird der Eintrag eine
     // freie Aktivität mit demselben Namen: Sätze und Rückmeldung gehen nie verloren, fremde private Übungen bleiben verborgen.
-    if (e.tabelle === 'einheit_uebung' && daten.uebung_quelle === 'eigene' && !(await eigeneSichtbar(c, ich, [daten.uebung_id])).has(daten.uebung_id)) {
+    if (tabelle === 'einheit_uebung' && daten.uebung_quelle === 'eigene' && !(await eigeneSichtbar(c, ich, [daten.uebung_id])).has(daten.uebung_id)) {
       daten.uebung_quelle = 'frei'; daten.uebung_id = null
     }
-    if (e.tabelle === 'vorlage') {
+    if (tabelle === 'vorlage') {
       const bloecke = daten.bloecke.filter(b => b.art === 'uebung' && b.uebung_quelle && b.uebung_quelle !== 'frei')
       for (const b of bloecke) if (!b.uebung_id || !QUELLE_PASST[b.uebung_quelle].test(b.uebung_id)) throw new Abgelehnt('abgleich.schema')
       const eigene = bloecke.filter(b => b.uebung_quelle === 'eigene')
       const sichtbar = await eigeneSichtbar(c, ich, [...new Set(eigene.map(b => b.uebung_id))])
       for (const b of eigene) if (!sichtbar.has(b.uebung_id)) { b.uebung_quelle = 'frei'; delete b.uebung_id }
     }
-    if (e.tabelle === 'eigene_uebung') await muskelnPruefen(c, [...daten.muskeln_primaer, ...daten.muskeln_sekundaer])
+    if (tabelle === 'eigene_uebung') await muskelnPruefen(c, [...daten.muskeln_primaer, ...daten.muskeln_sekundaer])
     await bezuegePruefen(c, ich, d, daten)
   }
   // Unter gelöschten Eltern wird ein Kind mit der Löschzeit der Eltern abgelegt: nicht sichtbar, aber nicht verloren;
@@ -621,22 +621,22 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
       if (menge && menge.zeilen >= menge.grenze.zeilen) throw new Abgelehnt('abgleich.grenze')
       const namen = ['id', 'benutzer_id', 'geaendert_geraet', 'herkunft', 'geloescht_am', ...spalten, ...Object.keys(zusatz)]
       const werte = [id, ich, geraet, herkunft, elternZeit || (loeschen ? new Date() : null), ...spalten.map(k => dbWert(d.spalten[k][0], daten[k])), ...Object.values(zusatz)]
-      const { rows: [z] } = await c.query(`INSERT INTO ${e.tabelle} (${namen.join(', ')}) VALUES (${namen.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING *`, werte)
+      const { rows: [z] } = await c.query(`INSERT INTO ${tabelle} (${namen.join(', ')}) VALUES (${namen.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING *`, werte)
       return buchen(null, z)
     }
     const satz = daten ? [...spalten, ...Object.keys(zusatz)] : []
     const werte = [id, geraet, loeschen, elternZeit, herkunft, ...satz.map(k => (k in zusatz ? zusatz[k] : dbWert(d.spalten[k][0], daten[k])))]
-    const { rows: [z] } = await c.query(`UPDATE ${e.tabelle} SET geaendert_geraet = $2, herkunft = $5,
+    const { rows: [z] } = await c.query(`UPDATE ${tabelle} SET geaendert_geraet = $2, herkunft = $5,
         geloescht_am = CASE WHEN $4::timestamptz IS NOT NULL THEN $4::timestamptz WHEN $3 THEN COALESCE(geloescht_am, now()) ELSE NULL END
         ${satz.map((k, i) => `, ${k} = $${i + 6}`).join('')} WHERE id = $1 RETURNING *`, werte)
     buchen(alt, z)
-    if (loeschen && !alt.geloescht_am) await kinderLoeschen(c, e.tabelle, [id], z.geloescht_am)
-    if (!loeschen && alt.geloescht_am) await kinderWiederherstellen(c, e.tabelle, [id], alt.geloescht_am)
+    if (loeschen && !alt.geloescht_am) await kinderLoeschen(c, tabelle, [id], z.geloescht_am)
+    if (!loeschen && alt.geloescht_am) await kinderWiederherstellen(c, tabelle, [id], alt.geloescht_am)
     return z
   }
 
   const gleich = !!alt && (!!alt.geloescht_am === loeschen) && (!daten || spalten.every(k => kanon(d.spalten[k][0], alt[k]) === kanon(d.spalten[k][0], daten[k])))
-  if (e.tabelle === 'eigene_uebung' && !gleich) eigeneRegeln(alt, daten, e)
+  if (tabelle === 'eigene_uebung' && !gleich) eigeneRegeln(alt, daten, e)
   if (!alt) return { status: 'ok', zeile: await schreiben() }
   if (gleich) return { status: 'ok', zeile: alt }
   if (alt.version === e.version_basis) return { status: 'ok', zeile: await schreiben() }
@@ -645,23 +645,23 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
 
   // Gleichzeitige Änderung: spätere Gerätezeit gewinnt (Gleichstand: Server). Die unterlegene Fassung bleibt erhalten.
   // Listen in d.vereinigen (Beschwerden) gelten in beiden Fällen vereinigt: Was ein Gerät eingetragen hat, geht nie verloren.
-  const altDaten = ausgabe(e.tabelle, alt).daten
+  const altDaten = ausgabe(tabelle, alt).daten
   const vereint = (k) => [...new Set([...(alt[k] || []), ...(daten[k] || [])])].sort()
   if (geraet && (!alt.geaendert_geraet || geraet > alt.geaendert_geraet)) {
     // Bringt die Vereinigung etwas dazu, was das Gerät nicht geschickt hat, nennt die Antwort den Server als Gewinner: Die App
     // hält die Zeile sonst für ihre eigene Fassung, und ein noch offenes Formular überschreibt die ergänzte Beschwerde still.
     const dazu = !!daten && (d.vereinigen || []).some(k => vereint(k).length > (daten[k] || []).length)
     if (daten) for (const k of d.vereinigen || []) daten[k] = vereint(k)
-    await konfliktMerken(c, ich, e.tabelle, id, 'geraet', altDaten, !!alt.geloescht_am, alt.geaendert_geraet)
+    await konfliktMerken(c, ich, tabelle, id, 'geraet', altDaten, !!alt.geloescht_am, alt.geaendert_geraet)
     return { status: 'konflikt', gewinner: dazu ? 'server' : 'geraet', zeile: await schreiben() }
   }
-  await konfliktMerken(c, ich, e.tabelle, id, 'server', daten ?? altDaten, loeschen, geraet)
+  await konfliktMerken(c, ich, tabelle, id, 'server', daten ?? altDaten, loeschen, geraet)
   // Der Server gewinnt (Prüfbericht S1): Einträge, die nur das Gerät in diesen Listen hatte, kommen in die Zeile des Servers,
   // mit neuer Version und Änderungsnummer, damit das Gerät sie behält und die anderen Geräte sie bekommen. Nicht in einen
   // Grabstein und nicht, wenn das Gerät gelöscht hat; die Gerätezeit der Serverfassung bleibt.
   const neu = daten && !loeschen && !alt.geloescht_am ? (d.vereinigen || []).filter(k => vereint(k).length > (alt[k] || []).length) : []
   if (neu.length) {
-    const { rows: [z] } = await c.query(`UPDATE ${e.tabelle} SET herkunft = $2${neu.map((k, i) => `, ${k} = $${i + 3}`).join('')} WHERE id = $1 RETURNING *`,
+    const { rows: [z] } = await c.query(`UPDATE ${tabelle} SET herkunft = $2${neu.map((k, i) => `, ${k} = $${i + 3}`).join('')} WHERE id = $1 RETURNING *`,
       [id, herkunft, ...neu.map(vereint)])
     return { status: 'konflikt', gewinner: 'server', zeile: buchen(alt, z) }
   }
@@ -673,21 +673,29 @@ async function eintragSchreiben(c, req, ich, e, herkunft = 'app', menge = null, 
  * Kindern, je Eintrag ein Sicherungspunkt; abgelehnte Einträge betreffen nur sich selbst. herkunft: app oder verbindung:<id>.
  */
 export async function korbSchreiben(c, req, ich, aenderungen, herkunft = 'app') {
-  const reihe = aenderungen.map((e, i) => ({ e, i })).sort((a, b) => NAMEN.indexOf(a.e.tabelle) - NAMEN.indexOf(b.e.tabelle) || a.i - b.i)
+  // SQL-Bezeichner kommen ausschließlich aus der Tabellendefinition, auch bei internen Aufrufen ohne HTTP-Schema.
+  const reihe = aenderungen.map((e, i) => ({ e, i, rang: NAMEN.indexOf(e.tabelle) })).sort((a, b) => a.rang - b.rang || a.i - b.i)
   const ergebnisse = new Array(aenderungen.length)
   // Menge je Tabelle (Zeilen und Byte der Person, Grabsteine zählen mit, siehe gezaehlt), fortgeschrieben mit jedem Eintrag dieser Anfrage:
   // An der Grenze nur noch vorhandene Zeilen ändern, keine neuen und kein Wachstum (GRENZEN).
   const mengen = new Map()
   const { rows: [{ ms }] } = await c.query(`SELECT (extract(epoch FROM now()) * 1000)::float8 AS ms`)
-  for (const t of new Set(aenderungen.map(e => e.tabelle))) {
+  for (const rang of new Set(reihe.map(r => r.rang))) {
+    if (rang < 0) continue
+    const t = NAMEN[rang]
     const { rows: [m] } = await c.query(`SELECT (count(*) FILTER (WHERE ${gezaehltSql(t)}))::int AS zeilen, coalesce(sum(groesse), 0)::bigint AS byte FROM ${t} WHERE benutzer_id = $1`, [ich])
     mengen.set(t, { zeilen: m.zeilen, byte: Number(m.byte), grenze: grenzeFuer(t), jetzt: ms })
   }
-  for (const { e, i } of reihe) {
-    const menge = mengen.get(e.tabelle), buchung = { neu: false, byte: 0 }
+  for (const { e, i, rang } of reihe) {
+    if (rang < 0) {
+      ergebnisse[i] = { tabelle: e.tabelle, id: e.id, status: 'abgelehnt', fehler: 'abgleich.schema', zeile: null }
+      continue
+    }
+    const tabelle = NAMEN[rang]
+    const menge = mengen.get(tabelle), buchung = { neu: false, byte: 0 }
     await c.query('SAVEPOINT eintrag')
     try {
-      const r = await eintragSchreiben(c, req, ich, e, herkunft, menge, buchung)
+      const r = await eintragSchreiben(c, req, ich, e, tabelle, herkunft, menge, buchung)
       await c.query('RELEASE SAVEPOINT eintrag')
       menge.zeilen += buchung.neu ? 1 : 0
       menge.byte += buchung.byte

@@ -1,5 +1,4 @@
 // Gesundheit, Version, Sicherungen.
-import { createReadStream } from 'node:fs'
 import { VERSION } from '../version.js'
 import { Fehler } from '../hilfen.js'
 import * as sicherung from '../sicherung.js'
@@ -32,12 +31,18 @@ export default async function (app) {
   app.get('/sicherungen/:name', { config: { recht: 'admin' },
     schema: { params: { type: 'object', required: ['name'], properties: { name: { type: 'string', maxLength: 120 } } } }
   }, async (req, reply) => {
-    const p = await sicherung.pfad(e, req.params.name)
-    if (!p) throw new Fehler(404, 'sicherung.unbekannt')
-    await protokoll(pool, req.benutzer.id, 'sicherung.heruntergeladen', null, { name: req.params.name })
-    return reply.header('Content-Type', 'application/octet-stream')
-      .header('Content-Disposition', `attachment; filename="${req.params.name}"`)
-      .header('Cache-Control', 'no-store')
-      .send(createReadStream(p))
+    const fund = await sicherung.oeffnen(e, req.params.name)
+    if (!fund) throw new Fehler(404, 'sicherung.unbekannt')
+    const { name, datei } = fund
+    try {
+      await protokoll(pool, req.benutzer.id, 'sicherung.heruntergeladen', null, { name })
+      return reply.header('Content-Type', 'application/octet-stream')
+        .header('Content-Disposition', `attachment; filename="${name}"`)
+        .header('Cache-Control', 'no-store')
+        .send(datei.createReadStream())
+    } catch (err) {
+      await datei.close()
+      throw err
+    }
   })
 }

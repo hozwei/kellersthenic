@@ -1,9 +1,9 @@
 {
-  "datei": "kellersthenic-modelle-20261228.tar",
-  "sha256": "079625e46abcaef7193c9b5640628e771e2bf492dd53c23ae8946eb89ea0cfe2",
-  "groesse": 1065861120,
-  "url": "https://github.com/hozwei/kellersthenic/releases/download/modelle-20261228/kellersthenic-modelle-20261228.tar",
-  "animationen": 1072,
-  "erstellt": "2026-12-28",
+  "datei": "kellersthenic-modelle-20261230.tar",
+  "sha256": "c036bf01c4272b572cfdc2a68dbadd34e37bca4990a52458760cfac0f4a5f9a1",
+  "groesse": 1725952000,
+  "url": "https://github.com/hozwei/kellersthenic/releases/download/modelle-20261230/kellersthenic-modelle-20261230.tar",
+  "animationen": 1134,
+  "erstellt": "2026-12-30",
   "hinweis": "Modell-Paket der 3D-Ansicht. Der Bau des Image lädt es von url und bricht bei abweichender Prüfsumme ab; ohne url entsteht das Image ohne 3D-Ansicht."
 }

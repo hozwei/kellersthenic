@@ -1,13 +1,39 @@
 import { test } from 'node:test'
 import { readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { copyFile, mkdtemp, readdir, writeFile, utimes } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, rename, symlink, writeFile, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { umgebung, anfrage, adminCookie, frischeDb, einstellungen } from './hilfe.js'
 import * as sicherung from '../server/sicherung.js'
 import { pool as neuerPool } from '../server/db.js'
 import { migrieren } from '../server/migration.js'
+
+test('Sicherungsliste und Download verwenden nur reguläre Dateien, der geöffnete Stand bleibt erhalten', async t => {
+  const { app, e, ende } = await umgebung()
+  t.after(ende)
+  const cookie = await adminCookie(app)
+  const ort = name => join(e.sicherung.ordner, name)
+  const name = 'hand-probe.dump'
+  await writeFile(ort(name), 'erste Fassung')
+  await mkdir(ort('hand-ordner.dump'))
+  await symlink(name, ort('hand-link.dump'))
+  assert.deepEqual((await sicherung.liste(e)).map(s => s.name), [name])
+  for (const n of ['hand-ordner.dump', 'hand-link.dump', 'hand-fehlt.dump']) {
+    assert.equal((await anfrage(app, 'GET', '/api/v1/sicherungen/' + n, { cookie })).status, 404)
+  }
+  const fund = await sicherung.oeffnen(e, name)
+  try {
+    await rename(ort(name), ort('hand-alt.dump'))
+    await writeFile(ort(name), 'zweite Fassung')
+    assert.equal(await fund.datei.readFile('utf8'), 'erste Fassung')
+  } finally {
+    await fund.datei.close()
+  }
+  const dl = await anfrage(app, 'GET', '/api/v1/sicherungen/' + name, { cookie })
+  assert.equal(dl.body, 'zweite Fassung')
+  assert.equal(dl.headers['content-disposition'], 'attachment; filename="hand-probe.dump"')
+})
 
 test('Sicherung, Aufbewahrung, Download, Wiederherstellen', async (t) => {
   const u = await umgebung({ KS_SICHERUNG_ANZAHL: '2' })

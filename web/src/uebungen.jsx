@@ -101,7 +101,7 @@ export function Uebungen() {
   return <Seite titel={t('nav.uebungen')} kopf={kopf}>
     <Buehne>
       <div class="wahl-zeile"><Wahl name="liste" legende={t('uebungen.liste')} werte={LISTEN.map(k => [k, t('uebungen.liste.' + k)])} wert={filter.liste} setzen={k => setFilter({ ...filter, liste: k })} />
-        <button type="button" class="nebenknopf nebenknopf-rund" aria-label={t('uebungen.filter_knopf')} aria-haspopup="dialog" data-filter onClick={() => setOffen(true)}><Symbol name="filter" /></button></div>
+        <button type="button" class="nebenknopf nebenknopf-rund" aria-label={t('uebungen.filter_knopf')} aria-haspopup="dialog" data-filter onClick={e => { e.currentTarget.focus({ preventScroll: true }); setOffen(true) }}><Symbol name="filter" /></button></div>
       <Gesetzte filter={filter} setFilter={setFilter} b={b} orte={orte} />
       {hoch && <Schnellwahl filter={filter} setFilter={setFilter} b={b} />}
       {hoch && zeilen && <Vorschlaege zeilen={liste.zeilen('')} zuletzt={zuletzt} b={b} />}

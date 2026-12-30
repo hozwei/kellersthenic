@@ -28,7 +28,25 @@ const uebungen=wert('uebungen.js','UEBUNGEN'),szenen=wert('szenen.js','SZENEN')
 const freigaben=JSON.parse(fs.readFileSync(new URL('./freigaben.json',import.meta.url),'utf8')),fehlt=[]
 // Jede Übung muss die Geräte zeigen, die der Katalog für sie nennt (23.12.2026: eine Kniebeuge stand ohne Hanteln und Bank da).
 const katalog=new Map(JSON.parse(fs.readFileSync(new URL('../Uebungskatalog/03_Übungskatalog/Katalog.json',import.meta.url),'utf8')).map(u=>[u.id,u]))
-const GERAET={kurzhanteln:/kurzhanteln|hantel_lang|hantel_kappe/,langhantel_frei:/langhantel/,sz_hantel:/sz(_scheiben)?\.glb/,maxxus_81:/multipresse/,sprossenwand:/sprossen/,ringe:/sprossen_zubehoer|ringe\.glb/,giboard_1:/giboard/,wall:/^wand$/m,none:/(?:)/,mark:/(?:)/,slide:/gleitscheiben/,rod:/gymnastikstab/,
+function aufbauDerStufe(id,kopf,u,eintrag){
+  if(id==='p2_frei_834'){
+    if(u.id!=='UEB-001283'||u.stufen?.length!==4||u.stufen[3]!=='Drehe nach dem Aufschwung und aus dem freien Handstand aus'||
+       u.umgebung.geraet!=='none'||!u.umgebung.bank?.bedingung?.includes('Nur für Stufe 1.')||
+       !u.umgebung.platz.includes('für Stufen 2 und 3 eine freie, feste Wand.')||!u.positionierung.kontakt.includes('oder kein Fußkontakt.')||
+       eintrag.ausfuehrung!==u.stufen[3]||eintrag.geraete.length!==0||kopf.geraete.length!==0||kopf.wand)
+      throw Error(id+' · Aufbau des freien Handstands passt nicht mehr zum Katalog oder zur Szene')
+    const {bank,...aufbau}=u.umgebung
+    return aufbau
+  }
+  if(id!=='p2_frei_831')return u.umgebung
+  if(u.id!=='UEB-001320'||u.stufen?.length!==2||u.stufen[1]!=='Stützhand am Boden'||u.umgebung.geraet!=='none'||
+     !u.umgebung.bank?.bedingung?.includes('Nur für die erste Stufe:')||!u.positionierung.kontakt.includes('Hand auf Bank oder Boden')||
+     eintrag.ausfuehrung!==u.stufen[1]||eintrag.geraete.length!==0||kopf.geraete.length!==0||kopf.wand)
+    throw Error(id+' · Aufbau der Bodenstufe passt nicht mehr zum Katalog oder zur Szene')
+  const {bank,...aufbau}=u.umgebung
+  return aufbau
+}
+const GERAET={crosstrainer:/(^|\n)Modelle\/crosstrainer\.glb(\n|$)/,ball:/(^|\n)Modelle\/medizinball\.glb(\n|$)/,rudergeraet:/(^|\n)Modelle\/rudergeraet\.glb(\n|$)/,towelwall:/(^|\n)Modelle\/handtuch_schlinge\.glb(\n|$)/,kurzhanteln:/kurzhanteln|hantel_lang|hantel_kappe/,langhantel_frei:/langhantel/,sz_hantel:/sz(_scheiben)?\.glb/,maxxus_81:/multipresse/,sprossenwand:/sprossen/,ringe:/sprossen_zubehoer|ringe\.glb/,giboard_1:/giboard/,wall:/^wand$/m,none:/(?:)/,mark:/(?:)/,slide:/gleitscheiben/,rod:/gymnastikstab/,
   lowbar:/tolymp_cross|multipresse/,parallel:/dips|parallettes/,parallettes:/parallettes/,step:/steppbrett/,stick:/gymnastikstab/,kettlebell:/kettlebell/,baender:/baender/,anchor:/sprossen|baender/,bench:/bank/,bar:/multipresse|sprossen|tolymp_cross/,bars:/parallettes/,dipbarren:/dips/,box:/sprungkasten/,reckanlage:/tolymp_cross/,tolymp:/tolymp_cross/,walltowel:/^wand$|handtuch/m,grip:/sprossen|handtuch/,scheiben:/(^|\/)scheiben(_zwei)?\.glb/m}
 function geraetePruefen(id,kopf,umgebung){
   if(['p2_maxxus_654','p2_maxxus_658'].includes(id)&&kopf.geraete.some(g=>/\/bank/.test(g.datei)))return // Beinteil der Bank, ohne Seilzug
@@ -46,7 +64,7 @@ for(const [id,f] of Object.entries(freigaben)){
     let b=fs.readFileSync(d)
     if(f.wand)b=zlib.gzipSync(mitWand(zlib.gunzipSync(b),f.wand[figur]),{level:9})
     const {kopf}=dateiLesen(zlib.gunzipSync(b))
-    geraetePruefen(id,kopf,katalog.get(f.eintrag.katalog).umgebung)
+    geraetePruefen(id,kopf,aufbauDerStufe(id,kopf,katalog.get(f.eintrag.katalog),f.eintrag))
     for(const g of [kopf.basis,kopf.bindung,...kopf.geraete]){
       if(!fs.existsSync(basis+g.datei)&&fs.existsSync(path.join(quelle,'..',g.datei)))fs.copyFileSync(path.join(quelle,'..',g.datei),basis+g.datei)
       if(!fs.existsSync(basis+g.datei))throw Error(s+' · fehlt '+g.datei)

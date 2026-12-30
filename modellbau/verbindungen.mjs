@@ -6,6 +6,9 @@ import assert from 'node:assert/strict'
 // Lager, Gummierung, Beschriftungen). Nur nach Sichtung der geänderten
 // Verbindungen anpassen. Eine Übung darf hier keine Paare hinzufügen.
 const abnahme={
+  "kopfauflage": "e3b0c44298fc1c149afbf4c8",
+  "sitzmatte_20": "e3b0c44298fc1c149afbf4c8",
+  "sitzmatte_15": "e3b0c44298fc1c149afbf4c8",
   "zugstange_lang": "1c7eaef905d6ef998e7aa48f",
   "einhandgriff": "45039e25dec206d51e16016b",
   "fersenkeil": "e3b0c44298fc1c149afbf4c8",

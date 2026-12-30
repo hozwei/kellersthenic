@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { dienstAnpassen } from './dienst-3d.mjs'
+import { skripteAuslagern } from './skripte-3d.mjs'
 
 const hier = fileURLToPath(new URL('..', import.meta.url))
 const [quelle, ausgabe] = process.argv.slice(2).filter(a => !a.startsWith('--'))
@@ -74,9 +75,8 @@ const ablegen = (name, inhalt) => {
 
 // 1. Inline-Skripte auslagern
 let html = readFileSync(join(ziel, 'index.html'), 'utf8')
-let n = 0
-html = html.replace(/<script>([\s\S]*?)<\/script>/g, (_, js) => `<script src="${ablegen(`inline-${n++}.js`, Buffer.from(js.trim() + '\n'))}"></script>`)
-if (/<script>|\son[a-z]+="|\sstyle="/i.test(html)) throw Error('index.html enthält noch Inline-Skripte, Ereignis- oder Stilattribute (CSP)')
+html = skripteAuslagern(html, ablegen)
+if (/\s(?:on[a-z]+|style)\s*=/i.test(html)) throw Error('index.html enthält noch Ereignis- oder Stilattribute (CSP)')
 
 // 2. Einbettung: Übung aus dem Anker wählen; im Rahmen der App Kopf und Reiter ausblenden
 const einbettungJs = `// Kellersthenic: Einbettung der 3D-Ansicht in die App (Plattform/werkzeuge/modelle-paket.mjs).
